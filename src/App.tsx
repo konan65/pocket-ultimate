@@ -16,7 +16,7 @@ import { RulesModal } from './components/RulesModal';
 import { Scoreboard } from './components/Scoreboard';
 import { TurnBanner } from './components/TurnBanner';
 import { useGameController } from './network/useGameController';
-import { getTeamById } from './teams';
+import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, getTeamById } from './teams';
 import { soundEffects } from './utils/sound';
 
 export const App: React.FC = () => {
@@ -47,7 +47,7 @@ export const App: React.FC = () => {
   const lastPendingUidRef = useRef<string | null>(null);
 
   const teams = useMemo(() => {
-    if (!match) return [getTeamById('cotarica'), getTeamById('paganello-stars')] as const;
+    if (!match) return [DEFAULT_TEAM_P1, DEFAULT_TEAM_P2] as const;
     return [
       getTeamById(match.config.teamIds[0]),
       getTeamById(match.config.teamIds[1]),
@@ -320,6 +320,7 @@ export const App: React.FC = () => {
                   <GameCard
                     key={card.uid}
                     cardId={card.typeId}
+                    cardUid={card.uid}
                     team={teams[me]}
                     currentRelZone={relZone}
                     playable={canPlay}
@@ -351,6 +352,7 @@ export const App: React.FC = () => {
                   <GameCard
                     key={card.uid}
                     cardId={card.typeId}
+                    cardUid={card.uid}
                     team={teams[me]}
                     playable={canPlay}
                     disabled={isMyDefensePlay && !canPlay}
@@ -388,6 +390,7 @@ export const App: React.FC = () => {
           defenseDiscard={view.defenseDiscard}
           offenseDeckCount={view.offenseDeckCount}
           defenseDeckCount={view.defenseDeckCount}
+          teams={[teams[0], teams[1]]}
           onClose={() => setDiscardsOpen(false)}
         />
       )}

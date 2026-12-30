@@ -1,38 +1,39 @@
 import React, { useEffect, useState } from 'react';
 import type { CardTypeId } from '../engine/types';
-import type { TeamConfig } from '../teams';
+import { TEAMS, resolveCardArt, type TeamConfig } from '../teams';
 
 interface CardArtProps {
   cardId: CardTypeId;
+  cardUid?: string;
   deck: 'offense' | 'defense';
   team: TeamConfig;
   className?: string;
 }
 
-type ArtStage = 'team' | 'default' | 'svg';
+type ArtStage = 'custom' | 'default' | 'svg';
 
 export const CardArt: React.FC<CardArtProps> = ({
   cardId,
+  cardUid,
   deck,
   team,
   className = '',
 }) => {
-  const teamCustomSrc = team.cardArt?.[cardId];
-  const defaultPhotoSrc = `./cards/default/${cardId}.jpg`;
+  const resolved = resolveCardArt(team, cardId, cardUid, TEAMS);
 
   const [stage, setStage] = useState<ArtStage>(
-    teamCustomSrc ? 'team' : 'default',
+    resolved.isCustom ? 'custom' : 'default',
   );
 
   useEffect(() => {
-    setStage(teamCustomSrc ? 'team' : 'default');
-  }, [cardId, team.id, teamCustomSrc]);
+    setStage(resolved.isCustom ? 'custom' : 'default');
+  }, [cardId, cardUid, team.id, resolved.isCustom]);
 
   const activeSrc =
-    stage === 'team'
-      ? teamCustomSrc
+    stage === 'custom'
+      ? resolved.src
       : stage === 'default'
-        ? defaultPhotoSrc
+        ? resolved.defaultSrc
         : null;
 
   if (activeSrc) {
@@ -46,17 +47,17 @@ export const CardArt: React.FC<CardArtProps> = ({
           loading="lazy"
           className="h-full w-full object-cover"
           onError={() => {
-            if (stage === 'team') setStage('default');
+            if (stage === 'custom') setStage('default');
             else setStage('svg');
           }}
         />
         <span
           className="absolute bottom-1 right-1 rounded px-1.5 py-0.5 text-[8px] font-black tracking-wider text-white uppercase shadow"
           style={{
-            backgroundColor: `${team.colors.primary}e6`,
+            backgroundColor: `${resolved.badgeColor}e6`,
           }}
         >
-          {team.shortName}
+          {resolved.badgeLabel}
         </span>
       </div>
     );
@@ -77,7 +78,7 @@ export const CardArt: React.FC<CardArtProps> = ({
           color: team.colors.accent,
         }}
       >
-        {team.shortName}
+        {resolved.badgeLabel}
       </span>
     </div>
   );

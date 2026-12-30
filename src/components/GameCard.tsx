@@ -12,6 +12,7 @@ import { CardArt } from './CardArt';
 
 interface GameCardProps {
   cardId: CardTypeId;
+  cardUid?: string;
   team: TeamConfig;
   currentRelZone?: RelativeZone;
   playable?: boolean;
@@ -35,6 +36,7 @@ const DEFENSE_CATEGORY_LABEL: Record<string, string> = {
 
 export const GameCard: React.FC<GameCardProps> = ({
   cardId,
+  cardUid,
   team,
   currentRelZone = 0,
   playable = false,
@@ -102,6 +104,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         {/* Dominant 4:3 Action Photo */}
         <CardArt
           cardId={cardId}
+          cardUid={cardUid}
           deck={isOffense ? 'offense' : 'defense'}
           team={team}
           className="mb-2 aspect-[4/3] w-full"

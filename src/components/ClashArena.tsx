@@ -17,7 +17,7 @@ import type {
   PlayerAction,
   PublicPlayerView,
 } from '../engine/types';
-import type { TeamConfig } from '../teams';
+import { TEAMS, resolveCardArt, type TeamConfig } from '../teams';
 import { DiceRoller } from './DiceRoller';
 import { Die3D } from './Die3D';
 import { GameCard } from './GameCard';
@@ -54,6 +54,12 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
     view.defenseDiscard.length > 0
       ? view.defenseDiscard[view.defenseDiscard.length - 1]
       : null;
+  const lastOffArt = lastOffDiscard
+    ? resolveCardArt(teams[view.attacker], lastOffDiscard.typeId, lastOffDiscard.uid, TEAMS)
+    : null;
+  const lastDefArt = lastDefDiscard
+    ? resolveCardArt(teams[view.defender], lastDefDiscard.typeId, lastDefDiscard.uid, TEAMS)
+    : null;
 
   // Determine which two cards are currently displayed on the table:
   // Either active pending clash cards, OR the just-resolved lastClash cards!
@@ -188,8 +194,11 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
                   <div className="text-[9px] text-slate-400">Ultima giocata</div>
                   <div className="truncate text-[11px] font-extrabold text-white flex items-center gap-1.5">
                     <img
-                      src={`./cards/default/${lastOffDiscard.typeId}.jpg`}
+                      src={lastOffArt?.src ?? `./cards/default/${lastOffDiscard.typeId}.jpg`}
                       alt={lastOffDiscard.typeId}
+                      onError={(e) => {
+                        if (lastOffArt) e.currentTarget.src = lastOffArt.defaultSrc;
+                      }}
                       className="h-7 w-9 shrink-0 rounded object-cover border border-rose-400/50"
                     />
                     <span className="truncate">
@@ -341,6 +350,7 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
                     >
                       <GameCard
                         cardId={displayOffCardId}
+                        cardUid={showingPending ? view.pendingOffenseCard?.uid : undefined}
                         team={teams[displayAttacker]}
                         currentRelZone={relZone}
                         compact
@@ -379,6 +389,7 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
                     >
                       <GameCard
                         cardId={displayDefCardId}
+                        cardUid={showingPending ? view.pendingDefenseCard?.uid : undefined}
                         team={teams[displayDefender]}
                         compact
                       />
@@ -545,8 +556,11 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
                   <div className="text-[9px] text-slate-400">Ultima giocata</div>
                   <div className="truncate text-[11px] font-extrabold text-white flex items-center gap-1.5">
                     <img
-                      src={`./cards/default/${lastDefDiscard.typeId}.jpg`}
+                      src={lastDefArt?.src ?? `./cards/default/${lastDefDiscard.typeId}.jpg`}
                       alt={lastDefDiscard.typeId}
+                      onError={(e) => {
+                        if (lastDefArt) e.currentTarget.src = lastDefArt.defaultSrc;
+                      }}
                       className="h-7 w-9 shrink-0 rounded object-cover border border-sky-400/50"
                     />
                     <span className="truncate">
