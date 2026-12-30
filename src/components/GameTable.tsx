@@ -19,6 +19,7 @@ const DOUBLE_TAP_MS = 350;
 export interface TableGuide {
   message: React.ReactNode;
   highlightUid: string | null;
+  highlightHint: string;
   highlightAction: boolean;
   onSelect: (uid: string) => void;
   onSkip: () => void;
@@ -226,6 +227,7 @@ export const GameTable: React.FC<GameTableProps> = ({
             }}
             selectedUid={selectedUid}
             highlightUid={guide?.highlightUid}
+            highlightHint={guide?.highlightHint}
             onSelect={handleCardTap}
             onHover={setHoveredUid}
           />

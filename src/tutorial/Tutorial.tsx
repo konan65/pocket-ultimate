@@ -6,6 +6,7 @@ import type { TeamPair } from '../components/gameText';
 import { sanitizeStateForPlayer } from '../engine/engine';
 import type { PlayerAction } from '../engine/types';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from '../teams';
+import { useMediaQuery } from '../useMediaQuery';
 import { soundEffects } from '../utils/sound';
 import { Giorgio } from './Giorgio';
 import {
@@ -29,6 +30,7 @@ const noop = () => {};
 
 /** One guided point on the real table, against a scripted opponent. */
 export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
+  const hasMouse = useMediaQuery('(hover: hover)');
   const { getTeamById } = useTeams();
   const teams: TeamPair = [getTeamById(DEFAULT_TEAM_P1.id), getTeamById(DEFAULT_TEAM_P2.id)];
   const [started, setStarted] = useState(false);
@@ -106,6 +108,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
             </div>
           ),
           highlightUid: targetUid,
+          highlightHint: step?.kind === 'select' ? (hasMouse ? 'Clicca' : 'Tocca') : hasMouse ? 'Doppio clic' : '2 tocchi',
           highlightAction: step?.kind === 'play',
           onSelect: (uid) => {
             if (step?.kind === 'select' && uid === targetUid) {

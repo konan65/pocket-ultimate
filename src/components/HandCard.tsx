@@ -20,6 +20,8 @@ interface HandCardProps {
   selected?: boolean;
   /** Pulses to say "touch me" (tutorial) */
   highlighted?: boolean;
+  /** What to do with the highlighted card, written on it */
+  hint?: string;
   onSelect: () => void;
   onHover: (inside: boolean) => void;
 }
@@ -33,6 +35,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   blocked = false,
   selected = false,
   highlighted = false,
+  hint,
   onSelect,
   onHover,
 }) => {
@@ -51,10 +54,15 @@ export const HandCard: React.FC<HandCardProps> = ({
       onPointerLeave={() => onHover(false)}
       aria-pressed={selected}
       aria-label={`${def.name}: ${label.die ? 'dado ' : ''}${label.text}`}
-      className={`flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white desk:hover:ring-2 desk:hover:ring-amber-300 text-center shadow-lg transition duration-150 ${
+      className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white desk:hover:ring-2 desk:hover:ring-amber-300 text-center shadow-lg transition duration-150 ${
         selected ? '-translate-y-2 border-amber-400 ring-2 ring-amber-400' : frame
       } ${highlighted ? 'animate-pulse-ring' : ''} ${blocked && !selected ? 'opacity-40 grayscale-[65%]' : ''}`}
     >
+      {highlighted && hint && (
+        <span className="absolute inset-x-0 top-0 z-10 bg-amber-300 py-0.5 text-[11px] font-black text-slate-950 desk:text-sm">
+          {hint}
+        </span>
+      )}
       <CardArt
         cardId={cardId}
         cardUid={cardUid}

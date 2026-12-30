@@ -15,6 +15,7 @@ interface HandDockProps {
   onTabChange: (tab: HandTab) => void;
   selectedUid: string | null;
   highlightUid?: string | null;
+  highlightHint?: string;
   onSelect: (target: SelectedCard) => void;
   /** Card under the mouse, null when it leaves */
   onHover: (uid: string | null) => void;
@@ -33,6 +34,7 @@ export const HandDock: React.FC<HandDockProps> = ({
   onTabChange,
   selectedUid,
   highlightUid = null,
+  highlightHint,
   onSelect,
   onHover,
 }) => {
@@ -82,6 +84,7 @@ export const HandDock: React.FC<HandDockProps> = ({
             label={getCardLabel(view, item)}
             blocked={myTurnWith === tab && !allowedUids.has(item.card.uid)}
             highlighted={item.card.uid === highlightUid}
+            hint={highlightHint}
             selected={item.card.uid === selectedUid}
             onSelect={() => onSelect(item)}
             onHover={(inside) => onHover(inside ? item.card.uid : null)}
