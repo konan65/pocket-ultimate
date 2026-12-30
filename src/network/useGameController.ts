@@ -116,7 +116,7 @@ export function useGameController() {
     [getActingPlayer, localActivePlayer, syncToGuest],
   );
 
-  // CPU auto-turn effect
+  // CPU auto-turn effect with readable pacing so human sees card play, 3D die, and disc flight
   useEffect(() => {
     if (!match || match.mode !== 'cpu' || !hostState) return;
     if (hostState.phase === 'GAME_OVER') return;
@@ -127,9 +127,16 @@ export function useGameController() {
     const botAction = chooseBotAction(hostState, 1);
     if (!botAction) return;
 
+    const delayMs =
+      hostState.phase === 'DEFENSE_PLAY'
+        ? 1000
+        : hostState.phase === 'OFFENSE_ROLL' || hostState.phase === 'PULL_ROLL'
+          ? 1250
+          : 1150;
+
     const timer = window.setTimeout(() => {
       executeHostAction(botAction);
-    }, 680);
+    }, delayMs);
 
     return () => window.clearTimeout(timer);
   }, [match, hostState, getActingPlayer, executeHostAction]);

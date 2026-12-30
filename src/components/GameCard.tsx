@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { DEFENSE_CARDS, OFFENSE_CARDS, getOffenseSkillCoefficient } from '../engine/cards';
 import type {
   CardTypeId,
@@ -58,18 +59,20 @@ export const GameCard: React.FC<GameCardProps> = ({
 
   const interactiveClasses =
     playable && !disabled && onClick
-      ? 'cursor-pointer hover:-translate-y-1.5 hover:shadow-xl hover:shadow-amber-500/15 ring-1 ring-white/10 hover:ring-amber-400/70'
+      ? 'cursor-pointer shadow-lg hover:shadow-amber-500/25 ring-1 ring-amber-400/40 hover:ring-2 hover:ring-amber-300'
       : disabled
-        ? 'opacity-45 grayscale-[45%] cursor-not-allowed'
-        : '';
+        ? 'opacity-40 grayscale-[55%] cursor-not-allowed'
+        : 'shadow-lg';
 
-  const selectedClasses = selected ? 'ring-2 ring-amber-400 -translate-y-1' : '';
-
+  const selectedClasses = selected ? 'ring-2 ring-amber-400' : '';
   const widthClass = compact ? 'w-32 sm:w-36' : 'w-36 sm:w-44';
 
-  const content = (
-    <div
-      className={`flex flex-col justify-between rounded-xl border-2 ${borderColor} bg-slate-900 p-2 text-left shadow-lg transition-all duration-150 ${widthClass} ${interactiveClasses} ${selectedClasses}`}
+  const cardBody = (
+    <motion.div
+      whileHover={playable && !disabled ? { y: -8, scale: 1.03 } : undefined}
+      whileTap={playable && !disabled ? { scale: 0.96 } : undefined}
+      transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+      className={`flex flex-col justify-between rounded-xl border-2 ${borderColor} bg-slate-900 p-2 text-left transition-colors duration-150 ${widthClass} ${interactiveClasses} ${selectedClasses}`}
     >
       {/* Top Row: Category + SR */}
       <div className="mb-1 flex items-center justify-between gap-1">
@@ -86,7 +89,7 @@ export const GameCard: React.FC<GameCardProps> = ({
       </div>
 
       {/* Title */}
-      <div className="mb-1.5 flex min-h-[2rem] items-center justify-center rounded bg-slate-950/70 px-1.5 py-1 text-center">
+      <div className="mb-1.5 flex min-h-[2rem] items-center justify-center rounded bg-slate-950/75 px-1.5 py-1 text-center">
         <span className="text-xs font-extrabold leading-tight tracking-tight text-white uppercase">
           {offDef ? offDef.name : defDef!.name}
         </span>
@@ -137,16 +140,16 @@ export const GameCard: React.FC<GameCardProps> = ({
           )}
         </div>
       )}
-    </div>
+    </motion.div>
   );
 
   if (onClick && playable && !disabled) {
     return (
       <button type="button" onClick={onClick} className="text-left focus:outline-none">
-        {content}
+        {cardBody}
       </button>
     );
   }
 
-  return content;
+  return cardBody;
 };

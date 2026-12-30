@@ -534,7 +534,7 @@ describe('Pocket Ultimate - Card Drawing, Replenish & Win Condition', () => {
     expect(s.scores).toEqual([1, 0]);
   });
 
-  it('sanitizes state for multiplayer so opponent hidden hands are never exposed', () => {
+  it('sanitizes state for multiplayer so opponent hidden hands are never exposed while discard piles are public', () => {
     const state = createInitialGameState({ startingAttacker: 0 });
     const viewP1 = sanitizeStateForPlayer(state, 1);
 
@@ -543,7 +543,44 @@ describe('Pocket Ultimate - Card Drawing, Replenish & Win Condition', () => {
     expect(viewP1.myHand.defense).toHaveLength(5);
     expect(viewP1.opponentOffenseCount).toBe(5);
     expect(viewP1.opponentDefenseCount).toBe(5);
+    expect(viewP1.offenseDiscard).toEqual([]);
+    expect(viewP1.defenseDiscard).toEqual([]);
     expect((viewP1 as unknown as GameState).hands).toBeUndefined();
     expect((viewP1 as unknown as GameState).offenseDeck).toBeUndefined();
+  });
+
+  it('tracks lastRollEvent, lastClash, and discard piles across clashes', () => {
+    const base = makeBaseState({
+      phase: 'OFFENSE_PLAY',
+      discZone: 1,
+      hands: [
+        {
+          offense: [offCard('blade', 'o1'), offCard('forehand', 'o2'), offCard('hammer', 'o3'), offCard('scoober', 'o4'), offCard('backhand', 'o5')],
+          defense: [],
+        },
+        {
+          offense: [],
+          defense: [defCard('blade_d', 'd1'), defCard('hammer_d', 'd2'), defCard('scoober_d', 'd3'), defCard('forehand_d', 'd4'), defCard('backhand_d', 'd5')],
+        },
+      ],
+    });
+
+    let s = applyAction(base, { type: 'PLAY_OFFENSE_CARD', player: 0, cardUid: 'o1' });
+    expect(s.lastClash).toBeNull();
+    s = applyAction(s, { type: 'PLAY_DEFENSE_CARD', player: 1, cardUid: 'd1' });
+    s = applyAction(s, { type: 'ROLL_OFFENSE_THROW', player: 0 }, seqRng([d6ToRng(6)]));
+
+    expect(s.lastRollEvent?.kind).toBe('throw');
+    expect(s.lastRollEvent?.value).toBe(6);
+    expect(s.lastRollEvent?.needed).toBe(5);
+    expect(s.lastRollEvent?.success).toBe(true);
+    expect(s.lastClash?.offenseCard).toBe('blade');
+    expect(s.lastClash?.defenseCard).toBe('blade_d');
+    expect(s.lastClash?.badge).toBe('COMPLETO!');
+    expect(s.lastClash?.roll).toBe(6);
+
+    const view = sanitizeStateForPlayer(s, 0);
+    expect(view.offenseDiscard.map((c) => c.typeId)).toContain('blade');
+    expect(view.defenseDiscard.map((c) => c.typeId)).toContain('blade_d');
   });
 });

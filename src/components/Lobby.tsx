@@ -129,8 +129,9 @@ export const Lobby: React.FC<LobbyProps> = ({
     (connStatus === 'connecting' || connStatus === 'waiting_guest');
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-4 py-8">
-      <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl sm:p-8">
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/45 via-slate-950 to-slate-950 px-4 py-8">
+      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col justify-center">
+        <div className="rounded-3xl border border-emerald-500/25 bg-slate-900/90 p-5 shadow-2xl backdrop-blur sm:p-8">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3.5">
@@ -338,6 +339,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

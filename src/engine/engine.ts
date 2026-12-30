@@ -9,9 +9,13 @@ import type {
   ActionLogEntry,
   CardInstance,
   CardTypeId,
+  DefenseCardId,
   DefenseCardInstance,
   FieldZone,
   GameState,
+  LastClash,
+  LastRollEvent,
+  OffenseCardId,
   OffenseCardInstance,
   PlayerAction,
   PlayerIndex,
@@ -135,13 +139,15 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
   const p1Def = defenseDeck.slice(5, 10);
   defenseDeck = defenseDeck.slice(10);
 
+  const startZone = fromRelZone(0, startingAttacker);
   const initial: GameState = {
     scoreLimit,
     scores: [0, 0],
     pointNumber: 1,
     attacker: startingAttacker,
     defender: startingDefender,
-    discZone: fromRelZone(0, startingAttacker),
+    discZone: startZone,
+    prevDiscZone: startZone,
     trapped: false,
     trapStallCount: 0,
     freeThrowActive: false,
@@ -164,6 +170,9 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
       detail: `Si gioca a ${scoreLimit}. La difesa esegue il Pull iniziale.`,
       outcome: 'info',
     },
+    lastRollEvent: null,
+    lastClash: null,
+    eventSeq: 0,
     winner: null,
     log: [],
     nextLogId: 1,
@@ -209,6 +218,46 @@ function zoneLabelForAttacker(relZone: RelativeZone): string {
   }
 }
 
+function makeRollEvent(
+  state: GameState,
+  event: Omit<LastRollEvent, 'seq'>,
+): { eventSeq: number; lastRollEvent: LastRollEvent } {
+  const seq = state.eventSeq + 1;
+  return {
+    eventSeq: seq,
+    lastRollEvent: { ...event, seq },
+  };
+}
+
+function makeClashRecord(
+  state: GameState,
+  clash: Omit<LastClash, 'seq'>,
+): { eventSeq: number; lastClash: LastClash } {
+  const seq = state.eventSeq + 1;
+  return {
+    eventSeq: seq,
+    lastClash: { ...clash, seq },
+  };
+}
+
+function computeClashCoefficients(
+  offCardId: OffenseCardId,
+  defCardId: DefenseCardId | null,
+  relZone: RelativeZone,
+): { sc: number; dc: number } {
+  const sc = getOffenseSkillCoefficient(offCardId, relZone);
+  if (!defCardId) return { sc, dc: 0 };
+  const defDef = DEFENSE_CARDS[defCardId];
+  const isMatch = defDef.effectiveAgainst.includes(offCardId);
+  const dc =
+    defCardId === 'reset' || defCardId === 'sideline_trap'
+      ? 0
+      : isMatch && defDef.dc !== null
+        ? defDef.dc
+        : 0;
+  return { sc, dc };
+}
+
 /**
  * Checks if an attacker entering OFFENSE_PLAY while trapped actually has a Break-Mark card.
  * Handles First Stall and Second Stall (double stall) per rule 6a.
@@ -240,6 +289,7 @@ function resolveTrapState(inputState: GameState): GameState {
       ...state,
       attacker: newAttacker,
       defender: newDefender,
+      prevDiscZone: state.discZone,
       discZone: nextZone,
       trapped: true,
       trapStallCount: 1,
@@ -273,6 +323,7 @@ function resolveTrapState(inputState: GameState): GameState {
     ...state,
     attacker: firstOffensePlayer,
     defender: newDefender,
+    prevDiscZone: state.discZone,
     discZone: backedZone,
     trapped: false,
     trapStallCount: 0,
@@ -304,8 +355,28 @@ function handleScore(
   newScores[scoringPlayer] += 1;
 
   const offName = OFFENSE_CARDS[offCardId].name;
+  const relZone = toRelZone(inputState.discZone, scoringPlayer);
+  const { sc, dc } = computeClashCoefficients(offCardId, defCardId, relZone);
+  const clashInfo = makeClashRecord(inputState, {
+    attacker: scoringPlayer,
+    defender: otherPlayer(scoringPlayer),
+    offenseCard: offCardId,
+    defenseCard: defCardId,
+    sc,
+    dc,
+    needed: needed ?? null,
+    roll: roll ?? null,
+    outcome: 'score',
+    badge: 'META!',
+    detail: `Completato ${offName} in End Zone! Punteggio: ${newScores[0]} - ${newScores[1]}.`,
+  });
+
+  const scoreZone = fromRelZone(3, scoringPlayer);
   let state: GameState = {
     ...inputState,
+    ...clashInfo,
+    prevDiscZone: inputState.discZone,
+    discZone: scoreZone,
     scores: newScores,
     pendingOffenseCard: null,
     pendingDefenseCard: null,
@@ -371,12 +442,14 @@ function handleScore(
   const nextAttacker = otherPlayer(scoringPlayer);
   const nextPoint = state.pointNumber + 1;
 
+  const nextStartZone = fromRelZone(0, nextAttacker);
   state = {
     ...state,
     pointNumber: nextPoint,
     attacker: nextAttacker,
     defender: nextDefender,
-    discZone: fromRelZone(0, nextAttacker),
+    prevDiscZone: state.discZone,
+    discZone: nextStartZone,
     phase: 'PULL_ROLL',
     lastPullRoll: null,
     offenseDeck,
@@ -403,14 +476,40 @@ function handleTurnover(
   defCardId?: DefenseCardInstance['typeId'] | null,
   roll?: number,
   needed?: number,
+  badge = 'TURNOVER!',
 ): GameState {
   const newAttacker = inputState.defender;
   const newDefender = inputState.attacker;
 
+  let clashUpdate: { eventSeq: number; lastClash: LastClash | null } = {
+    eventSeq: inputState.eventSeq,
+    lastClash: inputState.lastClash,
+  };
+
+  if (offCardId) {
+    const relZone = toRelZone(inputState.discZone, inputState.attacker);
+    const { sc, dc } = computeClashCoefficients(offCardId, defCardId ?? null, relZone);
+    clashUpdate = makeClashRecord(inputState, {
+      attacker: inputState.attacker,
+      defender: inputState.defender,
+      offenseCard: offCardId,
+      defenseCard: defCardId ?? null,
+      sc,
+      dc,
+      needed: needed ?? null,
+      roll: roll ?? null,
+      outcome: 'turnover',
+      badge,
+      detail,
+    });
+  }
+
   let state: GameState = {
     ...inputState,
+    ...clashUpdate,
     attacker: newAttacker,
     defender: newDefender,
+    prevDiscZone: inputState.discZone,
     discZone: newZone,
     trapped: preserveTrap,
     trapStallCount: 0,
@@ -503,8 +602,29 @@ function resolveCompletedThrow(
       ? `${offDef.name} completato${rollNote}! Avanzato nella ${zoneLabelForAttacker(targetRel)} con Free Throw attivo.`
       : `${offDef.name} completato${rollNote}! Disco avanzato nella ${zoneLabelForAttacker(targetRel)}.`;
 
+  const { sc, dc } = computeClashCoefficients(
+    offCard.typeId,
+    defCard?.typeId ?? null,
+    currentRel,
+  );
+  const clashInfo = makeClashRecord(state, {
+    attacker: state.attacker,
+    defender: state.defender,
+    offenseCard: offCard.typeId,
+    defenseCard: defCard?.typeId ?? null,
+    sc,
+    dc,
+    needed: needed ?? null,
+    roll: roll ?? null,
+    outcome: 'complete',
+    badge: trapApplies ? 'SIDELINE TRAP!' : grantsFreeThrow ? 'FREE THROW!' : 'COMPLETO!',
+    detail,
+  });
+
   state = {
     ...state,
+    ...clashInfo,
+    prevDiscZone: state.discZone,
     discZone: targetZone,
     trapped: trapApplies,
     trapStallCount: 0,
@@ -544,9 +664,18 @@ export function applyAction(
       }
 
       const roll = rollD6(rng);
+      const rollUpdate = makeRollEvent(inputState, {
+        kind: 'pull',
+        roller: inputState.defender,
+        value: roll,
+        label: roll === 6 ? 'Pull perfetto (6)!' : `Pull: ${roll}`,
+      });
+
       if (roll === 6) {
         let s: GameState = {
           ...inputState,
+          ...rollUpdate,
+          lastClash: null,
           phase: 'PULL_6_CHOICE',
           lastPullRoll: roll,
           lastResolution: {
@@ -568,6 +697,9 @@ export function applyAction(
       const startZone = fromRelZone(startRel, inputState.attacker);
       let s: GameState = {
         ...inputState,
+        ...rollUpdate,
+        lastClash: null,
+        prevDiscZone: inputState.discZone,
         discZone: startZone,
         trapped: false,
         trapStallCount: 0,
@@ -600,6 +732,7 @@ export function applyAction(
         const ezZone = fromRelZone(0, inputState.attacker);
         let s: GameState = {
           ...inputState,
+          prevDiscZone: inputState.discZone,
           discZone: ezZone,
           trapped: true,
           trapStallCount: 0,
@@ -647,11 +780,19 @@ export function applyAction(
       }
 
       const roll = rollD6(rng);
+      const rollUpdate = makeRollEvent(inputState, {
+        kind: 'pull_catch',
+        roller: inputState.attacker,
+        value: roll,
+        needed: 3,
+        success: roll >= 3,
+        label: roll <= 2 ? `Pull droppato (${roll})` : `Pull ricevuto (${roll})`,
+      });
       if (roll <= 2) {
         // Turnover at the center of what was the offense half (relZone 1 of receiver)
         const dropZone = fromRelZone(1, inputState.attacker);
         return handleTurnover(
-          inputState,
+          { ...inputState, ...rollUpdate },
           dropZone,
           false,
           `Pull droppato! (${roll})`,
@@ -660,12 +801,15 @@ export function applyAction(
           undefined,
           roll,
           3,
+          'PULL DROPPATO!',
         );
       }
 
       const ezZone = fromRelZone(0, inputState.attacker);
       const s: GameState = {
         ...inputState,
+        ...rollUpdate,
+        prevDiscZone: inputState.discZone,
         discZone: ezZone,
         trapped: false,
         trapStallCount: 0,
@@ -740,6 +884,7 @@ export function applyAction(
         pendingOffenseCard: card,
         pendingDefenseCard: null,
         pendingNeededRoll: null,
+        lastClash: null,
         isFreeThrowClash,
         phase: 'DEFENSE_PLAY',
         lastResolution: {
@@ -839,14 +984,31 @@ export function applyAction(
 
       // 1. Travel: neutralises any offense card (including Free Throw and Break)
       if (defCard.typeId === 'travel') {
+        const relZone = toRelZone(state.discZone, state.attacker);
+        const { sc, dc } = computeClashCoefficients(offCard.typeId, defCard.typeId, relZone);
+        const detail = `Travel annulla ${offDef.name} senza tiro di dado. L’attacco resta fermo nella stessa posizione e deve giocare un’altra carta.`;
+        const clashInfo = makeClashRecord(state, {
+          attacker: state.attacker,
+          defender: state.defender,
+          offenseCard: offCard.typeId,
+          defenseCard: defCard.typeId,
+          sc,
+          dc,
+          needed: null,
+          roll: null,
+          outcome: 'cancelled',
+          badge: 'TRAVEL!',
+          detail,
+        });
         state = discardPendingCards(state, offCard, defCard);
         state = {
           ...state,
+          ...clashInfo,
           freeThrowActive: false,
           phase: 'OFFENSE_PLAY',
           lastResolution: {
             title: 'Chiamato Travel!',
-            detail: `Travel annulla ${offDef.name} senza tiro di dado. L’attacco resta fermo nella stessa posizione e deve giocare un’altra carta.`,
+            detail,
             outcome: 'cancelled',
             offenseCard: offCard.typeId,
             defenseCard: defCard.typeId,
@@ -877,6 +1039,9 @@ export function applyAction(
           `Difesa spettacolare in tuffo su ${offDef.name}! Turnover nella ${zoneLabelForAttacker(targetRel)}.`,
           offCard.typeId,
           defCard.typeId,
+          undefined,
+          undefined,
+          'LAYOUT D!',
         );
       }
 
@@ -898,19 +1063,39 @@ export function applyAction(
           `Conteggio scaduto su ${offDef.name}! Turnover nella posizione del lanciatore${wasTrapped ? ' (il disco resta intrappolato!)' : ''}.`,
           offCard.typeId,
           defCard.typeId,
+          undefined,
+          undefined,
+          'STALL-OUT!',
         );
       }
 
       // 4. Reset (ex Dump): cancels non-Break and non-Huck throws without roll
       if (defCard.typeId === 'reset' && !offDef.isBreakMark && !offDef.isHuck) {
+        const relZone = toRelZone(state.discZone, state.attacker);
+        const { sc, dc } = computeClashCoefficients(offCard.typeId, defCard.typeId, relZone);
+        const detail = `La difesa forza uno scarico: ${offDef.name} è annullato senza tiro di dado. L’attacco deve giocare un’altra carta.`;
+        const clashInfo = makeClashRecord(state, {
+          attacker: state.attacker,
+          defender: state.defender,
+          offenseCard: offCard.typeId,
+          defenseCard: defCard.typeId,
+          sc,
+          dc,
+          needed: null,
+          roll: null,
+          outcome: 'cancelled',
+          badge: 'RESET!',
+          detail,
+        });
         state = discardPendingCards(state, offCard, defCard);
         state = {
           ...state,
+          ...clashInfo,
           freeThrowActive: false,
           phase: 'OFFENSE_PLAY',
           lastResolution: {
             title: 'Reset difensivo',
-            detail: `La difesa forza uno scarico: ${offDef.name} è annullato senza tiro di dado. L’attacco deve giocare un’altra carta.`,
+            detail,
             outcome: 'cancelled',
             offenseCard: offCard.typeId,
             defenseCard: defCard.typeId,
@@ -985,10 +1170,23 @@ export function applyAction(
       const offCard = inputState.pendingOffenseCard;
       const defCard = inputState.pendingDefenseCard;
       const offDef = OFFENSE_CARDS[offCard.typeId];
+      const rollUpdate = makeRollEvent(inputState, {
+        kind: 'throw',
+        roller: inputState.attacker,
+        value: roll,
+        needed,
+        success: roll >= needed,
+        label:
+          roll >= needed
+            ? `${offDef.name}: uscito ${roll} (serve ${needed}+)`
+            : roll === 1
+              ? `Handblock! Dado 1 (serve ${needed}+)`
+              : `${offDef.name} fallito: dado ${roll} (serve ${needed}+)`,
+      });
 
       if (roll >= needed) {
         return resolveCompletedThrow(
-          inputState,
+          { ...inputState, ...rollUpdate },
           offCard,
           defCard,
           rng,
@@ -1004,7 +1202,11 @@ export function applyAction(
           ? 3
           : (Math.min(3, currentRel + 1) as RelativeZone);
 
-      const stateAfterDiscard = discardPendingCards(inputState, offCard, defCard);
+      const stateAfterDiscard = discardPendingCards(
+        { ...inputState, ...rollUpdate },
+        offCard,
+        defCard,
+      );
 
       if (roll === 1) {
         // Handblock: turnover in the thrower's zone (or offense half if thrower was in own end zone)
@@ -1023,6 +1225,7 @@ export function applyAction(
           defCard?.typeId ?? null,
           roll,
           needed,
+          'HANDBLOCK!',
         );
       }
 
@@ -1038,6 +1241,7 @@ export function applyAction(
         defCard?.typeId ?? null,
         roll,
         needed,
+        'INCOMPLETO!',
       );
     }
   }
@@ -1055,14 +1259,17 @@ export function sanitizeStateForPlayer(
     attacker: state.attacker,
     defender: state.defender,
     discZone: state.discZone,
+    prevDiscZone: state.prevDiscZone,
     trapped: state.trapped,
     trapStallCount: state.trapStallCount,
     freeThrowActive: state.freeThrowActive,
     phase: state.phase,
     offenseDeckCount: state.offenseDeck.length,
     offenseDiscardCount: state.offenseDiscard.length,
+    offenseDiscard: [...state.offenseDiscard],
     defenseDeckCount: state.defenseDeck.length,
     defenseDiscardCount: state.defenseDiscard.length,
+    defenseDiscard: [...state.defenseDiscard],
     myIndex: playerIndex,
     myHand: {
       offense: [...state.hands[playerIndex].offense],
@@ -1076,6 +1283,8 @@ export function sanitizeStateForPlayer(
     isFreeThrowClash: state.isFreeThrowClash,
     lastPullRoll: state.lastPullRoll,
     lastResolution: state.lastResolution,
+    lastRollEvent: state.lastRollEvent,
+    lastClash: state.lastClash,
     winner: state.winner,
     log: state.log,
   };

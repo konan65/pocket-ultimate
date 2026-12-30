@@ -1,17 +1,22 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
 import { Shield, Swords } from 'lucide-react';
 import { OFFENSE_CARDS } from './engine/cards';
 import { toRelZone } from './engine/engine';
+import type { PlayerIndex } from './engine/types';
 import { ActionLog } from './components/ActionLog';
 import { ClashArena } from './components/ClashArena';
+import { DiscardModal } from './components/DiscardModal';
 import { FieldBoard } from './components/FieldBoard';
 import { GameCard } from './components/GameCard';
 import { HotseatGate } from './components/HotseatGate';
 import { Lobby } from './components/Lobby';
 import { RulesModal } from './components/RulesModal';
 import { Scoreboard } from './components/Scoreboard';
+import { TurnBanner } from './components/TurnBanner';
 import { useGameController } from './network/useGameController';
 import { getTeamById } from './teams';
+import { soundEffects } from './utils/sound';
 
 export const App: React.FC = () => {
   const {
@@ -32,6 +37,13 @@ export const App: React.FC = () => {
 
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [discardsOpen, setDiscardsOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [handTab, setHandTab] = useState<'offense' | 'defense'>('offense');
+
+  const lastRollSeqRef = useRef<number>(0);
+  const lastClashSeqRef = useRef<number>(0);
+  const lastPendingUidRef = useRef<string | null>(null);
 
   const teams = useMemo(() => {
     if (!match) return [getTeamById('cotarica'), getTeamById('paganello-stars')] as const;
@@ -40,6 +52,57 @@ export const App: React.FC = () => {
       getTeamById(match.config.teamIds[1]),
     ] as const;
   }, [match]);
+
+  // Auto-focus the hand tab that matches the player's current role
+  const myRoleIsOffense = view ? view.attacker === view.myIndex : true;
+  useEffect(() => {
+    if (!view) return;
+    setHandTab(view.attacker === view.myIndex ? 'offense' : 'defense');
+  }, [view?.attacker, view?.myIndex, view?.phase]);
+
+  // Trigger audio + confetti when new rolls, cards, or clashes happen
+  useEffect(() => {
+    if (!view) return;
+
+    if (view.pendingOffenseCard?.uid && view.pendingOffenseCard.uid !== lastPendingUidRef.current) {
+      lastPendingUidRef.current = view.pendingOffenseCard.uid;
+      soundEffects.cardPlay();
+    } else if (!view.pendingOffenseCard) {
+      lastPendingUidRef.current = null;
+    }
+
+    if (view.lastRollEvent && view.lastRollEvent.seq !== lastRollSeqRef.current) {
+      lastRollSeqRef.current = view.lastRollEvent.seq;
+      soundEffects.diceRoll();
+    }
+
+    if (view.lastClash && view.lastClash.seq !== lastClashSeqRef.current) {
+      lastClashSeqRef.current = view.lastClash.seq;
+      const outcome = view.lastClash.outcome;
+      if (outcome === 'score') {
+        soundEffects.score();
+        const scorerTeam = teams[view.lastClash.attacker];
+        confetti({
+          particleCount: 90,
+          spread: 75,
+          origin: { y: 0.55 },
+          colors: [scorerTeam.colors.primary, scorerTeam.colors.accent, '#ffffff'],
+        });
+      } else if (outcome === 'turnover') {
+        soundEffects.turnover();
+      } else if (outcome === 'complete') {
+        soundEffects.success();
+      } else if (outcome === 'cancelled') {
+        soundEffects.cardPlay();
+      }
+    }
+  }, [view, teams]);
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    soundEffects.setMuted(next);
+  };
 
   // Show Lobby if no active match or online connection hasn't synced yet
   const inActiveTable =
@@ -70,14 +133,23 @@ export const App: React.FC = () => {
   const relZone = toRelZone(view.discZone, view.attacker);
   const isMyOffensePlay = view.phase === 'OFFENSE_PLAY' && view.attacker === me;
   const isMyDefensePlay = view.phase === 'DEFENSE_PLAY' && view.defender === me;
-  const isCpuWaiting =
-    match.mode === 'cpu' &&
-    ((view.phase === 'PULL_ROLL' && view.defender === 1) ||
-      (view.phase === 'PULL_6_CHOICE' && view.defender === 1) ||
-      (view.phase === 'PULL_6_CATCH_ROLL' && view.attacker === 1) ||
-      (view.phase === 'OFFENSE_PLAY' && view.attacker === 1) ||
-      (view.phase === 'DEFENSE_PLAY' && view.defender === 1) ||
-      (view.phase === 'OFFENSE_ROLL' && view.attacker === 1));
+
+  const actingPlayer: PlayerIndex | null = (() => {
+    switch (view.phase) {
+      case 'PULL_ROLL':
+      case 'PULL_6_CHOICE':
+      case 'DEFENSE_PLAY':
+        return view.defender;
+      case 'PULL_6_CATCH_ROLL':
+      case 'OFFENSE_PLAY':
+      case 'OFFENSE_ROLL':
+        return view.attacker;
+      case 'GAME_OVER':
+        return null;
+    }
+  })();
+
+  const isCpuWaiting = match.mode === 'cpu' && actingPlayer === 1;
 
   const actingRoleLabel = (() => {
     switch (view.phase) {
@@ -98,15 +170,21 @@ export const App: React.FC = () => {
     }
   })();
 
+  const showingOffenseTab = handTab === 'offense';
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-5 sm:py-5">
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
+      <div className="mx-auto max-w-6xl space-y-3.5 px-3 py-3.5 sm:px-5 sm:py-5">
         <Scoreboard
           view={view}
           teams={[teams[0], teams[1]]}
           mode={match.mode}
           connStatus={connStatus}
           roomCode={roomCode}
+          actingPlayer={actingPlayer}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onOpenDiscards={() => setDiscardsOpen(true)}
           onOpenRules={() => setRulesOpen(true)}
           onToggleLog={() => setLogOpen((v) => !v)}
           onLeave={leaveMatch}
@@ -120,10 +198,18 @@ export const App: React.FC = () => {
 
         <FieldBoard
           discZone={view.discZone}
+          prevDiscZone={view.prevDiscZone}
           attacker={view.attacker}
           trapped={view.trapped}
           freeThrowActive={view.freeThrowActive}
           teams={[teams[0], teams[1]]}
+        />
+
+        <TurnBanner
+          view={view}
+          teams={[teams[0], teams[1]]}
+          mode={match.mode}
+          actingPlayer={actingPlayer}
         />
 
         <ClashArena
@@ -131,35 +217,98 @@ export const App: React.FC = () => {
           teams={[teams[0], teams[1]]}
           isCpuWaiting={isCpuWaiting}
           onAction={dispatchAction}
+          onOpenDiscards={() => setDiscardsOpen(true)}
           onRematch={requestRematch}
           onBackToLobby={leaveMatch}
         />
 
-        {/* Player Hands */}
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* Offense Hand */}
-          <div
-            className={`rounded-2xl border p-3.5 transition ${
-              isMyOffensePlay
-                ? 'border-rose-500/70 bg-rose-950/20 shadow-lg shadow-rose-500/10'
-                : 'border-slate-800 bg-slate-900/70'
-            }`}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
+        {/* Focused Single-Hand Dock with 1-Click Peek Switcher */}
+        <section
+          className={`rounded-2xl border-2 p-3.5 transition-all sm:p-4 ${
+            showingOffenseTab
+              ? isMyOffensePlay
+                ? 'border-rose-400/80 bg-rose-950/25 shadow-xl shadow-rose-500/10'
+                : 'border-slate-800 bg-slate-900/80'
+              : isMyDefensePlay
+                ? 'border-sky-400/80 bg-sky-950/25 shadow-xl shadow-sky-500/10'
+                : 'border-slate-800 bg-slate-900/80'
+          }`}
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            {/* Tabs */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHandTab('offense')}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-black tracking-wide uppercase transition ${
+                  showingOffenseTab
+                    ? 'border-rose-400 bg-rose-500/25 text-white shadow'
+                    : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:text-slate-200'
+                }`}
+              >
                 <Swords className="h-4 w-4 text-rose-400" />
-                <h3 className="text-xs font-black tracking-wider text-rose-200 uppercase">
-                  Mano Attacco ({view.myHand.offense.length})
-                </h3>
-              </div>
-              {isMyOffensePlay && (
-                <span className="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-200">
-                  {view.trapped ? 'Solo carte Break!' : 'Tocca a te'}
+                <span>Mano Attacco ({view.myHand.offense.length})</span>
+                {myRoleIsOffense && (
+                  <span className="rounded bg-rose-500 px-1.5 py-0.5 text-[9px] text-white">
+                    Attiva
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setHandTab('defense')}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-black tracking-wide uppercase transition ${
+                  !showingOffenseTab
+                    ? 'border-sky-400 bg-sky-500/25 text-white shadow'
+                    : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Shield className="h-4 w-4 text-sky-400" />
+                <span>Mano Difesa ({view.myHand.defense.length})</span>
+                {!myRoleIsOffense && (
+                  <span className="rounded bg-sky-500 px-1.5 py-0.5 text-[9px] text-white">
+                    Attiva
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Active instruction chip */}
+            <div className="text-xs font-bold">
+              {showingOffenseTab ? (
+                isMyOffensePlay ? (
+                  <span className="rounded-full bg-rose-500/25 px-3 py-1 text-rose-200 ring-1 ring-rose-400/50">
+                    {view.trapped
+                      ? 'Sideline Trap: gioca solo una carta Break!'
+                      : 'Clicca una carta per lanciare'}
+                  </span>
+                ) : (
+                  <span className="text-slate-400">
+                    {myRoleIsOffense
+                      ? 'In attesa della risoluzione sul tavolo'
+                      : 'Sei in difesa: passa alla Mano Difesa per rispondere'}
+                  </span>
+                )
+              ) : isMyDefensePlay ? (
+                <span className="rounded-full bg-sky-500/25 px-3 py-1 text-sky-200 ring-1 ring-sky-400/50">
+                  {view.isFreeThrowClash
+                    ? 'Free Throw: solo Layout D, Travel o Passa'
+                    : 'Clicca una carta per difendere'}
+                </span>
+              ) : (
+                <span className="text-slate-400">
+                  {!myRoleIsOffense
+                    ? 'In attesa del lancio dell’attacco'
+                    : 'Sei in attacco: passa alla Mano Attacco per lanciare'}
                 </span>
               )}
             </div>
+          </div>
 
-            <div className="flex flex-wrap justify-center gap-2.5 sm:justify-start">
+          {/* Cards row */}
+          {showingOffenseTab ? (
+            <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
               {view.myHand.offense.map((card) => {
                 const isBreak = OFFENSE_CARDS[card.typeId].isBreakMark;
                 const canPlay = isMyOffensePlay && (!view.trapped || isBreak);
@@ -173,43 +322,22 @@ export const App: React.FC = () => {
                     disabled={isMyOffensePlay && !canPlay}
                     onClick={
                       canPlay
-                        ? () =>
+                        ? () => {
+                            soundEffects.cardPlay();
                             dispatchAction({
                               type: 'PLAY_OFFENSE_CARD',
                               player: me,
                               cardUid: card.uid,
-                            })
+                            });
+                          }
                         : undefined
                     }
                   />
                 );
               })}
             </div>
-          </div>
-
-          {/* Defense Hand */}
-          <div
-            className={`rounded-2xl border p-3.5 transition ${
-              isMyDefensePlay
-                ? 'border-sky-500/70 bg-sky-950/20 shadow-lg shadow-sky-500/10'
-                : 'border-slate-800 bg-slate-900/70'
-            }`}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-sky-400" />
-                <h3 className="text-xs font-black tracking-wider text-sky-200 uppercase">
-                  Mano Difesa ({view.myHand.defense.length})
-                </h3>
-              </div>
-              {isMyDefensePlay && (
-                <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-sky-200">
-                  {view.isFreeThrowClash ? 'Solo Layout D / Travel' : 'Tocca a te'}
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap justify-center gap-2.5 sm:justify-start">
+          ) : (
+            <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
               {view.myHand.defense.map((card) => {
                 const allowedInFreeThrow =
                   card.typeId === 'layout_d' || card.typeId === 'travel';
@@ -224,19 +352,21 @@ export const App: React.FC = () => {
                     disabled={isMyDefensePlay && !canPlay}
                     onClick={
                       canPlay
-                        ? () =>
+                        ? () => {
+                            soundEffects.cardPlay();
                             dispatchAction({
                               type: 'PLAY_DEFENSE_CARD',
                               player: me,
                               cardUid: card.uid,
-                            })
+                            });
+                          }
                         : undefined
                     }
                   />
                 );
               })}
             </div>
-          </div>
+          )}
         </section>
       </div>
 
@@ -245,6 +375,16 @@ export const App: React.FC = () => {
           activeTeam={teams[me]}
           roleLabel={actingRoleLabel}
           onUnlock={unlockHotseat}
+        />
+      )}
+
+      {discardsOpen && (
+        <DiscardModal
+          offenseDiscard={view.offenseDiscard}
+          defenseDiscard={view.defenseDiscard}
+          offenseDeckCount={view.offenseDeckCount}
+          defenseDeckCount={view.defenseDeckCount}
+          onClose={() => setDiscardsOpen(false)}
         />
       )}
 

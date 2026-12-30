@@ -123,6 +123,31 @@ export interface LastResolution {
   defenseCard?: DefenseCardId | null;
 }
 
+export interface LastRollEvent {
+  seq: number;
+  kind: 'pull' | 'pull_catch' | 'throw';
+  roller: PlayerIndex;
+  value: number;
+  needed?: number;
+  success?: boolean;
+  label: string;
+}
+
+export interface LastClash {
+  seq: number;
+  attacker: PlayerIndex;
+  defender: PlayerIndex;
+  offenseCard: OffenseCardId;
+  defenseCard: DefenseCardId | null;
+  sc: number;
+  dc: number;
+  needed: number | null;
+  roll: number | null;
+  outcome: 'complete' | 'turnover' | 'cancelled' | 'score';
+  badge: string;
+  detail: string;
+}
+
 export interface GameState {
   scoreLimit: number;
   scores: [number, number];
@@ -130,6 +155,7 @@ export interface GameState {
   attacker: PlayerIndex;
   defender: PlayerIndex;
   discZone: FieldZone;
+  prevDiscZone: FieldZone;
   trapped: boolean;
   trapStallCount: 0 | 1;
   freeThrowActive: boolean;
@@ -150,6 +176,9 @@ export interface GameState {
 
   lastPullRoll: number | null;
   lastResolution: LastResolution | null;
+  lastRollEvent: LastRollEvent | null;
+  lastClash: LastClash | null;
+  eventSeq: number;
   winner: PlayerIndex | null;
   log: ActionLogEntry[];
   nextLogId: number;
@@ -166,6 +195,7 @@ export interface PublicPlayerView {
   attacker: PlayerIndex;
   defender: PlayerIndex;
   discZone: FieldZone;
+  prevDiscZone: FieldZone;
   trapped: boolean;
   trapStallCount: 0 | 1;
   freeThrowActive: boolean;
@@ -173,8 +203,10 @@ export interface PublicPlayerView {
 
   offenseDeckCount: number;
   offenseDiscardCount: number;
+  offenseDiscard: OffenseCardInstance[];
   defenseDeckCount: number;
   defenseDiscardCount: number;
+  defenseDiscard: DefenseCardInstance[];
 
   myIndex: PlayerIndex;
   myHand: PlayerHandState;
@@ -188,6 +220,8 @@ export interface PublicPlayerView {
 
   lastPullRoll: number | null;
   lastResolution: LastResolution | null;
+  lastRollEvent: LastRollEvent | null;
+  lastClash: LastClash | null;
   winner: PlayerIndex | null;
   log: ActionLogEntry[];
 }
