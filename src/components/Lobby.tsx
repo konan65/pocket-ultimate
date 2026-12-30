@@ -7,10 +7,13 @@ import {
   Copy,
   Globe,
   Loader2,
+  MessageCircle,
+  Send,
   Share2,
   Users,
 } from 'lucide-react';
 import type { ConnectionStatus, GameMode } from '../network/types';
+import { getInviteLinks } from '../network/invite';
 import { LanguageSwitch } from './LanguageSwitch';
 import { TeamSelect } from './TeamSelect';
 import { TutorialInvite } from '../tutorial/TutorialInvite';
@@ -86,6 +89,12 @@ export const Lobby: React.FC<LobbyProps> = ({
     ? `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomCode)}`
     : '';
 
+  const inviteMessage = tr(
+    `Ti sfido a Pocket Ultimate! Stanza ${roomCode}`,
+    `I challenge you to Pocket Ultimate! Room ${roomCode}`,
+  );
+  const inviteLinks = getInviteLinks(inviteMessage, inviteUrl);
+
   const copyInvite = async () => {
     if (!inviteUrl) return;
     try {
@@ -97,16 +106,13 @@ export const Lobby: React.FC<LobbyProps> = ({
     }
   };
 
-  // On phones the system sheet sends the invite straight to WhatsApp & co.
+  // The system sheet of phones, for every other app
   const canShare = typeof navigator.share === 'function';
   const shareInvite = async () => {
     try {
       await navigator.share({
         title: 'Pocket Ultimate',
-        text: tr(
-          `Ti sfido a Pocket Ultimate! Stanza ${roomCode}`,
-          `I challenge you to Pocket Ultimate! Room ${roomCode}`,
-        ),
+        text: inviteMessage,
         url: inviteUrl,
       });
     } catch {
@@ -360,9 +366,34 @@ export const Lobby: React.FC<LobbyProps> = ({
                   <Loader2 className="h-4 w-4 animate-spin" />
                   {tr('In attesa dell’avversario nella stanza', 'Waiting for your opponent in room')} {roomCode}
                 </div>
-                <p className="mt-1 text-xs text-slate-300">
-                  {tr('Condividi il codice', 'Share the code')} <strong>{roomCode}</strong>{' '}
-                  {tr('oppure il link diretto:', 'or the direct link:')}
+                <p className="mt-1 text-sm text-slate-200">
+                  {tr('Manda il link al tuo avversario:', 'Send the link to your opponent:')}
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <a
+                    href={inviteLinks.whatsapp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#25d366] text-sm min-[360px]:gap-2 min-[360px]:text-base font-extrabold text-slate-950 transition hover:brightness-110"
+                  >
+                    <MessageCircle className="h-5 w-5" />
+                    WhatsApp
+                  </a>
+                  <a
+                    href={inviteLinks.telegram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#2aabee] text-sm min-[360px]:gap-2 min-[360px]:text-base font-extrabold text-slate-950 transition hover:brightness-110"
+                  >
+                    <Send className="h-5 w-5" />
+                    Telegram
+                  </a>
+                </div>
+                <p className="mt-2 text-xs text-slate-300">
+                  {tr(
+                    'Dopo l’invio torna qui e lascia la pagina aperta: l’avversario entra solo se ci sei.',
+                    'Then come back and keep this page open: your opponent can only join while you’re here.',
+                  )}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <code className="max-w-full truncate rounded-lg bg-slate-950 px-3 py-1.5 text-xs text-slate-200">
@@ -372,10 +403,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                     <button
                       type="button"
                       onClick={shareInvite}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-amber-400 px-4 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-amber-400/60 px-4 text-sm font-extrabold text-amber-200 hover:bg-amber-400/15"
                     >
                       <Share2 className="h-4 w-4" />
-                      {tr('Invita', 'Invite')}
+                      {tr('Altre app', 'Other apps')}
                     </button>
                   )}
                   <button

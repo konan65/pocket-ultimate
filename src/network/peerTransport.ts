@@ -78,6 +78,15 @@ export class PeerGameTransport implements GameTransport {
     this.callbacks = callbacks;
   }
 
+  /** Back from the chat app where the invite was sent: phones drop the room meanwhile. */
+  private onVisible = () => {
+    const { peer } = this;
+    if (document.visibilityState === 'visible' && peer?.disconnected && !peer.destroyed) {
+      window.clearTimeout(this.retryTimer);
+      peer.reconnect();
+    }
+  };
+
   get status(): ConnectionStatus {
     return this._status;
   }
@@ -104,6 +113,8 @@ export class PeerGameTransport implements GameTransport {
 
     const peer = new Peer(toPeerId(code));
     this.peer = peer;
+
+    document.addEventListener('visibilitychange', this.onVisible);
 
     let opened = false;
     peer.on('open', () => {
@@ -213,6 +224,7 @@ export class PeerGameTransport implements GameTransport {
   close(): void {
     window.clearTimeout(this.connectTimer);
     window.clearTimeout(this.retryTimer);
+    document.removeEventListener('visibilitychange', this.onVisible);
     // Detach first: 'close' events of a connection we drop on purpose must be ignored
     const { conn, peer } = this;
     this.conn = null;
