@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Dialog } from '../components/Dialog';
-import { MobileTable } from '../components/MobileTable';
+import { GameTable } from '../components/GameTable';
 import type { TeamPair } from '../components/gameText';
 import { sanitizeStateForPlayer } from '../engine/engine';
 import type { PlayerAction } from '../engine/types';
@@ -18,8 +18,6 @@ import {
 } from './script';
 
 interface TutorialProps {
-  /** On computers a match card is played with one click: say so at the end */
-  isDesktop: boolean;
   onExit: () => void;
   onPlayCpu: () => void;
 }
@@ -31,7 +29,7 @@ const SECONDARY = 'h-12 w-full font-semibold text-slate-300';
 const noop = () => {};
 
 /** One guided point on the real table, against a scripted opponent. */
-export const Tutorial: React.FC<TutorialProps> = ({ isDesktop, onExit, onPlayCpu }) => {
+export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [state, setState] = useState(createTutorialState);
@@ -79,7 +77,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ isDesktop, onExit, onPlayCpu
 
   return (
     <>
-      <MobileTable
+      <GameTable
         view={view}
         teams={TEAMS_PAIR}
         offline={false}
@@ -169,9 +167,6 @@ export const Tutorial: React.FC<TutorialProps> = ({ isDesktop, onExit, onPlayCpu
               Throw, quasi impossibile da fermare.
             </li>
           </ul>
-          {isDesktop && (
-            <p className="mt-3 text-sm">Da computer, in partita basta un clic per giocare una carta.</p>
-          )}
           <div className="mt-4 space-y-1">
             <button type="button" onClick={onPlayCpu} className={PRIMARY}>
               Gioca contro la CPU

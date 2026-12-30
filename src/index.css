@@ -9,6 +9,9 @@
 /* Phones held sideways: very little height, plenty of width */
 @custom-variant short (@media (orientation: landscape) and (max-height: 500px));
 
+/* Computers and large tablets: field and table on top, hand and actions below */
+@custom-variant desk (@media (min-width: 1024px) and (min-height: 501px));
+
 button {
   touch-action: manipulation;
 }

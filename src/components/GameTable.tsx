@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, History, LogOut, Volume2, VolumeX, X } from 'lucide-react';
 import { fromRelZone, getTargetRelZone, toRelZone } from '../engine/engine';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
+import { useMediaQuery } from '../useMediaQuery';
 import { soundEffects } from '../utils/sound';
 import { ActionBar } from './ActionBar';
 import { ClashPanel } from './ClashPanel';
@@ -9,7 +10,7 @@ import { Dialog } from './Dialog';
 import { FieldBoard } from './FieldBoard';
 import { getPlayAction, type SelectedCard, type TeamPair } from './gameText';
 import { HandDock, type HandTab } from './HandDock';
-import { MobileScoreboard } from './MobileScoreboard';
+import { Scoreboard } from './Scoreboard';
 
 /** Two taps on the same card within this time play it. */
 const DOUBLE_TAP_MS = 350;
@@ -23,7 +24,7 @@ export interface TableGuide {
   onSkip: () => void;
 }
 
-interface MobileTableProps {
+interface GameTableProps {
   view: PublicPlayerView;
   teams: TeamPair;
   offline: boolean;
@@ -42,7 +43,7 @@ interface MobileTableProps {
 }
 
 /** The whole match on one screen: score, field, table, action and hand never scroll away. */
-export const MobileTable: React.FC<MobileTableProps> = ({
+export const GameTable: React.FC<GameTableProps> = ({
   view,
   teams,
   offline,
@@ -61,6 +62,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
 }) => {
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [manualTab, setManualTab] = useState<HandTab | null>(null);
+  const [hoveredUid, setHoveredUid] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Every new step of the match brings back the hand that matters and clears the selection
@@ -69,23 +71,30 @@ export const MobileTable: React.FC<MobileTableProps> = ({
   if (step !== prevStep) {
     setPrevStep(step);
     setSelectedUid(null);
+    setHoveredUid(null);
     setManualTab(null);
   }
 
   const me = view.myIndex;
   const tab: HandTab = manualTab ?? (view.attacker === me ? 'offense' : 'defense');
 
-  const offenseCard = view.myHand.offense.find((c) => c.uid === selectedUid);
-  const defenseCard = view.myHand.defense.find((c) => c.uid === selectedUid);
-  const selected: SelectedCard | null = offenseCard
-    ? { deck: 'offense', card: offenseCard }
-    : defenseCard
-      ? { deck: 'defense', card: defenseCard }
-      : null;
+  const findCard = (uid: string | null): SelectedCard | null => {
+    const offense = view.myHand.offense.find((c) => c.uid === uid);
+    if (offense) return { deck: 'offense', card: offense };
+    const defense = view.myHand.defense.find((c) => c.uid === uid);
+    return defense ? { deck: 'defense', card: defense } : null;
+  };
+  const selected = findCard(selectedUid);
+  // With a mouse, pointing at a card is enough to read it. Large screens only: there the text
+  // has its own panel, elsewhere it would push the cards away from the pointer
+  const hasSidePanel = useMediaQuery('(min-width: 1024px) and (min-height: 501px)');
+  const shown = selected ?? (hasSidePanel ? findCard(hoveredUid) : null);
 
   const throwOnTable =
     view.pendingOffenseCard ??
-    (view.phase === 'OFFENSE_PLAY' && view.attacker === me ? offenseCard : undefined);
+    (view.phase === 'OFFENSE_PLAY' && view.attacker === me && shown?.deck === 'offense'
+      ? shown.card
+      : undefined);
   const targetZone = throwOnTable
     ? fromRelZone(
         getTargetRelZone(throwOnTable.typeId, toRelZone(view.discZone, view.attacker)),
@@ -132,13 +141,14 @@ export const MobileTable: React.FC<MobileTableProps> = ({
   ];
 
   return (
-    <div className="game-screen mx-auto flex max-w-3xl flex-col gap-2 overflow-x-hidden overflow-y-auto low:gap-1 short:max-w-none short:gap-1">
-      <MobileScoreboard
+    <div className="game-screen mx-auto flex max-w-3xl flex-col gap-2 overflow-x-hidden overflow-y-auto low:gap-1 short:max-w-none short:gap-1 desk:max-w-[90rem] desk:gap-3">
+      <Scoreboard
         view={view}
         teams={teams}
         offline={offline}
         onOpenDiscards={onOpenDiscards}
         onOpenMenu={() => setMenuOpen(true)}
+        actions={menuItems}
         onSkip={guide?.onSkip}
       />
 
@@ -154,10 +164,10 @@ export const MobileTable: React.FC<MobileTableProps> = ({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 low:gap-1 short:flex-row short:gap-4">
-        <div className="flex flex-1 flex-col justify-between gap-2 low:gap-1 short:min-w-0 short:basis-1/2">
-          <section aria-label="Campo" className="flex max-h-[calc(100vw/2.2+1.5rem)] min-h-28 flex-1 flex-col gap-1 low:min-h-24 short:max-h-none short:min-h-24">
-            <div className="flex h-5 shrink-0 items-center justify-between gap-2 text-xs">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 low:gap-1 short:flex-row short:gap-4 desk:grid desk:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desk:grid-rows-[minmax(0,1fr)_auto] desk:gap-x-6 desk:gap-y-3">
+        <div className="flex flex-1 flex-col justify-between gap-2 low:gap-1 short:min-w-0 short:basis-1/2 desk:contents">
+          <section aria-label="Campo" className="flex max-h-[calc(100vw/2.2+1.5rem)] min-h-28 flex-1 flex-col gap-1 low:min-h-24 short:max-h-none short:min-h-24 desk:max-h-none">
+            <div className="flex h-5 shrink-0 items-center justify-between gap-2 text-xs desk:h-6 desk:text-sm">
               <span className="flex min-w-0 items-center gap-1 font-bold text-emerald-200">
                 <Arrow className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{attackerName}</span>
@@ -190,7 +200,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
           <ClashPanel view={view} teams={teams} message={guide?.message} />
         </div>
 
-        <div className="flex shrink-0 flex-col gap-1.5 low:gap-1 short:min-w-0 short:shrink short:basis-1/2 short:justify-end">
+        <div className="flex shrink-0 flex-col gap-1.5 low:gap-1 short:min-w-0 short:shrink short:basis-1/2 short:justify-end desk:contents">
           <ActionBar
             // Fresh buttons at every step: a pending dice roll can't leak into the next one
             key={step}
@@ -198,6 +208,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
             teams={teams}
             highlight={guide?.highlightAction}
             selected={selected}
+            shown={shown}
             onPlaySelected={
               selected && getPlayAction(view, selected) ? () => play(selected) : null
             }
@@ -216,9 +227,14 @@ export const MobileTable: React.FC<MobileTableProps> = ({
             selectedUid={selectedUid}
             highlightUid={guide?.highlightUid}
             onSelect={handleCardTap}
+            onHover={setHoveredUid}
           />
         </div>
       </div>
+
+      <p className="hidden shrink-0 text-center text-[11px] text-slate-400 desk:block">
+        © Palladino Production — Tutti i diritti riservati
+      </p>
 
       {menuOpen && (
         <Dialog title="Pocket Ultimate" onDismiss={() => setMenuOpen(false)}>

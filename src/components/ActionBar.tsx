@@ -3,6 +3,7 @@ import { Dices, Hourglass } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import { getActingPlayer } from '../engine/engine';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
+import { useMediaQuery } from '../useMediaQuery';
 import { soundEffects } from '../utils/sound';
 import { describeCard, describePlay, type SelectedCard, type TeamPair } from './gameText';
 
@@ -10,6 +11,8 @@ interface ActionBarProps {
   view: PublicPlayerView;
   teams: TeamPair;
   selected: SelectedCard | null;
+  /** Card to describe: the selected one, or the one under the mouse */
+  shown: SelectedCard | null;
   /** Plays the selected card; null when it cannot be played now */
   onPlaySelected: (() => void) | null;
   /** Draws attention to the button (tutorial) */
@@ -20,11 +23,11 @@ interface ActionBarProps {
 }
 
 const PRIMARY =
-  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3 text-base font-extrabold text-slate-950 transition hover:brightness-105 active:scale-[0.98] short:h-10';
+  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3 text-base font-extrabold text-slate-950 transition hover:brightness-105 active:scale-[0.98] short:h-10 desk:h-14 desk:text-lg';
 const SECONDARY =
-  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-3 text-sm font-bold text-slate-100 transition hover:bg-slate-700 active:scale-[0.98] short:h-10';
+  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-3 text-sm font-bold text-slate-100 transition hover:bg-slate-700 active:scale-[0.98] short:h-10 desk:h-14 desk:text-lg';
 const IDLE =
-  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 px-3 text-sm font-semibold text-slate-400 short:h-10';
+  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 px-3 text-sm font-semibold text-slate-400 short:h-10 desk:h-14 desk:text-lg';
 
 const RollButton: React.FC<{ label: string; onRoll: () => void }> = ({ label, onRoll }) => {
   const [rolling, setRolling] = useState(false);
@@ -56,6 +59,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   view,
   teams,
   selected,
+  shown,
   onPlaySelected,
   highlight = false,
   onAction,
@@ -75,6 +79,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     </button>
   );
 
+  const tap = useMediaQuery('(hover: hover)') ? 'clic' : 'tocco';
   let prompt = '';
   let controls: React.ReactNode;
 
@@ -158,7 +163,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           ? 'Sei in Sideline Trap: puoi giocare solo una carta Break.'
           : view.freeThrowActive
             ? 'Free Throw: solo Layout D o Travel possono fermarti (Huck esclusi).'
-            : 'Un tocco per leggere la carta, due per giocarla.';
+            : `Un ${tap} per leggere la carta, due per giocarla.`;
         controls = playButton ?? (
           <div className={IDLE}>
             {selected?.deck === 'offense'
@@ -173,7 +178,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
       case 'DEFENSE_PLAY': {
         prompt = view.isFreeThrowClash
           ? 'Free Throw: puoi giocare Layout D o Travel, oppure passare senza scartare.'
-          : 'Un tocco per vedere cosa succede, due per giocare la carta.';
+          : `Un ${tap} per vedere cosa succede, due per giocare la carta.`;
         controls = (
           <>
             {view.isFreeThrowClash && (
@@ -200,15 +205,15 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   }
 
   return (
-    <section aria-label="Azioni" className="shrink-0 space-y-1.5">
+    <section aria-label="Azioni" className="shrink-0 space-y-1.5 desk:order-last desk:flex desk:flex-col desk:justify-center desk:gap-3 desk:rounded-2xl desk:bg-slate-900/70 desk:p-5">
       <div
         aria-live="polite"
-        className="flex min-h-[min(3.5rem+var(--extra)*0.15,5.5rem)] flex-col items-center justify-center gap-0.5 text-center text-xs leading-4 text-slate-300 sm:text-sm tall:text-sm tall:leading-[1.15rem] short:min-h-8"
+        className="flex min-h-[min(3.5rem+var(--extra)*0.15,5.5rem)] flex-col items-center justify-center gap-0.5 text-center text-xs leading-4 text-slate-300 sm:text-sm tall:text-sm tall:leading-[1.15rem] short:min-h-8 desk:min-h-24 desk:gap-2 desk:text-base desk:leading-snug"
       >
-        {selected ? (
+        {shown ? (
           <>
-            <p>{describeCard(selected)}</p>
-            <p className="font-bold text-amber-200">{describePlay(view, selected)}</p>
+            <p>{describeCard(shown)}</p>
+            <p className="font-bold text-amber-200">{describePlay(view, shown)}</p>
           </>
         ) : (
           <p>{prompt}</p>

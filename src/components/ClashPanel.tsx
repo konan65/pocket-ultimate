@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Trophy } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
@@ -13,6 +13,7 @@ import type {
 } from '../engine/types';
 import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 import { CardArt } from './CardArt';
+import { Dialog } from './Dialog';
 import { Die3D } from './Die3D';
 import { withTeamNames, type TeamPair } from './gameText';
 
@@ -40,11 +41,12 @@ const TableCard: React.FC<{
   placeholder: string;
 }> = ({ cardId, cardUid, deck, team, placeholder }) => {
   const { teams: allTeams } = useTeams();
+  const [zoomed, setZoomed] = useState(false);
   const tone = deck === 'offense' ? 'border-rose-600' : 'border-blue-600';
   if (!cardId) {
     return (
       <div
-        className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center justify-center rounded-lg border-2 border-dashed ${tone} px-2 text-center text-xs text-slate-300 opacity-70 low:h-10 short:h-11`}
+        className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center justify-center rounded-lg border-2 border-dashed ${tone} px-2 text-center text-xs text-slate-300 opacity-70 low:h-10 short:h-11 desk:h-full desk:text-base`}
       >
         {placeholder}
       </div>
@@ -56,11 +58,15 @@ const TableCard: React.FC<{
       : DEFENSE_CARDS[cardId as DefenseCardId].name;
   const art = resolveCardArt(team, cardId, cardUid, allTeams);
   return (
-    <motion.div
+    <>
+    <motion.button
+      type="button"
+      onClick={() => setZoomed(true)}
+      aria-label={`Ingrandisci ${name}`}
       key={`${cardId}-${cardUid ?? 'none'}`}
       initial={{ y: deck === 'offense' ? 12 : -12, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} bg-white pr-1.5 low:h-10 short:h-11`}
+      className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} bg-white pr-1.5 text-left low:h-10 short:h-11 desk:h-full desk:flex-col desk:gap-0 desk:rounded-xl desk:pr-0 desk:text-center`}
     >
       <CardArt
         cardId={cardId}
@@ -68,19 +74,38 @@ const TableCard: React.FC<{
         deck={deck}
         team={team}
         showBadges={false}
-        className="h-full w-2/5 shrink-0"
+        className="h-full w-2/5 shrink-0 desk:h-auto desk:min-h-0 desk:w-full desk:flex-1"
       />
-      <div className="min-w-0">
+      <div className="min-w-0 desk:py-2">
         {art.playerName && (
           <div className="truncate text-[10px] leading-none font-black tracking-wide text-amber-600 uppercase">
             {art.playerName}
           </div>
         )}
-        <span className="block text-xs leading-tight font-extrabold text-slate-900 sm:text-sm tall:text-sm">
+        <span className="block text-xs leading-tight font-extrabold text-slate-900 sm:text-sm tall:text-sm desk:text-lg">
           {name}
         </span>
       </div>
-    </motion.div>
+    </motion.button>
+    {zoomed && (
+      <Dialog title={name} onDismiss={() => setZoomed(false)}>
+        <CardArt
+          cardId={cardId}
+          cardUid={cardUid}
+          deck={deck}
+          team={team}
+          className="mt-3 aspect-[4/3] w-full rounded-xl"
+        />
+        <button
+          type="button"
+          onClick={() => setZoomed(false)}
+          className="mt-4 h-12 w-full rounded-xl bg-amber-400 font-extrabold text-slate-950"
+        >
+          Chiudi
+        </button>
+      </Dialog>
+    )}
+    </>
   );
 };
 
@@ -97,9 +122,9 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
 
   if (view.phase === 'GAME_OVER' && view.winner !== null) {
     return (
-      <section className="shrink-0 rounded-xl bg-amber-500/15 p-3 text-center" aria-live="polite">
+      <section className="shrink-0 rounded-xl bg-amber-500/15 p-3 text-center desk:flex desk:flex-col desk:justify-center" aria-live="polite">
         <Trophy className="mx-auto mb-1 h-8 w-8 text-amber-300" />
-        <h2 className="text-lg leading-tight font-black text-white">
+        <h2 className="text-lg leading-tight font-black text-white desk:text-3xl">
           {teams[view.winner].name} vince la partita!
         </h2>
         <p className="mt-1 text-sm text-slate-200">
@@ -122,11 +147,11 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
   const roll = view.lastRollEvent;
 
   return (
-    <section className="shrink-0 space-y-1.5">
+    <section className="shrink-0 space-y-1.5 desk:flex desk:min-h-0 desk:flex-col desk:gap-3 desk:space-y-0">
       {message && (
         <div
           aria-live="polite"
-          className="min-h-20 overflow-hidden rounded-lg bg-amber-300 px-3 py-1.5 text-sm leading-[1.15rem] font-semibold text-slate-950"
+          className="min-h-20 overflow-hidden rounded-lg bg-amber-300 px-3 py-1.5 text-sm leading-[1.15rem] font-semibold text-slate-950 desk:shrink-0 desk:text-base"
         >
           {message}
         </div>
@@ -134,7 +159,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
       {!message && last && (
         <div
           aria-live="polite"
-          className={`flex min-h-[min(3.5rem+var(--extra)*0.12,5rem)] items-center gap-3 overflow-hidden rounded-lg px-2.5 py-1.5 low:min-h-12 low:py-0.5 short:min-h-11 short:py-0.5 ${OUTCOME_STYLE[last.outcome]}`}
+          className={`flex min-h-[min(3.5rem+var(--extra)*0.12,5rem)] items-center gap-3 overflow-hidden rounded-lg px-2.5 py-1.5 desk:min-h-20 desk:shrink-0 desk:gap-4 desk:px-4 low:min-h-12 low:py-0.5 short:min-h-11 short:py-0.5 ${OUTCOME_STYLE[last.outcome]}`}
         >
           {roll && last.roll === roll.value && (
             <Die3D
@@ -145,8 +170,8 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
             />
           )}
           <div className="min-w-0">
-            <p className="text-sm leading-tight font-extrabold tall:text-base">{withTeamNames(last.title, teams)}</p>
-            <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-90">
+            <p className="text-sm leading-tight font-extrabold tall:text-base desk:text-lg">{withTeamNames(last.title, teams)}</p>
+            <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-90 desk:text-sm">
               {clash
                 ? `Lancio ${clash.sc} + difesa ${clash.dc}: serve ${clash.needed > 6 ? 'più di 6' : `${clash.needed} o più`}. Con 1 è Handblock.`
                 : withTeamNames(last.detail, teams)}
@@ -155,7 +180,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
         </div>
       )}
 
-      <div className="relative grid grid-cols-2 gap-1.5">
+      <div className="relative grid grid-cols-2 gap-1.5 desk:min-h-0 desk:flex-1 desk:auto-rows-fr desk:gap-3">
         <TableCard
           cardId={pendingOffense ?? resolved?.offenseCard ?? null}
           cardUid={view.pendingOffenseCard?.uid ?? resolved?.offenseUid}
@@ -179,7 +204,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
             key={resolved.seq}
             initial={{ scale: 1.5, opacity: 0, rotate: -14 }}
             animate={{ scale: 1, opacity: 1, rotate: -4 }}
-            className={`pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-md px-2 py-0.5 text-[11px] font-black whitespace-nowrap shadow-lg ${STAMP_STYLE[resolved.outcome]}`}
+            className={`pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-md px-2 py-0.5 text-[11px] font-black whitespace-nowrap shadow-lg desk:text-base ${STAMP_STYLE[resolved.outcome]}`}
           >
             {resolved.badge}
           </motion.span>

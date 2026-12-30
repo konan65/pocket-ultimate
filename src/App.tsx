@@ -1,29 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Shield, Swords } from 'lucide-react';
-import {
-  getActingPlayer,
-  isDefenseCardPlayable,
-  isOffenseCardPlayable,
-  toRelZone,
-} from './engine/engine';
+import { getActingPlayer } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
 import { AdminPage } from './components/AdminPage';
-import { ClashArena } from './components/ClashArena';
 import { DiscardModal } from './components/DiscardModal';
-import { FieldBoard } from './components/FieldBoard';
 import { Footer } from './components/Footer';
-import { GameCard } from './components/GameCard';
 import { HotseatGate } from './components/HotseatGate';
 import { Lobby } from './components/Lobby';
 import { ConnectionLostDialog, LeaveDialog } from './components/MatchDialogs';
-import { MobileTable } from './components/MobileTable';
+import { GameTable } from './components/GameTable';
 import { RulesModal } from './components/RulesModal';
-import { Scoreboard } from './components/Scoreboard';
-import { TurnBanner } from './components/TurnBanner';
 import { useGameController } from './network/useGameController';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from './teams';
-import { useMediaQuery } from './useMediaQuery';
 import { Tutorial } from './tutorial/Tutorial';
 import { TutorialInvite } from './tutorial/TutorialInvite';
 import { isTutorialSeen, markTutorialSeen } from './tutorial/progress';
@@ -85,8 +73,6 @@ export const App: React.FC = () => {
   const [tutorialSeen, setTutorialSeen] = useState(isTutorialSeen);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [muted, setMuted] = useState(false);
-  const isDesktop = useMediaQuery('(min-width: 1024px) and (min-height: 501px)');
-  const [handTab, setHandTab] = useState<'offense' | 'defense'>('offense');
 
   const lastRollSeqRef = useRef<number>(0);
   const lastClashSeqRef = useRef<number>(0);
@@ -101,13 +87,6 @@ export const App: React.FC = () => {
       getTeamById(match.config.teamIds[1]),
     ] as const;
   }, [match, getTeamById]);
-
-  // Auto-focus the hand tab that matches the player's current role
-  const myRoleIsOffense = view ? view.attacker === view.myIndex : true;
-  useEffect(() => {
-    if (!view) return;
-    setHandTab(view.attacker === view.myIndex ? 'offense' : 'defense');
-  }, [view?.attacker, view?.myIndex, view?.phase]);
 
   // Trigger audio + confetti when new rolls, cards, or clashes happen
   useEffect(() => {
@@ -164,6 +143,12 @@ export const App: React.FC = () => {
     leaveMatch();
   };
 
+  // The lobby can be longer than the screen: start the match from the top
+  const tableOpen = tutorialOpen || match !== null;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tableOpen]);
+
   if (adminMode) {
     return (
       <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-slate-100">
@@ -185,7 +170,6 @@ export const App: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100">
         <Tutorial
-          isDesktop={isDesktop}
           onExit={closeTutorial}
           onPlayCpu={() => {
             closeTutorial();
@@ -224,12 +208,8 @@ export const App: React.FC = () => {
   }
 
   const me = view.myIndex;
-  const relZone = toRelZone(view.discZone, view.attacker);
-  const isMyOffensePlay = view.phase === 'OFFENSE_PLAY' && view.attacker === me;
-  const isMyDefensePlay = view.phase === 'DEFENSE_PLAY' && view.defender === me;
 
   const actingPlayer = getActingPlayer(view);
-  const isCpuWaiting = match.mode === 'cpu' && actingPlayer === 1;
 
   const actingRoleLabel = (() => {
     switch (view.phase) {
@@ -254,224 +234,24 @@ export const App: React.FC = () => {
   const offline = match.mode === 'online' && connStatus !== 'connected' && !isOver;
   const requestLeave = () => (isOver ? leaveToLobby() : setConfirmLeave(true));
 
-  const showingOffenseTab = handTab === 'offense';
-
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
-      {isDesktop ? (
-      <div className="mx-auto w-full max-w-6xl flex-1 space-y-3.5 px-3 py-3.5 sm:px-5 sm:py-5">
-        <Scoreboard
-          view={view}
-          teams={[teams[0], teams[1]]}
-          mode={match.mode}
-          connStatus={connStatus}
-          roomCode={roomCode}
-          actingPlayer={actingPlayer}
-          muted={muted}
-          onToggleMute={handleToggleMute}
-          onOpenDiscards={() => setDiscardsOpen(true)}
-          onOpenRules={() => setRulesOpen(true)}
-          onToggleLog={() => setLogOpen((v) => !v)}
-          onLeave={requestLeave}
-        />
-
-        {connError && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2 text-xs font-semibold text-rose-200">
-            {connError}
-          </div>
-        )}
-
-        <FieldBoard
-          discZone={view.discZone}
-          prevDiscZone={view.prevDiscZone}
-          attacker={view.attacker}
-          trapped={view.trapped}
-          freeThrowActive={view.freeThrowActive}
-          teams={[teams[0], teams[1]]}
-        />
-
-        <TurnBanner
-          view={view}
-          teams={[teams[0], teams[1]]}
-          mode={match.mode}
-          actingPlayer={actingPlayer}
-        />
-
-        <ClashArena
-          view={view}
-          teams={[teams[0], teams[1]]}
-          isCpuWaiting={isCpuWaiting}
-          onAction={dispatchAction}
-          onOpenDiscards={() => setDiscardsOpen(true)}
-          onRematch={requestRematch}
-          onBackToLobby={leaveMatch}
-        />
-
-        {/* Focused Single-Hand Dock with 1-Click Peek Switcher */}
-        <section
-          className={`rounded-2xl border-2 p-3.5 transition-all sm:p-4 ${
-            showingOffenseTab
-              ? isMyOffensePlay
-                ? 'border-rose-400/80 bg-rose-950/25 shadow-xl shadow-rose-500/10'
-                : 'border-slate-800 bg-slate-900/80'
-              : isMyDefensePlay
-                ? 'border-sky-400/80 bg-sky-950/25 shadow-xl shadow-sky-500/10'
-                : 'border-slate-800 bg-slate-900/80'
-          }`}
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            {/* Tabs */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setHandTab('offense')}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-black tracking-wide uppercase transition ${
-                  showingOffenseTab
-                    ? 'border-rose-400 bg-rose-500/25 text-white shadow'
-                    : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Swords className="h-4 w-4 text-rose-400" />
-                <span>Mano Attacco ({view.myHand.offense.length})</span>
-                {myRoleIsOffense && (
-                  <span className="rounded bg-rose-500 px-1.5 py-0.5 text-[9px] text-white">
-                    Attiva
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setHandTab('defense')}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-black tracking-wide uppercase transition ${
-                  !showingOffenseTab
-                    ? 'border-sky-400 bg-sky-500/25 text-white shadow'
-                    : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Shield className="h-4 w-4 text-sky-400" />
-                <span>Mano Difesa ({view.myHand.defense.length})</span>
-                {!myRoleIsOffense && (
-                  <span className="rounded bg-sky-500 px-1.5 py-0.5 text-[9px] text-white">
-                    Attiva
-                  </span>
-                )}
-              </button>
-            </div>
-
-            {/* Active instruction chip */}
-            <div className="text-xs font-bold">
-              {showingOffenseTab ? (
-                isMyOffensePlay ? (
-                  <span className="rounded-full bg-rose-500/25 px-3 py-1 text-rose-200 ring-1 ring-rose-400/50">
-                    {view.trapped
-                      ? 'Sideline Trap: gioca solo una carta Break!'
-                      : 'Clicca una carta per lanciare'}
-                  </span>
-                ) : (
-                  <span className="text-slate-400">
-                    {myRoleIsOffense
-                      ? 'In attesa della risoluzione sul tavolo'
-                      : 'Sei in difesa: passa alla Mano Difesa per rispondere'}
-                  </span>
-                )
-              ) : isMyDefensePlay ? (
-                <span className="rounded-full bg-sky-500/25 px-3 py-1 text-sky-200 ring-1 ring-sky-400/50">
-                  {view.isFreeThrowClash
-                    ? 'Free Throw: solo Layout D, Travel o Passa'
-                    : 'Clicca una carta per difendere'}
-                </span>
-              ) : (
-                <span className="text-slate-400">
-                  {!myRoleIsOffense
-                    ? 'In attesa del lancio dell’attacco'
-                    : 'Sei in attacco: passa alla Mano Attacco per lanciare'}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Cards row */}
-          {showingOffenseTab ? (
-            <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
-              {view.myHand.offense.map((card) => {
-                const canPlay =
-                  isMyOffensePlay && isOffenseCardPlayable(card.typeId, view.trapped);
-                return (
-                  <GameCard
-                    key={card.uid}
-                    cardId={card.typeId}
-                    cardUid={card.uid}
-                    team={teams[me]}
-                    currentRelZone={relZone}
-                    playable={canPlay}
-                    disabled={isMyOffensePlay && !canPlay}
-                    onClick={
-                      canPlay
-                        ? () => {
-                            soundEffects.cardPlay();
-                            dispatchAction({
-                              type: 'PLAY_OFFENSE_CARD',
-                              player: me,
-                              cardUid: card.uid,
-                            });
-                          }
-                        : undefined
-                    }
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
-              {view.myHand.defense.map((card) => {
-                const canPlay =
-                  isMyDefensePlay && isDefenseCardPlayable(card.typeId, view.isFreeThrowClash);
-                return (
-                  <GameCard
-                    key={card.uid}
-                    cardId={card.typeId}
-                    cardUid={card.uid}
-                    team={teams[me]}
-                    playable={canPlay}
-                    disabled={isMyDefensePlay && !canPlay}
-                    onClick={
-                      canPlay
-                        ? () => {
-                            soundEffects.cardPlay();
-                            dispatchAction({
-                              type: 'PLAY_DEFENSE_CARD',
-                              player: me,
-                              cardUid: card.uid,
-                            });
-                          }
-                        : undefined
-                    }
-                  />
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
-      ) : (
-        <MobileTable
-          view={view}
-          teams={teams}
-          offline={offline}
-          error={offline ? null : connError}
-          muted={muted}
-          onAction={dispatchAction}
-          onRematch={requestRematch}
-          onBackToLobby={leaveToLobby}
-          onDismissError={clearError}
-          onToggleMute={handleToggleMute}
-          onOpenDiscards={() => setDiscardsOpen(true)}
-          onOpenLog={() => setLogOpen(true)}
-          onOpenRules={() => setRulesOpen(true)}
-          onLeave={requestLeave}
-        />
-      )}
+      <GameTable
+        view={view}
+        teams={teams}
+        offline={offline}
+        error={offline ? null : connError}
+        muted={muted}
+        onAction={dispatchAction}
+        onRematch={requestRematch}
+        onBackToLobby={leaveToLobby}
+        onDismissError={clearError}
+        onToggleMute={handleToggleMute}
+        onOpenDiscards={() => setDiscardsOpen(true)}
+        onOpenLog={() => setLogOpen(true)}
+        onOpenRules={() => setRulesOpen(true)}
+        onLeave={requestLeave}
+      />
 
       {offline && !confirmLeave && (
         <ConnectionLostDialog
@@ -510,7 +290,6 @@ export const App: React.FC = () => {
       {logOpen && (
         <ActionLog entries={view.log} teams={teams} onClose={() => setLogOpen(false)} />
       )}
-      {isDesktop && <Footer />}
     </div>
   );
 };

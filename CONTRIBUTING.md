@@ -14,7 +14,7 @@ Grazie per l'interesse nello sviluppo di **Pocket Ultimate**!
 - `public/teams/` — Cartelle asset per loghi e foto delle carte di ogni squadra.
 - `src/network/` — Trasporto WebRTC (`peerTransport.ts`), interfaccia astratta (`types.ts`) e controller unificato (`useGameController.ts`).
 - `src/components/` — Componenti React + Tailwind CSS.
-  - Da 1024 px in su il tavolo è quello in `App.tsx`; sotto, `MobileTable.tsx` tiene tutto in una sola schermata senza scroll. Se lo modifichi, provalo almeno a 375×553 (iPhone con le barre di Safari) e in orizzontale.
+  - Il tavolo è uno solo, `GameTable.tsx`, e sta sempre in una schermata senza scroll. La variante Tailwind `desk:` (in `index.css`) lo dispone per i computer. Se lo modifichi, provalo almeno a 375×553 (iPhone con le barre di Safari), in orizzontale e a 1280×640 (portatile).
 
 ## Flusso di lavoro consigliato
 

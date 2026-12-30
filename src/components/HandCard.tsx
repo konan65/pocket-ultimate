@@ -21,6 +21,7 @@ interface HandCardProps {
   /** Pulses to say "touch me" (tutorial) */
   highlighted?: boolean;
   onSelect: () => void;
+  onHover: (inside: boolean) => void;
 }
 
 /** Pocket version of GameCard: one fifth of the row, so a full hand fits any phone. */
@@ -33,6 +34,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   selected = false,
   highlighted = false,
   onSelect,
+  onHover,
 }) => {
   const isOffense = cardId in OFFENSE_CARDS;
   const def = isOffense
@@ -45,9 +47,11 @@ export const HandCard: React.FC<HandCardProps> = ({
     <button
       type="button"
       onClick={onSelect}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(true)}
+      onPointerLeave={() => onHover(false)}
       aria-pressed={selected}
       aria-label={`${def.name}: ${label.die ? 'dado ' : ''}${label.text}`}
-      className={`flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white text-center shadow-lg transition duration-150 ${
+      className={`flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white desk:hover:ring-2 desk:hover:ring-amber-300 text-center shadow-lg transition duration-150 ${
         selected ? '-translate-y-2 border-amber-400 ring-2 ring-amber-400' : frame
       } ${highlighted ? 'animate-pulse-ring' : ''} ${blocked && !selected ? 'opacity-40 grayscale-[65%]' : ''}`}
     >
@@ -57,9 +61,9 @@ export const HandCard: React.FC<HandCardProps> = ({
         deck={isOffense ? 'offense' : 'defense'}
         team={team}
         showBadges={false}
-        className="h-[min(3rem+var(--extra)*0.4,8rem)] w-full low:h-9 short:h-9"
+        className="h-[min(3rem+var(--extra)*0.4,8rem)] w-full desk:h-[clamp(5rem,calc((100dvh-340px)*0.38),15rem)] low:h-9 short:h-9"
       />
-      <span className="flex min-h-[2.6rem] w-full flex-1 items-center justify-center px-0.5 py-1 text-[10px] leading-[1.15] font-extrabold text-slate-900 tall:text-[11px] md:text-sm low:min-h-[2.4rem] short:min-h-[2.2rem] short:text-[10px]">
+      <span className="flex min-h-[2.6rem] desk:min-h-9 desk:text-base w-full flex-1 items-center justify-center px-0.5 py-1 text-[10px] leading-[1.15] font-extrabold text-slate-900 tall:text-[11px] md:text-sm low:min-h-[2.4rem] short:min-h-[2.2rem] short:text-[10px]">
         {def.name}
       </span>
       <span

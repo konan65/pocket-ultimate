@@ -16,6 +16,8 @@ interface HandDockProps {
   selectedUid: string | null;
   highlightUid?: string | null;
   onSelect: (target: SelectedCard) => void;
+  /** Card under the mouse, null when it leaves */
+  onHover: (uid: string | null) => void;
 }
 
 const HANDS = [
@@ -32,6 +34,7 @@ export const HandDock: React.FC<HandDockProps> = ({
   selectedUid,
   highlightUid = null,
   onSelect,
+  onHover,
 }) => {
   const myTurnWith: HandTab | null =
     view.phase === 'OFFENSE_PLAY' && view.attacker === view.myIndex
@@ -69,7 +72,7 @@ export const HandDock: React.FC<HandDockProps> = ({
         ))}
       </div>
 
-      <div className="grid grid-cols-5 gap-1.5 pt-3 low:pt-2.5 sm:gap-2.5">
+      <div className="grid grid-cols-5 gap-1.5 pt-3 low:pt-2.5 sm:gap-2.5 desk:gap-3">
         {cards.map((item) => (
           <HandCard
             key={item.card.uid}
@@ -81,6 +84,7 @@ export const HandDock: React.FC<HandDockProps> = ({
             highlighted={item.card.uid === highlightUid}
             selected={item.card.uid === selectedUid}
             onSelect={() => onSelect(item)}
+            onHover={(inside) => onHover(inside ? item.card.uid : null)}
           />
         ))}
       </div>
