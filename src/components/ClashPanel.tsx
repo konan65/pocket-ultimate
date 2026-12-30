@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { pick, tr } from '../i18n';
 import { motion } from 'framer-motion';
 import { Trophy } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
@@ -62,7 +63,7 @@ const TableCard: React.FC<{
     <motion.button
       type="button"
       onClick={() => setZoomed(true)}
-      aria-label={`Ingrandisci ${name}`}
+      aria-label={tr(`Ingrandisci ${name}`, `Enlarge ${name}`)}
       key={`${cardId}-${cardUid ?? 'none'}`}
       initial={{ y: deck === 'offense' ? 12 : -12, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
@@ -101,7 +102,7 @@ const TableCard: React.FC<{
           onClick={() => setZoomed(false)}
           className="mt-4 h-12 w-full rounded-xl bg-amber-400 font-extrabold text-slate-950"
         >
-          Chiudi
+          {tr('Chiudi', 'Close')}
         </button>
       </Dialog>
     )}
@@ -125,11 +126,14 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
       <section className="shrink-0 rounded-xl bg-amber-500/15 p-3 text-center desk:flex desk:flex-col desk:justify-center" aria-live="polite">
         <Trophy className="mx-auto mb-1 h-8 w-8 text-amber-300" />
         <h2 className="text-lg leading-tight font-black text-white desk:text-3xl">
-          {teams[view.winner].name} vince la partita!
+          {tr(
+            `${teams[view.winner].name} vince la partita!`,
+            `${teams[view.winner].name} wins the match!`,
+          )}
         </h2>
         <p className="mt-1 text-sm text-slate-200">
           {view.scores[0]} - {view.scores[1]} ·{' '}
-          {view.winner === view.myIndex ? 'Grande vittoria!' : 'Bella partita, Spirit of the Game!'}
+          {view.winner === view.myIndex ? tr('Grande vittoria!', 'Great win!') : tr('Bella partita, Spirit of the Game!', 'Good game, Spirit of the Game!')}
         </p>
       </section>
     );
@@ -173,7 +177,10 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
             <p className="text-sm leading-tight font-extrabold tall:text-base desk:text-lg">{withTeamNames(last.title, teams)}</p>
             <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-90 desk:text-sm">
               {clash
-                ? `Lancio ${clash.sc} + difesa ${clash.dc}: serve ${clash.needed > 6 ? 'più di 6' : `${clash.needed} o più`}. Con 1 è Handblock.`
+                ? tr(
+                    `Lancio ${clash.sc} + difesa ${clash.dc}: serve ${clash.needed > 6 ? 'più di 6' : `${clash.needed} o più`}. Con 1 è Handblock.`,
+                    `Throw ${clash.sc} + defense ${clash.dc}: needs ${clash.needed > 6 ? 'more than 6' : `${clash.needed} or more`}. A 1 is a Handblock.`,
+                  )
                 : withTeamNames(last.detail, teams)}
             </p>
           </div>
@@ -186,7 +193,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
           cardUid={view.pendingOffenseCard?.uid ?? resolved?.offenseUid}
           deck="offense"
           team={teams[thrower]}
-          placeholder="Carta attacco"
+          placeholder={tr('Carta attacco', 'Offense card')}
         />
         <TableCard
           cardId={pendingOffense ? pendingDefense : (resolved?.defenseCard ?? null)}
@@ -197,7 +204,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
           }
           deck="defense"
           team={teams[otherPlayer(thrower)]}
-          placeholder={resolved ? 'Nessuna difesa' : 'Carta difesa'}
+          placeholder={resolved ? tr('Nessuna difesa', 'No defense') : tr('Carta difesa', 'Defense card')}
         />
         {resolved && (
           <motion.span
@@ -206,7 +213,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
             animate={{ scale: 1, opacity: 1, rotate: -4 }}
             className={`pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-md px-2 py-0.5 text-[11px] font-black whitespace-nowrap shadow-lg desk:text-base ${STAMP_STYLE[resolved.outcome]}`}
           >
-            {resolved.badge}
+            {pick(resolved.badge)}
           </motion.span>
         )}
       </div>

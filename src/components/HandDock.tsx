@@ -1,4 +1,5 @@
 import React from 'react';
+import { pick, text, tr } from '../i18n';
 import { Shield, Swords } from 'lucide-react';
 import { isDefenseCardPlayable, isOffenseCardPlayable } from '../engine/engine';
 import type { PublicPlayerView } from '../engine/types';
@@ -22,8 +23,8 @@ interface HandDockProps {
 }
 
 const HANDS = [
-  { id: 'offense', label: 'Attacco', Icon: Swords, tone: 'text-rose-300', active: 'border-rose-500' },
-  { id: 'defense', label: 'Difesa', Icon: Shield, tone: 'text-sky-300', active: 'border-sky-500' },
+  { id: 'offense', label: text('Attacco', 'Offense'), Icon: Swords, tone: 'text-rose-300', active: 'border-rose-500' },
+  { id: 'defense', label: text('Difesa', 'Defense'), Icon: Shield, tone: 'text-sky-300', active: 'border-sky-500' },
 ] as const;
 
 /** Player's cards, one hand at a time. */
@@ -56,7 +57,7 @@ export const HandDock: React.FC<HandDockProps> = ({
       : view.myHand.defense.map((card) => ({ deck: 'defense', card }));
 
   return (
-    <section aria-label="Le tue carte" className="shrink-0">
+    <section aria-label={tr('Le tue carte', 'Your cards')} className="shrink-0">
       <div className="grid grid-cols-2 gap-1.5">
         {HANDS.map(({ id, label, Icon, tone, active }) => (
           <button
@@ -69,7 +70,7 @@ export const HandDock: React.FC<HandDockProps> = ({
             }`}
           >
             <Icon className={`h-4 w-4 ${tone}`} />
-            {label} ({view.myHand[id].length})
+            {pick(label)} ({view.myHand[id].length})
           </button>
         ))}
       </div>

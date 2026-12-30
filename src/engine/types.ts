@@ -1,3 +1,5 @@
+import type { Text } from '../i18n';
+
 export type PlayerIndex = 0 | 1;
 
 /**
@@ -110,12 +112,12 @@ export interface ActionLogEntry {
   id: number;
   pointNumber: number;
   type: 'pull' | 'throw' | 'defense' | 'roll' | 'turnover' | 'score' | 'rule';
-  text: string;
+  text: Text;
 }
 
 export interface LastResolution {
-  title: string;
-  detail: string;
+  title: Text;
+  detail: Text;
   outcome: 'complete' | 'turnover' | 'cancelled' | 'score' | 'pull' | 'info';
   roll?: number;
   needed?: number;
@@ -130,7 +132,7 @@ export interface LastRollEvent {
   value: number;
   needed?: number;
   success?: boolean;
-  label: string;
+  label: Text;
 }
 
 export interface LastClash {
@@ -146,8 +148,8 @@ export interface LastClash {
   needed: number | null;
   roll: number | null;
   outcome: 'complete' | 'turnover' | 'cancelled' | 'score';
-  badge: string;
-  detail: string;
+  badge: Text;
+  detail: Text;
 }
 
 export interface GameState {

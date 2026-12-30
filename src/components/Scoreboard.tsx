@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 import { Layers, Menu, WifiOff, type LucideIcon } from 'lucide-react';
 import type { PlayerIndex, PublicPlayerView } from '../engine/types';
 import type { TeamPair } from './gameText';
@@ -49,7 +50,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
         </div>
         <span className="hidden min-w-0 truncate text-sm font-extrabold text-white sm:block desk:text-lg">
           {team.name}
-          {view.myIndex === idx && ' (tu)'}
+          {view.myIndex === idx && tr(' (tu)', ' (you)')}
         </span>
         <span
           className="text-2xl font-black text-white tabular-nums desk:text-4xl"
@@ -70,11 +71,12 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
         {renderTeam(0)}
         <div className="shrink-0 text-center text-[11px] leading-tight text-slate-300 desk:text-sm">
           {offline ? (
-            <WifiOff className="mx-auto h-4 w-4 text-rose-300" aria-label="Connessione persa" />
+            <WifiOff className="mx-auto h-4 w-4 text-rose-300" aria-label={tr('Connessione persa', 'Connection lost')} />
           ) : (
             <>
-              Punto {view.pointNumber}
-              <br />a {view.scoreLimit}
+              {tr('Punto', 'Point')} {view.pointNumber}
+              <br />
+              {tr('a', 'to')} {view.scoreLimit}
             </>
           )}
         </div>
@@ -82,13 +84,13 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
       </div>
       {onSkip ? (
         <button type="button" onClick={onSkip} className={`${buttonClass} px-3`}>
-          Salta
+          {tr('Salta', 'Skip')}
         </button>
       ) : (
       <nav className="flex shrink-0">
-        <button type="button" onClick={onOpenDiscards} aria-label="Carte già giocate" className={buttonClass}>
+        <button type="button" onClick={onOpenDiscards} aria-label={tr('Carte già giocate', 'Cards already played')} className={buttonClass}>
           <Layers className="h-5 w-5 text-amber-300" />
-          <span className="hidden desk:inline">Giocate</span>
+          <span className="hidden desk:inline">{tr('Giocate', 'Played')}</span>
           {view.offenseDiscardCount + view.defenseDiscardCount}
         </button>
         {actions.map(({ label, Icon, onClick }) => (

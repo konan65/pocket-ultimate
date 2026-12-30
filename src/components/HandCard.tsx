@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 import { Dices } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import type {
@@ -53,7 +54,7 @@ export const HandCard: React.FC<HandCardProps> = ({
       onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(true)}
       onPointerLeave={() => onHover(false)}
       aria-pressed={selected}
-      aria-label={`${def.name}: ${label.die ? 'dado ' : ''}${label.text}`}
+      aria-label={`${def.name}: ${label.die ? tr('dado ', 'die ') : ''}${label.text}`}
       className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white desk:hover:ring-2 desk:hover:ring-amber-300 text-center shadow-lg transition duration-150 ${
         selected ? '-translate-y-2 border-amber-400 ring-2 ring-amber-400' : frame
       } ${highlighted ? 'animate-pulse-ring' : ''} ${blocked && !selected ? 'opacity-40 grayscale-[65%]' : ''}`}

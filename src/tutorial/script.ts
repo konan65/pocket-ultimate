@@ -1,3 +1,4 @@
+import { text, type Text } from '../i18n';
 import { buildDefenseDeck, buildOffenseDeck } from '../engine/cards';
 import { applyAction, createInitialGameState } from '../engine/engine';
 import type {
@@ -13,9 +14,9 @@ import type {
 export const LEARNER = 0;
 
 export interface TutorialStep {
-  text: string;
+  text: Text;
   /** Shown when the learner tries something else */
-  hint?: string;
+  hint?: Text;
   /** 'select': read a card. 'play': the learner acts. 'auto': the opponent acts by itself. */
   kind: 'select' | 'play' | 'auto';
   /** Card to tap, play or have the opponent play */
@@ -30,65 +31,65 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     kind: 'select',
     card: 'backhand',
     action: 'PLAY_OFFENSE_CARD',
-    text: 'Porta il disco fino a META. Tocca Backhand una volta per leggerla.',
-    hint: 'Per ora tocca Backhand, la carta che lampeggia.',
+    text: text('Porta il disco fino a META. Tocca Backhand una volta per leggerla.', 'Take the disc to the GOAL. Tap Backhand once to read it.'),
+    hint: text('Per ora tocca Backhand, la carta che lampeggia.', 'For now tap Backhand, the flashing card.'),
   },
   {
     kind: 'play',
     card: 'backhand',
     action: 'PLAY_OFFENSE_CARD',
-    text: 'In giallo leggi cosa succede. Giocala con due tocchi veloci, o con “Gioca”.',
-    hint: 'Per ora gioca Backhand, la carta che lampeggia.',
+    text: text('In giallo leggi cosa succede. Giocala con due tocchi veloci, o con “Gioca”.', 'The yellow text tells what happens. Play it with two quick taps, or with “Play”.'),
+    hint: text('Per ora gioca Backhand, la carta che lampeggia.', 'For now play Backhand, the flashing card.'),
   },
   {
     kind: 'auto',
     card: 'backhand_d',
     action: 'PLAY_DEFENSE_CARD',
-    text: 'L’avversario risponde con una carta difesa...',
+    text: text('L’avversario risponde con una carta difesa...', 'Your opponent answers with a defense card...'),
   },
   {
     kind: 'play',
     action: 'ROLL_OFFENSE_THROW',
     roll: 5,
-    text: 'Ahi, è la difesa giusta: adesso ti serve 3 o più. Tira il dado!',
+    text: text('Ahi, è la difesa giusta: adesso ti serve 3 o più. Tira il dado!', 'Ouch, the right defense: now you need 3 or more. Roll the die!'),
   },
   {
     kind: 'play',
     card: 'hammer',
     action: 'PLAY_OFFENSE_CARD',
-    text: 'Hai fatto 5, passaggio riuscito! Ne manca uno: gioca Hammer.',
-    hint: 'Per ora gioca Hammer, la carta che lampeggia.',
+    text: text('Hai fatto 5, passaggio riuscito! Ne manca uno: gioca Hammer.', 'You rolled a 5, pass complete! One more to go: play Hammer.'),
+    hint: text('Per ora gioca Hammer, la carta che lampeggia.', 'For now play Hammer, the flashing card.'),
   },
   {
     kind: 'auto',
     card: 'scoober_d',
     action: 'PLAY_DEFENSE_CARD',
-    text: 'L’avversario risponde...',
+    text: text('L’avversario risponde...', 'Your opponent answers...'),
   },
   {
     kind: 'play',
     action: 'ROLL_PULL',
     roll: 4,
-    text: 'META! Difesa sbagliata, niente dado. Chi segna poi difende: lancia il Pull.',
+    text: text('META! Difesa sbagliata, niente dado. Chi segna poi difende: lancia il Pull.', 'GOAL! Wrong defense, no roll needed. After scoring you defend: throw the pull.'),
   },
   {
     kind: 'auto',
     card: 'forehand',
     action: 'PLAY_OFFENSE_CARD',
-    text: 'Con 4 riparte dalla sua End Zone. Ora sceglie un lancio...',
+    text: text('Con 4 riparte dalla sua End Zone. Ora sceglie un lancio...', 'With a 4 they start from their end zone. Now they pick a throw...'),
   },
   {
     kind: 'play',
     card: 'forehand_d',
     action: 'PLAY_DEFENSE_CARD',
-    text: 'Le carte grigie non servono. Gioca Forehand D: dovrà fare 3 o più.',
-    hint: 'Per ora gioca Forehand D, la carta che lampeggia.',
+    text: text('Le carte grigie non servono. Gioca Forehand D: dovrà fare 3 o più.', 'Grey cards are no use here. Play Forehand D: they’ll need 3 or more.'),
+    hint: text('Per ora gioca Forehand D, la carta che lampeggia.', 'For now play Forehand D, the flashing card.'),
   },
   {
     kind: 'auto',
     action: 'ROLL_OFFENSE_THROW',
     roll: 2,
-    text: 'Tocca al suo dado: gli serve 3 o più...',
+    text: text('Tocca al suo dado: gli serve 3 o più...', 'Their roll: they need 3 or more...'),
   },
 ];
 

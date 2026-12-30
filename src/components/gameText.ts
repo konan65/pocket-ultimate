@@ -1,3 +1,4 @@
+import { pick, text, tr, type Text } from '../i18n';
 import { DEFENSE_CARDS, OFFENSE_CARDS, getOffenseSkillCoefficient } from '../engine/cards';
 import {
   getActingPlayer,
@@ -25,9 +26,9 @@ export type SelectedCard =
   | { deck: 'defense'; card: DefenseCardInstance };
 
 /** The engine speaks of "Squadra 1/2": show the names the players picked instead. */
-export function withTeamNames(text: string, teams: TeamPair): string {
+export function withTeamNames(message: Text | string, teams: TeamPair): string {
   const sameTeam = teams[0].id === teams[1].id;
-  return text.replace(/Squadra ([12])/g, (_, n: string) => {
+  return pick(message).replace(/(?:Squadra|Team) ([12])/g, (_, n: string) => {
     const { name } = teams[Number(n) - 1];
     return sameTeam ? `${name} (${n})` : name;
   });
@@ -49,14 +50,14 @@ export function getPlayAction(view: PublicPlayerView, selected: SelectedCard): P
     : null;
 }
 
-const DEFENSE_SUMMARY: Partial<Record<DefenseCardId, { label: string; text: string }>> = {
-  travel: { label: 'Annulla', text: 'Annulla qualsiasi lancio, anche un Free Throw.' },
-  reset: { label: 'Annulla', text: 'Annulla il lancio. Non funziona contro Break e Huck.' },
-  stall_out: { label: 'Turnover', text: 'Il disco diventa tuo dove si trova. Non vale sui Free Throw.' },
-  layout_d: { label: 'Intercetta', text: 'Prendi il disco dove sarebbe arrivato, anche su Free Throw.' },
+const DEFENSE_SUMMARY: Partial<Record<DefenseCardId, { label: Text; text: Text }>> = {
+  travel: { label: text('Annulla', 'Cancel'), text: text('Annulla qualsiasi lancio, anche un Free Throw.', 'Cancels any throw, even a Free Throw.') },
+  reset: { label: text('Annulla', 'Cancel'), text: text('Annulla il lancio. Non funziona contro Break e Huck.', 'Cancels the throw. Doesn’t work on Breaks and Hucks.') },
+  stall_out: { label: text('Turnover', 'Turnover'), text: text('Il disco diventa tuo dove si trova. Non vale sui Free Throw.', 'You get the disc where it is. Doesn’t work on Free Throws.') },
+  layout_d: { label: text('Intercetta', 'Intercept'), text: text('Prendi il disco dove sarebbe arrivato, anche su Free Throw.', 'You catch the disc where it would have landed, even on a Free Throw.') },
   sideline_trap: {
-    label: 'Intrappola',
-    text: 'Non ferma il lancio, ma poi l’attacco può giocare solo Break. Non vale contro Break e Huck.',
+    label: text('Intrappola', 'Trap'),
+    text: text('Non ferma il lancio, ma poi l’attacco può giocare solo Break. Non vale contro Break e Huck.', 'Doesn’t stop the throw, but then the offense can only play Break cards. Doesn’t work on Breaks and Hucks.'),
   },
 };
 
@@ -76,7 +77,7 @@ export function getCardLabel(view: PublicPlayerView, selected: SelectedCard): Ca
     const myZone = view.attacker === view.myIndex ? relZone : 0;
     const needed = getOffenseSkillCoefficient(selected.card.typeId, myZone);
     return needed === 0
-      ? { text: 'Sicuro', die: false, useless: false }
+      ? { text: tr('Sicuro', 'Safe'), die: false, useless: false }
       : { text: `${needed}+`, die: true, useless: false };
   }
 
@@ -89,18 +90,18 @@ export function getCardLabel(view: PublicPlayerView, selected: SelectedCard): Ca
     const noTrap =
       id === 'sideline_trap' && (view.trapped || getTargetRelZone(offenseId, relZone) === 3);
     if (noTrap || !DEFENSE_CARDS[id].effectiveAgainst.includes(offenseId)) {
-      return { text: 'No effetto', die: false, useless: true };
+      return { text: tr('No effetto', 'No effect'), die: false, useless: true };
     }
     if (!DEFENSE_SUMMARY[id]) {
       const { needed } = getClashDifficulty(offenseId, id, relZone);
       return needed > 6
-        ? { text: 'Blocca', die: false, useless: false }
+        ? { text: tr('Blocca', 'Block'), die: false, useless: false }
         : { text: `${needed}+`, die: true, useless: false };
     }
   }
   const summary = DEFENSE_SUMMARY[id];
   return summary
-    ? { text: summary.label, die: false, useless: false }
+    ? { text: pick(summary.label), die: false, useless: false }
     : { text: `+${DEFENSE_CARDS[id].dc}`, die: true, useless: false };
 }
 
@@ -108,19 +109,28 @@ export function getCardLabel(view: PublicPlayerView, selected: SelectedCard): Ca
 export function describeCard({ deck, card }: SelectedCard): string {
   if (deck === 'defense') {
     const def = DEFENSE_CARDS[card.typeId];
+    const summary = DEFENSE_SUMMARY[card.typeId];
+    if (summary) return pick(summary.text);
     return (
-      DEFENSE_SUMMARY[card.typeId]?.text ??
-      `Difesa contro ${OFFENSE_CARDS[def.effectiveAgainst[0]].name}: alza di ${def.dc} il numero da fare al dado.`
+      tr(
+        `Difesa contro ${OFFENSE_CARDS[def.effectiveAgainst[0]].name}: alza di ${def.dc} il numero da fare al dado.`,
+        `Defense against ${OFFENSE_CARDS[def.effectiveAgainst[0]].name}: raises the number to roll by ${def.dc}.`,
+      )
     );
   }
   const def = OFFENSE_CARDS[card.typeId];
   if (def.isHuck) {
-    return `Lancio lungo fino alla meta${def.isBreakMark ? ', valido anche in Sideline Trap' : ''}.`;
+    return def.isBreakMark
+      ? tr(
+          'Lancio lungo fino alla meta, valido anche in Sideline Trap.',
+          'Long throw all the way to the goal, allowed in a Sideline Trap too.',
+        )
+      : tr('Lancio lungo fino alla meta.', 'Long throw all the way to the goal.');
   }
   if (def.isBreakMark) {
-    return 'Avanzi di una zona, esci dalla Sideline Trap e poi hai un Free Throw.';
+    return tr('Avanzi di una zona, esci dalla Sideline Trap e poi hai un Free Throw.', 'Moves up one zone, breaks the Sideline Trap and then gives you a Free Throw.');
   }
-  return def.sc === 0 ? 'Lancio sicuro: avanzi di una zona.' : 'Lancio rischioso: avanzi di una zona.';
+  return def.sc === 0 ? tr('Lancio sicuro: avanzi di una zona.', 'Safe throw: moves up one zone.') : tr('Lancio rischioso: avanzi di una zona.', 'Risky throw: moves up one zone.');
 }
 
 /** What playing this throw leads to from the current position. */
@@ -132,17 +142,26 @@ export function describeOffenseEffect(
   const target = getTargetRelZone(offenseId, relZone);
   const reward =
     target === 3
-      ? 'fai meta'
+      ? tr('fai meta', 'you score')
       : target === 2
-        ? 'arrivi nella metà avversaria'
-        : 'arrivi nella tua metà campo';
+        ? tr('arrivi nella metà avversaria', 'you reach the opponent’s half')
+        : tr('arrivi nella tua metà campo', 'you reach your own half');
   if (freeThrow && !OFFENSE_CARDS[offenseId].isHuck) {
-    return `${reward} senza dado: possono fermarti solo Layout D e Travel.`;
+    return tr(
+      `${reward} senza dado: possono fermarti solo Layout D e Travel.`,
+      `${reward} without a roll: only Layout D and Travel can stop you.`,
+    );
   }
   const needed = getOffenseSkillCoefficient(offenseId, relZone);
   return needed === 0
-    ? `${reward} senza dado, se la difesa non ha la carta giusta.`
-    : `con ${needed} o più al dado ${reward}. La difesa può alzare il numero.`;
+    ? tr(
+        `${reward} senza dado, se la difesa non ha la carta giusta.`,
+        `${reward} without a roll, unless the defense has the right card.`,
+      )
+    : tr(
+        `con ${needed} o più al dado ${reward}. La difesa può alzare il numero.`,
+        `roll ${needed} or more and ${reward}. The defense can raise the number.`,
+      );
 }
 
 /** What playing this defense card does against the throw on the table. */
@@ -156,24 +175,35 @@ export function describeDefenseEffect(
   const isEffective = DEFENSE_CARDS[defenseId].effectiveAgainst.includes(offenseId);
 
   if (defenseId === 'travel' || (defenseId === 'reset' && isEffective)) {
-    return `annulli ${offense.name} e l’attacco deve giocare un’altra carta.`;
+    return tr(
+      `annulli ${offense.name} e l’attacco deve giocare un’altra carta.`,
+      `you cancel ${offense.name} and the offense must play another card.`,
+    );
   }
-  if (defenseId === 'layout_d') return `intercetti ${offense.name} e il disco è tuo.`;
-  if (defenseId === 'stall_out') return 'il disco è subito tuo.';
+  if (defenseId === 'layout_d') return tr(
+      `intercetti ${offense.name} e il disco è tuo.`,
+      `you intercept ${offense.name} and get the disc.`,
+    );
+  if (defenseId === 'stall_out') return tr('il disco è subito tuo.', 'you get the disc right away.');
 
   const { needed } = getClashDifficulty(offenseId, defenseId, relZone);
   const outcome =
     needed === 0
-      ? `${offense.name} riesce senza dado`
+      ? tr(`${offense.name} riesce senza dado`, `${offense.name} succeeds without a roll`)
       : needed > 6
-        ? `${offense.name} non può riuscire`
-        : `${offense.name} riesce con ${needed} o più al dado`;
+        ? tr(`${offense.name} non può riuscire`, `${offense.name} can’t succeed`)
+        : tr(
+            `${offense.name} riesce con ${needed} o più al dado`,
+            `${offense.name} succeeds on ${needed} or more`,
+          );
 
   if (defenseId === 'sideline_trap') {
     const traps = isEffective && !trapped && getTargetRelZone(offenseId, relZone) !== 3;
-    return traps ? `${outcome}, ma poi l’attacco è intrappolato.` : `nessun effetto, ${outcome}.`;
+    return traps
+      ? tr(`${outcome}, ma poi l’attacco è intrappolato.`, `${outcome}, but then the offense is trapped.`)
+      : tr(`nessun effetto, ${outcome}.`, `no effect, ${outcome}.`);
   }
-  return isEffective ? `${outcome}.` : `nessun effetto, ${outcome}.`;
+  return isEffective ? `${outcome}.` : tr(`nessun effetto, ${outcome}.`, `no effect, ${outcome}.`);
 }
 
 /** Consequence of playing the selected card now, or why it cannot be played. */
@@ -181,10 +211,10 @@ export function describePlay(view: PublicPlayerView, selected: SelectedCard): st
   const relZone = toRelZone(view.discZone, view.attacker);
   if (getPlayAction(view, selected)) {
     if (selected.deck === 'offense') {
-      return `Se la giochi: ${describeOffenseEffect(selected.card.typeId, relZone, view.freeThrowActive)}`;
+      return `${tr('Se la giochi:', 'If you play it:')} ${describeOffenseEffect(selected.card.typeId, relZone, view.freeThrowActive)}`;
     }
     if (view.pendingOffenseCard) {
-      return `Se la giochi: ${describeDefenseEffect(
+      return `${tr('Se la giochi:', 'If you play it:')} ${describeDefenseEffect(
         selected.card.typeId,
         view.pendingOffenseCard.typeId,
         relZone,
@@ -193,10 +223,10 @@ export function describePlay(view: PublicPlayerView, selected: SelectedCard): st
     }
   }
   if (view.phase === 'OFFENSE_PLAY' && view.attacker === view.myIndex && selected.deck === 'offense') {
-    return 'Ora non puoi: in Sideline Trap valgono solo le carte Break.';
+    return tr('Ora non puoi: in Sideline Trap valgono solo le carte Break.', 'Not now: in a Sideline Trap only Break cards are allowed.');
   }
   if (view.phase === 'DEFENSE_PLAY' && view.defender === view.myIndex && selected.deck === 'defense') {
-    return 'Ora non puoi: contro un Free Throw valgono solo Layout D e Travel.';
+    return tr('Ora non puoi: contro un Free Throw valgono solo Layout D e Travel.', 'Not now: against a Free Throw only Layout D and Travel are allowed.');
   }
-  return selected.deck === 'offense' ? 'Si gioca quando attacchi.' : 'Si gioca quando difendi, dopo il lancio.';
+  return selected.deck === 'offense' ? tr('Si gioca quando attacchi.', 'Played when you’re on offense.') : tr('Si gioca quando difendi, dopo il lancio.', 'Played on defense, after the throw.');
 }

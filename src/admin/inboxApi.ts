@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import type { TeamConfig } from '../teams';
 
 const DEFAULT_INBOX_API_URL = '';
@@ -118,7 +119,7 @@ export async function submitPlayerPhoto(
 ): Promise<{ id: string; createdAt: string }> {
   const cleanUrl = baseUrl.replace(/\/+$/, '');
   if (!cleanUrl) {
-    throw new Error('Servizio invio foto non ancora attivato.');
+    throw new Error(tr('Servizio invio foto non ancora attivato.', 'The photo service isn’t active yet.'));
   }
 
   const res = await fetch(`${cleanUrl}/submissions`, {
@@ -137,7 +138,7 @@ export async function submitPlayerPhoto(
   });
 
   if (!res.ok) {
-    throw new Error(await parseJsonError(res, `Errore invio foto (${res.status}).`));
+    throw new Error(await parseJsonError(res, tr(`Errore invio foto (${res.status}).`, `Error sending the photo (${res.status}).`)));
   }
 
   return (await res.json()) as { id: string; createdAt: string };

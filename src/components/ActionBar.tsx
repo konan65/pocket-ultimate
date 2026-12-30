@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { tr } from '../i18n';
 import { Dices, Hourglass } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import { getActingPlayer } from '../engine/engine';
@@ -49,7 +50,7 @@ const RollButton: React.FC<{ label: string; onRoll: () => void }> = ({ label, on
       className={PRIMARY}
     >
       <Dices className={`h-5 w-5 shrink-0 ${rolling ? 'animate-spin' : ''}`} />
-      {rolling ? 'Il dado rotola...' : label}
+      {rolling ? tr('Il dado rotola...', 'Rolling...') : label}
     </button>
   );
 };
@@ -75,45 +76,45 @@ export const ActionBar: React.FC<ActionBarProps> = ({
       : selected && DEFENSE_CARDS[selected.card.typeId].name;
   const playButton = onPlaySelected && (
     <button type="button" className={PRIMARY} onClick={onPlaySelected}>
-      <span className="truncate">Gioca {selectedName}</span>
+      <span className="truncate">{tr('Gioca', 'Play')} {selectedName}</span>
     </button>
   );
 
-  const tap = useMediaQuery('(hover: hover)') ? 'clic' : 'tocco';
+  const tap = useMediaQuery('(hover: hover)') ? tr('clic', 'click') : tr('tocco', 'tap');
   let prompt = '';
   let controls: React.ReactNode;
 
   if (acting === null) {
-    prompt = 'Partita finita. Un’altra?';
+    prompt = tr('Partita finita. Un’altra?', 'Match over. Another one?');
     controls = (
       <>
         <button type="button" onClick={onLeave} className={SECONDARY}>
-          Torna alla lobby
+          {tr('Torna alla lobby', 'Back to lobby')}
         </button>
         <button type="button" onClick={onRematch} className={PRIMARY}>
-          Rivincita
+          {tr('Rivincita', 'Rematch')}
         </button>
       </>
     );
   } else if (acting !== me) {
-    prompt = 'Intanto puoi toccare le tue carte per leggerle.';
+    prompt = tr('Intanto puoi toccare le tue carte per leggerle.', 'Meanwhile, you can read your cards.');
     controls = (
       <div className={IDLE}>
         <Hourglass className="h-4 w-4 shrink-0" />
-        <span className="truncate">Tocca a {teams[acting].name}</span>
+        <span className="truncate">{tr(`Tocca a ${teams[acting].name}`, `${teams[acting].name}’s turn`)}</span>
       </div>
     );
   } else {
     switch (view.phase) {
       case 'PULL_ROLL':
-        prompt = '1: parte vicino alla tua End Zone · 2: dalla sua metà · 3-5: dalla sua End Zone · 6: scegli tu';
+        prompt = tr('1: parte vicino alla tua End Zone · 2: dalla sua metà · 3-5: dalla sua End Zone · 6: scegli tu', '1: they start near your end zone · 2: from their half · 3-5: from their end zone · 6: you choose');
         controls = (
-          <RollButton label="Lancia il Pull" onRoll={() => onAction({ type: 'ROLL_PULL', player: me })} />
+          <RollButton label={tr('Lancia il Pull', 'Throw the pull')} onRoll={() => onAction({ type: 'ROLL_PULL', player: me })} />
         );
         break;
       case 'PULL_6_CHOICE':
         prompt =
-          'Trap: l’attacco parte intrappolato e può giocare solo Break. Ricezione: con 1 o 2 perde il disco.';
+          tr('Trap: l’attacco parte intrappolato e può giocare solo Break. Ricezione: con 1 o 2 perde il disco.', 'Trap: the offense starts trapped and can only play Break cards. Catch test: on a 1 or 2 they lose the disc.');
         controls = (
           <>
             <button
@@ -128,57 +129,66 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               className={PRIMARY}
               onClick={() => onAction({ type: 'CHOOSE_PULL_6', player: me, choice: 'DROP_PULL_ROLL' })}
             >
-              Ricezione
+              {tr('Ricezione', 'Catch test')}
             </button>
           </>
         );
         break;
       case 'PULL_6_CATCH_ROLL':
-        prompt = 'Pull profondo: con 3 o più lo prendi, con 1 o 2 è turnover.';
+        prompt = tr('Pull profondo: con 3 o più lo prendi, con 1 o 2 è turnover.', 'Deep pull: 3 or more is a catch, 1 or 2 is a turnover.');
         controls = (
           <RollButton
-            label="Ricevi il Pull (3+)"
+            label={tr('Ricevi il Pull (3+)', 'Catch the pull (3+)')}
             onRoll={() => onAction({ type: 'ROLL_PULL_CATCH', player: me })}
           />
         );
         break;
       case 'OFFENSE_ROLL':
-        prompt = `Per completare il lancio serve ${view.pendingNeededRoll}+.`;
+        prompt = tr(
+          `Per completare il lancio serve ${view.pendingNeededRoll}+.`,
+          `You need ${view.pendingNeededRoll}+ to complete the throw.`,
+        );
         controls = (
           <RollButton
             label={
               (view.pendingNeededRoll ?? 0) > 6
-                ? 'Tira il dado'
-                : `Tira il dado (${view.pendingNeededRoll}+)`
+                ? tr('Tira il dado', 'Roll the die')
+                : tr(
+                    `Tira il dado (${view.pendingNeededRoll}+)`,
+                    `Roll the die (${view.pendingNeededRoll}+)`,
+                  )
             }
             onRoll={() => onAction({ type: 'ROLL_OFFENSE_THROW', player: me })}
           />
         );
         if ((view.pendingNeededRoll ?? 0) > 6) {
-          prompt = 'Il lancio non può riuscire: il dado decide solo dove avviene il turnover.';
+          prompt = tr('Il lancio non può riuscire: il dado decide solo dove avviene il turnover.', 'The throw can’t succeed: the die only decides where the turnover happens.');
         }
         break;
       case 'OFFENSE_PLAY': {
         prompt = view.trapped
-          ? 'Sei in Sideline Trap: puoi giocare solo una carta Break.'
+          ? tr('Sei in Sideline Trap: puoi giocare solo una carta Break.', 'You’re in a Sideline Trap: you can only play a Break card.')
           : view.freeThrowActive
-            ? 'Free Throw: solo Layout D o Travel possono fermarti (Huck esclusi).'
-            : `Un ${tap} per leggere la carta, due per giocarla.`;
+            ? tr('Free Throw: solo Layout D o Travel possono fermarti (Huck esclusi).', 'Free Throw: only Layout D or Travel can stop you (Hucks excluded).')
+            : tr(`Un ${tap} per leggere la carta, due per giocarla.`, `One ${tap} to read a card, two to play it.`);
         controls = playButton ?? (
           <div className={IDLE}>
             {selected?.deck === 'offense'
-              ? 'Serve una carta Break'
+              ? tr('Serve una carta Break', 'You need a Break card')
               : selected
-                ? 'Ora serve una carta attacco'
-                : 'Tocca a te: scegli un lancio'}
+                ? tr('Ora serve una carta attacco', 'Now you need an offense card')
+                : tr('Tocca a te: scegli un lancio', 'Your turn: pick a throw')}
           </div>
         );
         break;
       }
       case 'DEFENSE_PLAY': {
         prompt = view.isFreeThrowClash
-          ? 'Free Throw: puoi giocare Layout D o Travel, oppure passare senza scartare.'
-          : `Un ${tap} per vedere cosa succede, due per giocare la carta.`;
+          ? tr('Free Throw: puoi giocare Layout D o Travel, oppure passare senza scartare.', 'Free Throw: play Layout D or Travel, or pass without discarding.')
+          : tr(
+              `Un ${tap} per vedere cosa succede, due per giocare la carta.`,
+              `One ${tap} to see what happens, two to play the card.`,
+            );
         controls = (
           <>
             {view.isFreeThrowClash && (
@@ -187,13 +197,13 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                 className={playButton ? SECONDARY : PRIMARY}
                 onClick={() => onAction({ type: 'PASS_FREE_THROW', player: me })}
               >
-                Passa
+                {tr('Passa', 'Pass')}
               </button>
             )}
             {playButton ?? (
               !view.isFreeThrowClash && (
                 <div className={IDLE}>
-                  {selected ? 'Ora serve una carta difesa' : 'Tocca a te: scegli una difesa'}
+                  {selected ? tr('Ora serve una carta difesa', 'Now you need a defense card') : tr('Tocca a te: scegli una difesa', 'Your turn: pick a defense')}
                 </div>
               )
             )}
@@ -205,7 +215,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   }
 
   return (
-    <section aria-label="Azioni" className="shrink-0 space-y-1.5 desk:order-last desk:flex desk:flex-col desk:justify-center desk:gap-3 desk:rounded-2xl desk:bg-slate-900/70 desk:p-5">
+    <section aria-label={tr('Azioni', 'Actions')} className="shrink-0 space-y-1.5 desk:order-last desk:flex desk:flex-col desk:justify-center desk:gap-3 desk:rounded-2xl desk:bg-slate-900/70 desk:p-5">
       <div
         aria-live="polite"
         className="flex min-h-[min(3.5rem+var(--extra)*0.15,5.5rem)] flex-col items-center justify-center gap-0.5 text-center text-xs leading-4 text-slate-300 sm:text-sm tall:text-sm tall:leading-[1.15rem] short:min-h-8 desk:min-h-24 desk:gap-2 desk:text-base desk:leading-snug"

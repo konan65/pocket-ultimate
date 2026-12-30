@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { pick, tr } from '../i18n';
 import confetti from 'canvas-confetti';
 import { Dialog } from '../components/Dialog';
 import { GameTable } from '../components/GameTable';
@@ -101,14 +102,14 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
               <Giorgio variant="head" className="-mb-1.5 -ml-1 h-auto w-[4.5rem] shrink-0 self-end low:w-14" />
               <div className="min-w-0 flex-1 self-center">
                 <span className="mb-0.5 block text-[11px] font-bold text-amber-900">
-                  Giorgio · {Math.min(index + 1, TUTORIAL_STEPS.length)} di {TUTORIAL_STEPS.length}
+                  Giorgio · {Math.min(index + 1, TUTORIAL_STEPS.length)} {tr('di', 'of')} {TUTORIAL_STEPS.length}
                 </span>
-                {showHint && step?.hint ? step.hint : (step?.text ?? 'Turnover: il disco è tuo!')}
+                {showHint && step?.hint ? pick(step.hint) : (step ? pick(step.text) : tr('Turnover: il disco è tuo!', 'Turnover: it’s your disc!'))}
               </div>
             </div>
           ),
           highlightUid: targetUid,
-          highlightHint: step?.kind === 'select' ? (hasMouse ? 'Clicca' : 'Tocca') : hasMouse ? 'Doppio clic' : '2 tocchi',
+          highlightHint: step?.kind === 'select' ? (hasMouse ? tr('Clicca', 'Click') : tr('Tocca', 'Tap')) : hasMouse ? tr('Doppio clic', 'Double click') : tr('2 tocchi', '2 taps'),
           highlightAction: step?.kind === 'play',
           onSelect: (uid) => {
             if (step?.kind === 'select' && uid === targetUid) {
@@ -121,62 +122,62 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
       />
 
       {!started && (
-        <Dialog title="Ciao, sono Giorgio!" onDismiss={onExit}>
+        <Dialog title={tr('Ciao, sono Giorgio!', 'Hi, I’m Giorgio!')} onDismiss={onExit}>
           <Giorgio variant="scene" className="mt-3 h-44 rounded-xl low:h-32 short:hidden" />
           <p className="mt-3 text-sm">
-            Sono uno dei creatori di Pocket Ultimate. Ti insegno a giocare in un minuto:
+            {tr('Sono uno dei creatori di Pocket Ultimate. Ti insegno a giocare in un minuto:', 'I’m one of the creators of Pocket Ultimate. I’ll teach you to play in a minute:')}
           </p>
           <ol className="mt-3 space-y-2 text-left text-sm leading-snug">
             <li>
-              <strong className="text-amber-300">1. Attacca.</strong> Gioca un lancio per avanzare
-              verso la meta.
+              <strong className="text-amber-300">{tr('1. Attacca.', '1. Attack.')}</strong>{' '}
+              {tr('Gioca un lancio per avanzare verso la meta.', 'Play a throw to move towards the goal.')}
             </li>
             <li>
-              <strong className="text-amber-300">2. Difendi.</strong> L’avversario risponde con una
-              carta per fermarti.
+              <strong className="text-amber-300">{tr('2. Difendi.', '2. Defend.')}</strong>{' '}
+              {tr('L’avversario risponde con una carta per fermarti.', 'Your opponent answers with a card to stop you.')}
             </li>
             <li>
-              <strong className="text-amber-300">3. Tira il dado.</strong> Se la difesa è giusta,
-              decide lui.
+              <strong className="text-amber-300">{tr('3. Tira il dado.', '3. Roll the die.')}</strong>{' '}
+              {tr('Se la difesa è giusta, decide lui.', 'If the defense is the right one, the die decides.')}
             </li>
           </ol>
           <div className="mt-4 space-y-1">
             <button type="button" onClick={() => setStarted(true)} className={PRIMARY}>
-              Proviamo insieme
+              {tr('Proviamo insieme', 'Let’s try together')}
             </button>
             <button type="button" onClick={onExit} className={SECONDARY}>
-              Salta
+              {tr('Salta', 'Skip')}
             </button>
           </div>
         </Dialog>
       )}
 
       {started && !step && (
-        <Dialog title="Bravo, sei pronto!" onDismiss={onExit}>
+        <Dialog title={tr('Bravo, sei pronto!', 'Well done, you’re ready!')} onDismiss={onExit}>
           <Giorgio variant="scene" className="mt-3 h-36 rounded-xl low:h-24 short:hidden" />
           <p className="mt-3 text-sm">
-            Con 2 l’avversario ha perso il disco: turnover, ora attacchi tu. Vince chi arriva per primo ai punti scelti.
+            {tr('Con 2 l’avversario ha perso il disco: turnover, ora attacchi tu. Vince chi arriva per primo ai punti scelti.', 'With a 2 your opponent lost the disc: turnover, now you’re on offense. The first to reach the chosen score wins.')}
           </p>
           <ul className="mt-3 space-y-2 text-left text-sm leading-snug">
             <li>
-              <strong className="text-amber-300">Dado 1:</strong> Handblock, il lancio è bloccato
-              subito.
+              <strong className="text-amber-300">{tr('Dado 1:', 'Rolling a 1:')}</strong>{' '}
+              {tr('Handblock, il lancio è bloccato subito.', 'Handblock, the throw is blocked right away.')}
             </li>
             <li>
-              <strong className="text-amber-300">Sideline Trap:</strong> sei intrappolato, puoi
-              giocare solo carte Break.
+              <strong className="text-amber-300">Sideline Trap:</strong>{' '}
+              {tr('sei intrappolato, puoi giocare solo carte Break.', 'you’re trapped and can only play Break cards.')}
             </li>
             <li>
-              <strong className="text-amber-300">Break completato:</strong> il lancio dopo è un Free
-              Throw, quasi impossibile da fermare.
+              <strong className="text-amber-300">{tr('Break completato:', 'Completed Break:')}</strong>{' '}
+              {tr('il lancio dopo è un Free Throw, quasi impossibile da fermare.', 'your next throw is a Free Throw, almost impossible to stop.')}
             </li>
           </ul>
           <div className="mt-4 space-y-1">
             <button type="button" onClick={onPlayCpu} className={PRIMARY}>
-              Gioca contro la CPU
+              {tr('Gioca contro la CPU', 'Play against the computer')}
             </button>
             <button type="button" onClick={onExit} className={SECONDARY}>
-              Torna al menu
+              {tr('Torna al menu', 'Back to menu')}
             </button>
           </div>
         </Dialog>

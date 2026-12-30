@@ -16,6 +16,16 @@ Grazie per l'interesse nello sviluppo di **Pocket Ultimate**!
 - `src/components/` — Componenti React + Tailwind CSS.
   - Il tavolo è uno solo, `GameTable.tsx`, e sta sempre in una schermata senza scroll. La variante Tailwind `desk:` (in `index.css`) lo dispone per i computer. Se lo modifichi, provalo almeno a 375×553 (iPhone con le barre di Safari), in orizzontale e a 1280×640 (portatile).
 
+## Testi in italiano e in inglese
+
+Ogni testo visibile ai giocatori va scritto nelle due lingue, uno accanto all’altro:
+
+- nei componenti: `tr('Gioca', 'Play')` (da `src/i18n`), sempre durante il rendering;
+- nel motore e nelle costanti: `text('Meta!', 'Goal!')`, poi mostrato con `pick(...)`. Online viaggiano così entrambe le lingue e ogni giocatore legge la sua;
+- il regolamento è in `RulesIt.tsx` e `RulesEn.tsx`: vanno aggiornati insieme.
+
+Il pannello admin resta in italiano.
+
 ## Flusso di lavoro consigliato
 
 1. Crea un branch dedicato dalla `main` aggiornata:

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { tr } from '../i18n';
 
 interface Die3DProps {
   value: number | null;
@@ -80,7 +81,7 @@ export const Die3D: React.FC<Die3DProps> = ({
         height: size,
         perspective: 360,
       }}
-      aria-label={value ? `Dado: ${value}` : 'Dado pronto'}
+      aria-label={value ? tr(`Dado: ${value}`, `Die: ${value}`) : tr('Dado pronto', 'Die ready')}
     >
       <div
         className={`relative transition-transform duration-700 ease-out ${

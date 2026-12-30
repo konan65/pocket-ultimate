@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 import { Loader2 } from 'lucide-react';
 import { Dialog } from './Dialog';
 
@@ -9,14 +10,14 @@ export const LeaveDialog: React.FC<{ onLeave: () => void; onStay: () => void }> 
   onLeave,
   onStay,
 }) => (
-  <Dialog title="Vuoi uscire?" onDismiss={onStay}>
-    <p className="mt-2 text-sm">La partita in corso andrà persa.</p>
+  <Dialog title={tr('Vuoi uscire?', 'Leave the match?')} onDismiss={onStay}>
+    <p className="mt-2 text-sm">{tr('La partita in corso andrà persa.', 'The current match will be lost.')}</p>
     <div className="mt-4 flex gap-2">
       <button type="button" onClick={onLeave} className={SECONDARY}>
-        Esci
+        {tr('Esci', 'Leave')}
       </button>
       <button type="button" onClick={onStay} className={PRIMARY}>
-        Resta
+        {tr('Resta', 'Stay')}
       </button>
     </div>
   </Dialog>
@@ -39,24 +40,27 @@ export const ConnectionLostDialog: React.FC<ConnectionLostDialogProps> = ({
   onReconnect,
   onLeave,
 }) => (
-  <Dialog title="Connessione persa">
+  <Dialog title={tr('Connessione persa', 'Connection lost')}>
     <p className="mt-2 text-sm">
       {isGuest
-        ? (error ?? 'Mi ricollego alla stanza...')
-        : `Tieni aperta questa pagina: il tuo avversario può rientrare nella stessa partita con il codice ${roomCode}.`}
+        ? (error ?? tr('Mi ricollego alla stanza...', 'Reconnecting to the room...'))
+        : tr(
+            `Tieni aperta questa pagina: il tuo avversario può rientrare nella stessa partita con il codice ${roomCode}.`,
+            `Keep this page open: your opponent can rejoin the same match with code ${roomCode}.`,
+          )}
     </p>
     <div className="mt-4 flex gap-2">
       <button type="button" onClick={onLeave} className={SECONDARY}>
-        Esci
+        {tr('Esci', 'Leave')}
       </button>
       {isGuest && !connecting ? (
         <button type="button" onClick={onReconnect} className={PRIMARY}>
-          Riconnetti
+          {tr('Riconnetti', 'Reconnect')}
         </button>
       ) : (
         <div className="flex h-12 flex-1 items-center justify-center gap-2 text-sm text-slate-300">
           <Loader2 className="h-4 w-4 animate-spin" />
-          In attesa
+          {tr('In attesa', 'Waiting')}
         </div>
       )}
     </div>

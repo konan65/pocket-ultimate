@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { tr } from '../i18n';
 import { Camera, Check, ChevronDown, Sparkles } from 'lucide-react';
 import {
   countTeamCustomCards,
@@ -51,7 +52,7 @@ const TeamRow: React.FC<{ team: TeamConfig }> = ({ team }) => {
         <span className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-bold">
           {team.isMixTeam ? (
             <span className="rounded border border-cyan-400/40 bg-cyan-500/20 px-1.5 py-0.5 text-cyan-200">
-              Mix foto LSDF
+              {tr('Mix foto LSDF', 'LSDF photo mix')}
             </span>
           ) : (
             team.divisions.map((div) => (
@@ -63,7 +64,7 @@ const TeamRow: React.FC<{ team: TeamConfig }> = ({ team }) => {
           {customCount > 0 && (
             <span
               className="inline-flex items-center gap-1 px-1 text-slate-300"
-              title="Carte con foto della squadra"
+              title={tr('Carte con foto della squadra', 'Cards with team photos')}
             >
               <Camera className="h-3 w-3 text-amber-300" />
               {customCount}/23
@@ -173,7 +174,7 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({ label, selectedId, onCha
           onKeyDown={handleKeyDown}
           className="absolute inset-x-0 top-full z-30 mt-1.5 scroll-my-3 overflow-hidden rounded-xl border border-slate-600 bg-slate-900 shadow-2xl"
         >
-          <div role="group" className="flex gap-1.5 border-b border-slate-700 p-2" aria-label="Filtra per divisione">
+          <div role="group" className="flex gap-1.5 border-b border-slate-700 p-2" aria-label={tr('Filtra per divisione', 'Filter by division')}>
             {DIVISION_FILTERS.map((div) => (
               <button
                 key={div}
@@ -186,7 +187,7 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({ label, selectedId, onCha
                     : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
                 }`}
               >
-                {div}
+                {div === 'Tutte' ? tr('Tutte', 'All') : div}
               </button>
             ))}
           </div>

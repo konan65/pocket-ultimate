@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 export interface ProcessedImage {
   dataUrl: string;
   base64: string;
@@ -14,10 +15,10 @@ const LOGO_MAX_DIM = 256;
 
 function validateImageFile(file: File): void {
   if (!file.type.startsWith('image/')) {
-    throw new Error('Seleziona un file immagine valido (JPG, PNG, WebP...).');
+    throw new Error(tr('Seleziona un file immagine valido (JPG, PNG, WebP...).', 'Choose a valid image file (JPG, PNG, WebP...).'));
   }
   if (file.size > MAX_INPUT_BYTES) {
-    throw new Error('Immagine troppo grande (massimo 25 MB).');
+    throw new Error(tr('Immagine troppo grande (massimo 25 MB).', 'Image too large (25 MB maximum).'));
   }
 }
 
@@ -28,7 +29,7 @@ function loadImageFromFile(file: File): Promise<{ img: HTMLImageElement; cleanup
     img.onload = () => resolve({ img, cleanup: () => URL.revokeObjectURL(url) });
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('Impossibile leggere il file immagine selezionato.'));
+      reject(new Error(tr('Impossibile leggere il file immagine selezionato.', 'Can’t read the selected image file.')));
     };
     img.src = url;
   });
@@ -50,7 +51,7 @@ export async function processCardPhoto(file: File): Promise<ProcessedImage> {
     const srcW = img.naturalWidth;
     const srcH = img.naturalHeight;
     if (!srcW || !srcH) {
-      throw new Error('Dimensioni immagine non valide.');
+      throw new Error(tr('Dimensioni immagine non valide.', 'Invalid image size.'));
     }
 
     const targetRatio = CARD_TARGET_WIDTH / CARD_TARGET_HEIGHT;
@@ -74,7 +75,7 @@ export async function processCardPhoto(file: File): Promise<ProcessedImage> {
     canvas.height = CARD_TARGET_HEIGHT;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      throw new Error('Canvas 2D non disponibile nel browser.');
+      throw new Error(tr('Canvas 2D non disponibile nel browser.', 'Canvas 2D isn’t available in this browser.'));
     }
 
     ctx.fillStyle = '#0f172a';
@@ -129,7 +130,7 @@ export async function processTeamLogo(file: File): Promise<ProcessedImage> {
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      throw new Error('Canvas 2D non disponibile nel browser.');
+      throw new Error(tr('Canvas 2D non disponibile nel browser.', 'Canvas 2D isn’t available in this browser.'));
     }
 
     ctx.clearRect(0, 0, width, height);

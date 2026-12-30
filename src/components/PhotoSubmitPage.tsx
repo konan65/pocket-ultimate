@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { tr } from '../i18n';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -17,6 +18,7 @@ import {
   submitPlayerPhoto,
 } from '../admin/inboxApi';
 import { useTeams } from '../teams';
+import { LanguageSwitch } from './LanguageSwitch';
 
 const MAX_FILES_PER_SUBMIT = 15;
 
@@ -69,14 +71,20 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
 
     const remainingSlots = MAX_FILES_PER_SUBMIT - photos.length;
     if (remainingSlots <= 0) {
-      setGlobalError(`Puoi caricare al massimo ${MAX_FILES_PER_SUBMIT} foto per invio.`);
+      setGlobalError(tr(
+          `Puoi caricare al massimo ${MAX_FILES_PER_SUBMIT} foto per invio.`,
+          `You can send up to ${MAX_FILES_PER_SUBMIT} photos at a time.`,
+        ));
       return;
     }
 
     const picked = Array.from(fileList).slice(0, remainingSlots);
     if (fileList.length > remainingSlots) {
       setGlobalError(
-        `Aggiunte solo le prime ${remainingSlots} foto (limite ${MAX_FILES_PER_SUBMIT} per invio).`,
+        tr(
+          `Aggiunte solo le prime ${remainingSlots} foto (limite ${MAX_FILES_PER_SUBMIT} per invio).`,
+          `Only the first ${remainingSlots} photos were added (limit: ${MAX_FILES_PER_SUBMIT} at a time).`,
+        ),
       );
     }
 
@@ -97,7 +105,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
         });
       } catch (err) {
         errors.push(
-          `${file.name}: ${err instanceof Error ? err.message : 'errore lettura immagine'}`,
+          `${file.name}: ${err instanceof Error ? err.message : tr('errore lettura immagine', 'error reading the image')}`,
         );
       }
     }
@@ -125,19 +133,19 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
     setGlobalError(null);
 
     if (!configured) {
-      setGlobalError('Il servizio di invio foto non è ancora attivo.');
+      setGlobalError(tr('Il servizio di invio foto non è ancora attivo.', 'The photo service isn’t active yet.'));
       return;
     }
     if (!inviteKey.trim()) {
-      setGlobalError('Manca il codice invito. Usa il link condiviso sul gruppo della squadra.');
+      setGlobalError(tr('Manca il codice invito. Usa il link condiviso sul gruppo della squadra.', 'The invite code is missing. Use the link shared in your team’s group chat.'));
       return;
     }
     if (!teamName.trim()) {
-      setGlobalError('Scrivi il nome della tua squadra.');
+      setGlobalError(tr('Scrivi il nome della tua squadra.', 'Enter your team’s name.'));
       return;
     }
     if (readyPhotos.length === 0) {
-      setGlobalError('Seleziona almeno una foto da inviare.');
+      setGlobalError(tr('Seleziona almeno una foto da inviare.', 'Choose at least one photo to send.'));
       return;
     }
 
@@ -146,7 +154,10 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
 
     for (let i = 0; i < readyPhotos.length; i += 1) {
       const item = readyPhotos[i];
-      setProgressText(`Invio foto ${i + 1} di ${readyPhotos.length}...`);
+      setProgressText(tr(
+          `Invio foto ${i + 1} di ${readyPhotos.length}...`,
+          `Sending photo ${i + 1} of ${readyPhotos.length}...`,
+        ));
       updatePhoto(item.localId, { status: 'uploading', error: undefined });
       try {
         await submitPlayerPhoto({
@@ -162,7 +173,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
       } catch (err) {
         updatePhoto(item.localId, {
           status: 'error',
-          error: err instanceof Error ? err.message : 'Errore invio.',
+          error: err instanceof Error ? err.message : tr('Errore invio.', 'Sending error.'),
         });
       }
     }
@@ -191,13 +202,13 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
             </div>
             <div>
               <div className="text-[11px] font-extrabold tracking-widest text-amber-300 uppercase">
-                Pocket Ultimate · Raccolta Foto
+                {tr('Pocket Ultimate · Raccolta Foto', 'Pocket Ultimate · Photo collection')}
               </div>
               <h1 className="text-xl font-black text-white sm:text-2xl">
-                Invia le tue foto per le carte
+                {tr('Invia le tue foto per le carte', 'Send your photos for the cards')}
               </h1>
               <p className="text-xs text-slate-400">
-                Nessun account richiesto: l’admin controllerà e assegnerà ogni foto alla carta giusta.
+                {tr('Nessun account richiesto: l’admin controllerà e assegnerà ogni foto alla carta giusta.', 'No account needed: the admin will check each photo and assign it to the right card.')}
               </p>
             </div>
           </div>
@@ -208,18 +219,21 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs font-bold text-slate-200 hover:bg-slate-700"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Torna al gioco
+            {tr('Torna al gioco', 'Back to the game')}
           </button>
+          <LanguageSwitch />
         </div>
 
         {!configured ? (
           <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-5 text-sm text-amber-100">
             <p className="font-black text-amber-300">
-              Raccolta foto in fase di attivazione
+              {tr('Raccolta foto in fase di attivazione', 'Photo collection coming soon')}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-200">
-              L’amministratore non ha ancora collegato il servizio Cloudflare Worker per ricevere le foto.
-              Appena sarà attivo potrai caricare le tue foto direttamente da questa pagina!
+              {tr(
+                'L’amministratore non ha ancora collegato il servizio Cloudflare Worker per ricevere le foto. Appena sarà attivo potrai caricare le tue foto direttamente da questa pagina!',
+                'The admin hasn’t connected the Cloudflare Worker that receives the photos yet. Once it’s active you’ll be able to upload your photos from this page!',
+              )}
             </p>
           </div>
         ) : allSent ? (
@@ -227,10 +241,14 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
             <div>
               <h2 className="text-xl font-black text-white">
-                Grazie! {sentTotal === 1 ? 'Foto inviata' : `${sentTotal} foto inviate`}
+                {tr('Grazie!', 'Thank you!')} {sentTotal === 1 ? tr('Foto inviata', 'Photo sent') : tr(`${sentTotal} foto inviate`, `${sentTotal} photos sent`)}
               </h2>
               <p className="mt-1 text-sm text-slate-300">
-                Le foto di <strong>{teamName}</strong> sono nella coda dell’admin: appena approvate compariranno nel gioco!
+                {tr('Le foto di', 'The photos from')} <strong>{teamName}</strong>{' '}
+                {tr(
+                  'sono nella coda dell’admin: appena approvate compariranno nel gioco!',
+                  'are waiting for the admin: once approved they will appear in the game!',
+                )}
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -243,14 +261,14 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                 }}
                 className="h-11 rounded-xl bg-amber-400 px-5 text-sm font-black text-slate-950 hover:bg-amber-300"
               >
-                Invia altre foto
+                {tr('Invia altre foto', 'Send more photos')}
               </button>
               <button
                 type="button"
                 onClick={onExit}
                 className="h-11 rounded-xl border border-slate-700 bg-slate-800 px-5 text-sm font-bold text-slate-200 hover:bg-slate-700"
               >
-                Torna al gioco
+                {tr('Torna al gioco', 'Back to the game')}
               </button>
             </div>
           </div>
@@ -260,13 +278,13 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
             {initialKey ? (
               <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
-                Link invito squadra riconosciuto automaticamente
+                {tr('Link invito squadra riconosciuto automaticamente', 'Team invite link recognised')}
               </div>
             ) : (
               <div>
                 <label className="mb-1 flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-300 uppercase">
                   <KeyRound className="h-3.5 w-3.5 text-amber-300" />
-                  Codice invito squadra *
+                  {tr('Codice invito squadra *', 'Team invite code *')}
                 </label>
                 <input
                   type="text"
@@ -276,7 +294,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Apri il link completo ricevuto sul gruppo WhatsApp oppure inserisci il codice fornito dall’admin.
+                  {tr('Apri il link completo ricevuto sul gruppo WhatsApp oppure inserisci il codice fornito dall’admin.', 'Open the full link from your WhatsApp group, or enter the code given by the admin.')}
                 </p>
               </div>
             )}
@@ -285,7 +303,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-bold tracking-wider text-slate-300 uppercase">
-                  Squadra * (puoi scriverla liberamente)
+                  {tr('Squadra * (puoi scriverla liberamente)', 'Team * (type any name)')}
                 </label>
                 <input
                   type="text"
@@ -293,7 +311,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
                   maxLength={60}
-                  placeholder="Es. Cotarica Grandes, nuova squadra..."
+                  placeholder={tr('Es. Cotarica Grandes, nuova squadra...', 'E.g. Cotarica Grandes, a new team...')}
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                 />
                 <datalist id="lsdf-team-suggestions">
@@ -305,32 +323,32 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
 
               <div>
                 <label className="mb-1 block text-xs font-bold tracking-wider text-slate-300 uppercase">
-                  Nome o soprannome (opzionale)
+                  {tr('Nome o soprannome (opzionale)', 'Name or nickname (optional)')}
                 </label>
                 <input
                   type="text"
                   value={defaultPlayerName}
                   onChange={(e) => setDefaultPlayerName(e.target.value)}
                   maxLength={40}
-                  placeholder='Es. "Fanto" o "Giò #14"'
+                  placeholder={tr('Es. "Fanto" o "Giò #14"', 'E.g. "Fanto" or "Giò #14"')}
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Verrà precompilato sulle nuove foto che aggiungi (modificabile foto per foto).
+                  {tr('Verrà precompilato sulle nuove foto che aggiungi (modificabile foto per foto).', 'It will be filled in on every photo you add (you can change it for each one).')}
                 </p>
               </div>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-bold tracking-wider text-slate-300 uppercase">
-                Nota per l’admin (opzionale)
+                {tr('Nota per l’admin (opzionale)', 'Note for the admin (optional)')}
               </label>
               <input
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={120}
-                placeholder="Es. Foto dal Paganello 2026 / torneo di casa..."
+                placeholder={tr('Es. Foto dal Paganello 2026 / torneo di casa...', 'E.g. photos from Paganello 2026 / home tournament...')}
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -366,11 +384,14 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                 )}
                 <span className="text-sm font-black text-white">
                   {processing
-                    ? 'Ottimizzazione foto in corso...'
-                    : `Scegli una o più foto (max ${MAX_FILES_PER_SUBMIT})`}
+                    ? tr('Ottimizzazione foto in corso...', 'Optimising photos...')
+                    : tr(
+                        `Scegli una o più foto (max ${MAX_FILES_PER_SUBMIT})`,
+                        `Choose one or more photos (max ${MAX_FILES_PER_SUBMIT})`,
+                      )}
                 </span>
                 <span className="text-xs text-slate-400">
-                  Vengono ritagliate in 4:3 (volti in alto) e compresse sul tuo telefono prima dell’invio.
+                  {tr('Vengono ritagliate in 4:3 (volti in alto) e compresse sul tuo telefono prima dell’invio.', 'They are cropped to 4:3 (faces at the top) and compressed on your phone before sending.')}
                 </span>
               </button>
               <input
@@ -390,10 +411,10 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
             {photos.length > 0 && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-300">
-                  <span>Foto pronte ({readyPhotos.length}/{photos.length})</span>
+                  <span>{tr('Foto pronte', 'Photos ready')} ({readyPhotos.length}/{photos.length})</span>
                   {photos.length > 0 && (
                     <span className="text-[11px] text-slate-400">
-                      Totale:{' '}
+                      {tr('Totale:', 'Total:')}{' '}
                       {formatBytes(photos.reduce((sum, p) => sum + p.image.sizeBytes, 0))}
                     </span>
                   )}
@@ -419,7 +440,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                         />
                         {photo.status === 'sent' && (
                           <span className="absolute inset-0 flex items-center justify-center bg-emerald-950/70 text-xs font-black text-emerald-300">
-                            Inviata!
+                            {tr('Inviata!', 'Sent!')}
                           </span>
                         )}
                         {photo.status === 'uploading' && (
@@ -446,7 +467,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                               updatePhoto(photo.localId, { playerName: e.target.value })
                             }
                             maxLength={40}
-                            placeholder='Giocatore nella foto (es. "Fanto")'
+                            placeholder={tr('Giocatore nella foto (es. "Fanto")', 'Player in the photo (e.g. "Fanto")')}
                             className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none disabled:opacity-50"
                           />
                           <select
@@ -457,15 +478,15 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                             }
                             className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none disabled:opacity-50"
                           >
-                            <option value="">Carta suggerita: sceglie l’admin</option>
-                            <optgroup label="Attacco">
+                            <option value="">{tr('Carta suggerita: sceglie l’admin', 'Suggested card: admin decides')}</option>
+                            <optgroup label={tr('Attacco', 'Offense')}>
                               {ALL_OFFENSE_CARD_LIST.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.name}
                                 </option>
                               ))}
                             </optgroup>
-                            <optgroup label="Difesa">
+                            <optgroup label={tr('Difesa', 'Defense')}>
                               {ALL_DEFENSE_CARD_LIST.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.name}
@@ -487,7 +508,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                           type="button"
                           onClick={() => removePhoto(photo.localId)}
                           disabled={submitting}
-                          aria-label="Rimuovi foto"
+                          aria-label={tr('Rimuovi foto', 'Remove photo')}
                           className="self-end rounded-lg border border-slate-700 bg-slate-900 p-2 text-slate-400 hover:text-rose-300 sm:self-center"
                         >
                           <X className="h-4 w-4" />
@@ -513,14 +534,17 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {progressText || 'Invio in corso...'}
+                  {progressText || tr('Invio in corso...', 'Sending...')}
                 </>
               ) : (
                 <>
                   <Send className="h-4 w-4" />
                   {readyPhotos.length <= 1
-                    ? "Invia la foto all'Admin"
-                    : `Invia ${readyPhotos.length} foto all'Admin`}
+                    ? tr('Invia la foto all\'Admin', 'Send the photo to the admin')
+                    : tr(
+                        `Invia ${readyPhotos.length} foto all'Admin`,
+                        `Send ${readyPhotos.length} photos to the admin`,
+                      )}
                 </>
               )}
             </button>

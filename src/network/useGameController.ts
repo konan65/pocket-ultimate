@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chooseBotAction } from '../engine/bot';
 import {
@@ -106,7 +107,7 @@ export function useGameController() {
           }
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Azione non valida.';
+        const msg = err instanceof Error ? err.message : tr('Azione non valida.', 'Invalid move.');
         setConnError(msg);
       }
     },

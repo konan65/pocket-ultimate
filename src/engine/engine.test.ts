@@ -576,7 +576,7 @@ describe('Pocket Ultimate - Card Drawing, Replenish & Win Condition', () => {
     expect(s.lastRollEvent?.success).toBe(true);
     expect(s.lastClash?.offenseCard).toBe('blade');
     expect(s.lastClash?.defenseCard).toBe('blade_d');
-    expect(s.lastClash?.badge).toBe('COMPLETO!');
+    expect(s.lastClash?.badge.it).toBe('COMPLETO!');
     expect(s.lastClash?.roll).toBe(6);
 
     const view = sanitizeStateForPlayer(s, 0);

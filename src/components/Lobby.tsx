@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { tr } from '../i18n';
 import {
   BookOpen,
   Bot,
@@ -10,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { ConnectionStatus, GameMode } from '../network/types';
+import { LanguageSwitch } from './LanguageSwitch';
 import { TeamSelect } from './TeamSelect';
 import { TutorialInvite } from '../tutorial/TutorialInvite';
 import {
@@ -36,6 +38,7 @@ interface LobbyProps {
 }
 
 const SCORE_OPTIONS = [5, 7, 11, 15];
+
 export const Lobby: React.FC<LobbyProps> = ({
   connStatus,
   connError,
@@ -100,7 +103,10 @@ export const Lobby: React.FC<LobbyProps> = ({
     try {
       await navigator.share({
         title: 'Pocket Ultimate',
-        text: `Ti sfido a Pocket Ultimate! Stanza ${roomCode}`,
+        text: tr(
+          `Ti sfido a Pocket Ultimate! Stanza ${roomCode}`,
+          `I challenge you to Pocket Ultimate! Room ${roomCode}`,
+        ),
         url: inviteUrl,
       });
     } catch {
@@ -135,46 +141,78 @@ export const Lobby: React.FC<LobbyProps> = ({
                   Pocket Ultimate
                 </h1>
                 <p className="text-xs text-slate-400 sm:text-sm">
-                  Un gioco originale Palladino Production (Cotarica Rimini)
+                  {tr('Un gioco originale Palladino Production (Cotarica Rimini)', 'An original Palladino Production game (Cotarica Rimini)')}
                 </p>
               </div>
             </div>
 
             <div className="flex w-full items-stretch gap-2 sm:w-auto">
-            {onOpenTutorial && <TutorialInvite seen={tutorialSeen} onStart={onOpenTutorial} />}
-            <button
-              type="button"
-              onClick={onOpenRules}
-              className="inline-flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs sm:flex-row sm:gap-1.5 sm:px-3.5 font-bold text-slate-200 transition hover:border-amber-400/60 hover:text-white"
-            >
-              <BookOpen className="h-4 w-4" />
-              Regolamento
-            </button>
+              {onOpenTutorial && <TutorialInvite seen={tutorialSeen} onStart={onOpenTutorial} />}
+              <div className="flex shrink-0 flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={onOpenRules}
+                  className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs font-bold text-slate-200 transition hover:border-amber-400/60 hover:text-white"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  {tr('Regole', 'Rules')}
+                </button>
+                <LanguageSwitch />
+              </div>
             </div>
           </div>
 
           {/* Mode selector */}
-          <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5">
+          <div
+            role="group"
+            aria-labelledby="mode-label"
+            className="mt-4 grid grid-cols-3 gap-2 sm:mt-5"
+          >
+            <span id="mode-label" className="col-span-3 text-xs font-bold text-slate-300">
+              {tr('Con chi vuoi giocare?', 'Who do you want to play with?')}
+            </span>
             {[
-              { id: 'online' as const, label: 'Online P2P', icon: Globe },
-              { id: 'cpu' as const, label: 'Contro CPU', icon: Bot },
-              { id: 'local' as const, label: 'Locale 2P', icon: Users },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = mode === item.id;
+              {
+                id: 'cpu' as const,
+                label: tr('Da solo', 'Solo'),
+                hint: tr('Contro il computer', 'Against the computer'),
+                Icon: Bot,
+              },
+              {
+                id: 'online' as const,
+                label: 'Online',
+                hint: tr('Ognuno dal suo telefono', 'Each on your own phone'),
+                Icon: Globe,
+              },
+              {
+                id: 'local' as const,
+                label: tr('In due', '2 players'),
+                hint: tr('Stesso dispositivo, a turno', 'Same device, taking turns'),
+                Icon: Users,
+              },
+            ].map(({ id, label, hint, Icon }) => {
+              const active = mode === id;
               return (
                 <button
-                  key={item.id}
+                  key={id}
                   type="button"
-                  onClick={() => setMode(item.id)}
-                  className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2.5 text-xs font-extrabold transition sm:flex-row sm:gap-1.5 sm:px-3 sm:py-3 sm:text-sm ${
+                  aria-pressed={active}
+                  onClick={() => setMode(id)}
+                  className={`flex flex-col items-center gap-0.5 rounded-2xl border-2 px-1.5 py-2.5 text-center transition sm:py-3.5 ${
                     active
-                      ? 'border-amber-400 bg-amber-400/15 text-amber-300'
-                      : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                      ? 'border-amber-400 bg-amber-400 text-slate-950'
+                      : 'border-slate-700 bg-slate-950/60 text-white hover:border-slate-500'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
+                  <Icon className={`h-6 w-6 ${active ? '' : 'text-amber-300'}`} />
+                  <span className="text-sm font-extrabold sm:text-base">{label}</span>
+                  <span
+                    className={`text-[11px] leading-tight sm:text-xs ${
+                      active ? 'font-semibold' : 'text-slate-300'
+                    }`}
+                  >
+                    {hint}
+                  </span>
                 </button>
               );
             })}
@@ -184,13 +222,13 @@ export const Lobby: React.FC<LobbyProps> = ({
           <div className="mt-4 space-y-4 sm:space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <TeamSelect
-                label={mode === 'online' ? 'La tua squadra LSDF' : 'Squadra 1 (tu)'}
+                label={mode === 'online' ? tr('La tua squadra LSDF', 'Your LSDF team') : tr('Squadra 1 (tu)', 'Team 1 (you)')}
                 selectedId={team1Id}
                 onChange={setTeam1Id}
               />
               {mode !== 'online' && (
                 <TeamSelect
-                  label={mode === 'cpu' ? 'Squadra 2 (CPU)' : 'Squadra 2'}
+                  label={mode === 'cpu' ? tr('Squadra 2 (computer)', 'Team 2 (computer)') : tr('Squadra 2', 'Team 2')}
                   selectedId={team2Id}
                   onChange={setTeam2Id}
                 />
@@ -199,7 +237,7 @@ export const Lobby: React.FC<LobbyProps> = ({
 
             <div className="space-y-1.5">
               <span className="block text-xs font-bold text-slate-300">
-                Si vince a
+                {tr('Si vince a', 'First to')}
               </span>
               <div className="grid grid-cols-4 gap-2">
                 {SCORE_OPTIONS.map((pts) => (
@@ -213,7 +251,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                         : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
                     }`}
                   >
-                    {pts} punti
+                    {pts} {tr('punti', 'points')}
                   </button>
                 ))}
               </div>
@@ -235,7 +273,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 onClick={() => onStartCpu(scoreLimit, [team1Id, team2Id])}
                 className="min-h-11 w-full rounded-2xl bg-amber-400 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300"
               >
-                Inizia Partita contro CPU
+                {tr('Inizia contro il computer', 'Start against the computer')}
               </button>
             )}
 
@@ -245,7 +283,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 onClick={() => onStartLocal(scoreLimit, [team1Id, team2Id])}
                 className="min-h-11 w-full rounded-2xl bg-amber-400 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300"
               >
-                Inizia Partita Locale (2 Giocatori)
+                {tr('Inizia in due su questo dispositivo', 'Start with two players here')}
               </button>
             )}
 
@@ -253,26 +291,26 @@ export const Lobby: React.FC<LobbyProps> = ({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
                   <h3 className="text-sm font-extrabold text-white">
-                    Crea una nuova stanza
+                    {tr('Crea una nuova stanza', 'Create a new room')}
                   </h3>
                   <p className="mt-1 text-xs text-slate-400">
-                    Genera un codice stanza o un link diretto da inviare al tuo avversario.
+                    {tr('Genera un codice stanza o un link diretto da inviare al tuo avversario.', 'Get a room code or a direct link to send to your opponent.')}
                   </p>
                   <button
                     type="button"
                     onClick={() => onCreateOnline(scoreLimit, team1Id)}
                     className="mt-3 h-11 w-full rounded-xl bg-amber-400 px-4 text-xs font-black text-slate-950 transition hover:bg-amber-300"
                   >
-                    Crea Stanza Online
+                    {tr('Crea Stanza Online', 'Create online room')}
                   </button>
                 </div>
 
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
                   <h3 className="text-sm font-extrabold text-white">
-                    Unisciti a una stanza
+                    {tr('Unisciti a una stanza', 'Join a room')}
                   </h3>
                   <p className="mt-1 text-xs text-slate-400">
-                    Inserisci il codice stanza ricevuto (es. PU-4K9M).
+                    {tr('Inserisci il codice stanza ricevuto (es. PU-4K9M).', 'Enter the room code you received (e.g. PU-4K9M).')}
                   </p>
                   <div className="mt-3 flex gap-2">
                     <input
@@ -280,7 +318,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                       value={joinCode}
                       onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                       placeholder="PU-XXXX"
-                      aria-label="Codice stanza"
+                      aria-label={tr('Codice stanza', 'Room code')}
                       autoCapitalize="characters"
                       autoComplete="off"
                       autoCorrect="off"
@@ -293,7 +331,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                       disabled={!joinCode.trim()}
                       className="h-11 shrink-0 rounded-xl bg-sky-500 px-4 text-xs font-black text-slate-950 transition hover:bg-sky-400 disabled:opacity-40"
                     >
-                      Entra
+                      {tr('Entra', 'Join')}
                     </button>
                   </div>
                 </div>
@@ -304,14 +342,14 @@ export const Lobby: React.FC<LobbyProps> = ({
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4">
                 <span className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-300">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Entro nella stanza {roomCode}
+                  {tr('Entro nella stanza', 'Joining room')} {roomCode}
                 </span>
                 <button
                   type="button"
                   onClick={onCancelOnline}
                   className="h-11 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700"
                 >
-                  Annulla
+                  {tr('Annulla', 'Cancel')}
                 </button>
               </div>
             )}
@@ -320,10 +358,11 @@ export const Lobby: React.FC<LobbyProps> = ({
               <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-center">
                 <div className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-300">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  In attesa dell’avversario nella stanza {roomCode}
+                  {tr('In attesa dell’avversario nella stanza', 'Waiting for your opponent in room')} {roomCode}
                 </div>
                 <p className="mt-1 text-xs text-slate-300">
-                  Condividi il codice <strong>{roomCode}</strong> oppure il link diretto:
+                  {tr('Condividi il codice', 'Share the code')} <strong>{roomCode}</strong>{' '}
+                  {tr('oppure il link diretto:', 'or the direct link:')}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <code className="max-w-full truncate rounded-lg bg-slate-950 px-3 py-1.5 text-xs text-slate-200">
@@ -336,7 +375,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                       className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-amber-400 px-4 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
                     >
                       <Share2 className="h-4 w-4" />
-                      Invita
+                      {tr('Invita', 'Invite')}
                     </button>
                   )}
                   <button
@@ -347,12 +386,12 @@ export const Lobby: React.FC<LobbyProps> = ({
                     {copied ? (
                       <>
                         <Check className="h-3.5 w-3.5" />
-                        Copiato!
+                        {tr('Copiato!', 'Copied!')}
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        Copia Link
+                        {tr('Copia Link', 'Copy link')}
                       </>
                     )}
                   </button>
@@ -361,7 +400,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     onClick={onCancelOnline}
                     className="h-11 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700"
                   >
-                    Annulla
+                    {tr('Annulla', 'Cancel')}
                   </button>
                 </div>
               </div>

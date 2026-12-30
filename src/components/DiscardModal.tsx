@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 import { Layers, Shield, Swords, X } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import type { DefenseCardInstance, OffenseCardInstance } from '../engine/types';
@@ -33,17 +34,20 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
             <Layers className="h-5 w-5 text-amber-300" />
             <div>
               <h2 className="text-base font-black text-white sm:text-lg">
-                Carte già giocate (Scarti)
+                {tr('Carte già giocate (Scarti)', 'Cards already played (discards)')}
               </h2>
               <p className="text-xs text-slate-400">
-                In ordine dalla più recente · Mazzi rimasti: {offenseDeckCount} Attacco / {defenseDeckCount} Difesa
+                {tr(
+                  `In ordine dalla più recente · Mazzi rimasti: ${offenseDeckCount} Attacco / ${defenseDeckCount} Difesa`,
+                  `Most recent first · Left in the decks: ${offenseDeckCount} offense / ${defenseDeckCount} defense`,
+                )}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Chiudi carte giocate"
+            aria-label={tr('Chiudi carte giocate', 'Close played cards')}
             className="-mr-2 rounded-lg p-3 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-5 w-5" />
@@ -56,14 +60,14 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
             <div className="mb-3 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-black text-rose-300 uppercase">
                 <Swords className="h-4 w-4" />
-                Scarti Attacco ({reversedOff.length})
+                {tr('Scarti Attacco', 'Offense discards')} ({reversedOff.length})
               </span>
               <span className="text-[11px] text-slate-400">
-                Nel mazzo: {offenseDeckCount}
+                {tr('Nel mazzo:', 'In the deck:')} {offenseDeckCount}
               </span>
             </div>
             {reversedOff.length === 0 ? (
-              <p className="text-xs text-slate-500">Nessuna carta attacco scartata finora.</p>
+              <p className="text-xs text-slate-500">{tr('Nessuna carta attacco scartata finora.', 'No offense cards discarded yet.')}</p>
             ) : (
               <ul className="space-y-1.5">
                 {reversedOff.map((card, i) => {
@@ -102,14 +106,14 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
             <div className="mb-3 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-black text-sky-300 uppercase">
                 <Shield className="h-4 w-4" />
-                Scarti Difesa ({reversedDef.length})
+                {tr('Scarti Difesa', 'Defense discards')} ({reversedDef.length})
               </span>
               <span className="text-[11px] text-slate-400">
-                Nel mazzo: {defenseDeckCount}
+                {tr('Nel mazzo:', 'In the deck:')} {defenseDeckCount}
               </span>
             </div>
             {reversedDef.length === 0 ? (
-              <p className="text-xs text-slate-500">Nessuna carta difesa scartata finora.</p>
+              <p className="text-xs text-slate-500">{tr('Nessuna carta difesa scartata finora.', 'No defense cards discarded yet.')}</p>
             ) : (
               <ul className="space-y-1.5">
                 {reversedDef.map((card, i) => {

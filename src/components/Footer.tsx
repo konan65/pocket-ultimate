@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 import { Lock, ShieldCheck } from 'lucide-react';
 
 export const Footer: React.FC = () => {
@@ -8,21 +9,27 @@ export const Footer: React.FC = () => {
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold text-slate-200 sm:justify-between">
           <div className="inline-flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
-            <span>© Palladino Production — Tutti i diritti riservati</span>
+            <span>{tr('© Palladino Production — Tutti i diritti riservati', '© Palladino Production — All rights reserved')}</span>
           </div>
           <span className="text-[11px] font-semibold text-amber-300/90">
-            Pocket Ultimate · Gioco originale (Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004)
+            {tr('Pocket Ultimate · Gioco originale', 'Pocket Ultimate · Original game')} (Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004)
           </span>
         </div>
 
         <p className="text-[11px] leading-relaxed text-slate-400">
-          Opera originale certificata con data certa (deposito tramite raccomandata). È vietata qualsiasi riproduzione, appropriazione, distribuzione o sfruttamento commerciale non autorizzato del gioco, del regolamento, delle meccaniche e del concept originale senza consenso scritto di{' '}
+          {tr(
+            'Opera originale certificata con data certa (deposito tramite raccomandata). È vietata qualsiasi riproduzione, appropriazione, distribuzione o sfruttamento commerciale non autorizzato del gioco, del regolamento, delle meccaniche e del concept originale senza consenso scritto di',
+            'Original work with certified date (registered mail deposit). Any unauthorised copying, appropriation, distribution or commercial use of the game, its rules, mechanics and original concept is forbidden without written consent from',
+          )}{' '}
           <strong className="text-slate-200">Palladino Production</strong>.
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] text-slate-500 sm:justify-between">
           <p>
-            Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.
+            {tr(
+              'Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.',
+              'Default card photos: original action shots and pictures from international tournaments via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), replaceable with custom photos for each team.',
+            )}
           </p>
           <a
             href="#/admin"

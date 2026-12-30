@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import Peer, { type DataConnection } from 'peerjs';
 import type { ConnectionStatus, GameTransport, NetworkMessage } from './types';
 
@@ -26,15 +27,15 @@ function getGuestId(): string {
 function describePeerError(err: { type?: string; message: string }, code: string): string {
   switch (err.type) {
     case 'peer-unavailable':
-      return `La stanza ${code} non esiste o l’avversario non è collegato.`;
+      return tr(`La stanza ${code} non esiste o l’avversario non è collegato.`, `Room ${code} doesn’t exist or your opponent isn’t connected.`);
     case 'unavailable-id':
-      return 'Codice stanza già in uso: crea una nuova stanza.';
+      return tr('Codice stanza già in uso: crea una nuova stanza.', 'Room code already in use: create a new room.');
     case 'browser-incompatible':
-      return 'Questo browser non supporta il gioco online.';
+      return tr('Questo browser non supporta il gioco online.', 'This browser doesn’t support online play.');
     default:
       return SIGNALING_ERRORS.has(err.type ?? '')
-        ? 'Server di collegamento non raggiungibile. Controlla la connessione e riprova.'
-        : `Errore di connessione: ${err.message}`;
+        ? tr('Server di collegamento non raggiungibile. Controlla la connessione e riprova.', 'Can’t reach the matchmaking server. Check your connection and try again.')
+        : tr(`Errore di connessione: ${err.message}`, `Connection error: ${err.message}`);
   }
 }
 
@@ -145,7 +146,7 @@ export class PeerGameTransport implements GameTransport {
     this.close();
     const code = normalizeRoomCode(rawCode);
     if (!code) {
-      this.setStatus('error', 'Inserisci un codice stanza valido.');
+      this.setStatus('error', tr('Inserisci un codice stanza valido.', 'Enter a valid room code.'));
       return;
     }
 
@@ -157,7 +158,7 @@ export class PeerGameTransport implements GameTransport {
 
     this.connectTimer = window.setTimeout(() => {
       if (this.peer === peer && !this.conn?.open) {
-        this.setStatus('error', `Nessuna risposta dalla stanza ${code}. Riprova.`);
+        this.setStatus('error', tr(`Nessuna risposta dalla stanza ${code}. Riprova.`, `No answer from room ${code}. Try again.`));
       }
     }, CONNECT_TIMEOUT_MS);
 
@@ -194,12 +195,12 @@ export class PeerGameTransport implements GameTransport {
 
     conn.on('close', () => {
       if (this.conn !== conn) return;
-      this.setStatus('disconnected', 'L’avversario si è disconnesso.');
+      this.setStatus('disconnected', tr('L’avversario si è disconnesso.', 'Your opponent disconnected.'));
     });
 
     conn.on('error', (err) => {
       if (this.conn !== conn) return;
-      this.setStatus('error', `Errore connessione: ${err.message}`);
+      this.setStatus('error', tr(`Errore connessione: ${err.message}`, `Connection error: ${err.message}`));
     });
   }
 

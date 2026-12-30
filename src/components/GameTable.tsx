@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, History, LogOut, Volume2, VolumeX, X } from 'lucide-react';
+import { getLang, setLang, tr } from '../i18n';
+import { ArrowLeft, ArrowRight, BookOpen, History, Languages, LogOut, Volume2, VolumeX, X } from 'lucide-react';
 import { fromRelZone, getTargetRelZone, toRelZone } from '../engine/engine';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
 import { useMediaQuery } from '../useMediaQuery';
@@ -127,18 +128,23 @@ export const GameTable: React.FC<GameTableProps> = ({
     guide?.onSelect(uid);
   };
 
-  const attackerName = view.attacker === me ? 'Attacchi tu' : `Attacca ${teams[view.attacker].name}`;
+  const attackerName = view.attacker === me ? tr('Attacchi tu', 'You’re on offense') : tr(`Attacca ${teams[view.attacker].name}`, `${teams[view.attacker].name} on offense`);
   const Arrow = view.attacker === 0 ? ArrowRight : ArrowLeft;
 
   const menuItems = [
-    { label: 'Regolamento', Icon: BookOpen, onClick: onOpenRules },
-    { label: 'Cronologia', Icon: History, onClick: onOpenLog },
+    { label: tr('Regolamento', 'Rules'), Icon: BookOpen, onClick: onOpenRules },
+    { label: tr('Cronologia', 'Match log'), Icon: History, onClick: onOpenLog },
     {
-      label: muted ? 'Attiva i suoni' : 'Disattiva i suoni',
+      label: muted ? tr('Attiva i suoni', 'Sound on') : tr('Disattiva i suoni', 'Sound off'),
       Icon: muted ? VolumeX : Volume2,
       onClick: onToggleMute,
     },
-    { label: 'Esci dalla partita', Icon: LogOut, onClick: onLeave },
+    {
+      label: getLang() === 'it' ? 'English' : 'Italiano',
+      Icon: Languages,
+      onClick: () => setLang(getLang() === 'it' ? 'en' : 'it'),
+    },
+    { label: tr('Esci dalla partita', 'Leave match'), Icon: LogOut, onClick: onLeave },
   ];
 
   return (
@@ -159,7 +165,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           className="flex shrink-0 items-center justify-between gap-2 rounded-lg bg-rose-500/20 pl-3 text-sm text-rose-100"
         >
           {error}
-          <button type="button" onClick={onDismissError} aria-label="Chiudi avviso" className="p-3">
+          <button type="button" onClick={onDismissError} aria-label={tr('Chiudi avviso', 'Close notice')} className="p-3">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -167,7 +173,7 @@ export const GameTable: React.FC<GameTableProps> = ({
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 low:gap-1 short:flex-row short:gap-4 desk:grid desk:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desk:grid-rows-[minmax(0,1fr)_auto] desk:gap-x-6 desk:gap-y-3">
         <div className="flex flex-1 flex-col justify-between gap-2 low:gap-1 short:min-w-0 short:basis-1/2 desk:contents">
-          <section aria-label="Campo" className="flex max-h-[calc(100vw/2.2+1.5rem)] min-h-28 flex-1 flex-col gap-1 low:min-h-24 short:max-h-none short:min-h-24 desk:max-h-none">
+          <section aria-label={tr('Campo', 'Field')} className="flex max-h-[calc(100vw/2.2+1.5rem)] min-h-28 flex-1 flex-col gap-1 low:min-h-24 short:max-h-none short:min-h-24 desk:max-h-none">
             <div className="flex h-5 shrink-0 items-center justify-between gap-2 text-xs desk:h-6 desk:text-sm">
               <span className="flex min-w-0 items-center gap-1 font-bold text-emerald-200">
                 <Arrow className="h-3.5 w-3.5 shrink-0" />
@@ -175,15 +181,18 @@ export const GameTable: React.FC<GameTableProps> = ({
               </span>
               {view.trapped ? (
                 <span className="shrink-0 rounded-full bg-rose-500/30 px-2 py-0.5 font-bold text-rose-100">
-                  Sideline Trap: solo Break
+                  {tr('Sideline Trap: solo Break', 'Sideline Trap: Break only')}
                 </span>
               ) : view.freeThrowActive || view.isFreeThrowClash ? (
                 <span className="shrink-0 rounded-full bg-amber-500/30 px-2 py-0.5 font-bold text-amber-100">
-                  Free Throw attivo
+                  {tr('Free Throw attivo', 'Free Throw active')}
                 </span>
               ) : (
                 <span className="shrink-0 text-slate-300">
-                  Avversario: {view.opponentOffenseCount} att · {view.opponentDefenseCount} dif
+                  {tr(
+                    `Avversario: ${view.opponentOffenseCount} att · ${view.opponentDefenseCount} dif`,
+                    `Opponent: ${view.opponentOffenseCount} off · ${view.opponentDefenseCount} def`,
+                  )}
                 </span>
               )}
             </div>
@@ -235,7 +244,7 @@ export const GameTable: React.FC<GameTableProps> = ({
       </div>
 
       <p className="hidden shrink-0 text-center text-[11px] text-slate-400 desk:block">
-        © Palladino Production — Tutti i diritti riservati
+        {tr('© Palladino Production — Tutti i diritti riservati', '© Palladino Production — All rights reserved')}
       </p>
 
       {menuOpen && (
@@ -261,10 +270,10 @@ export const GameTable: React.FC<GameTableProps> = ({
             onClick={() => setMenuOpen(false)}
             className="mt-3 h-12 w-full rounded-xl bg-amber-400 font-extrabold text-slate-950"
           >
-            Torna al gioco
+            {tr('Torna al gioco', 'Back to the game')}
           </button>
           <p className="mt-3 text-[11px] text-slate-400">
-            © Palladino Production — Tutti i diritti riservati
+            {tr('© Palladino Production — Tutti i diritti riservati', '© Palladino Production — All rights reserved')}
           </p>
         </Dialog>
       )}

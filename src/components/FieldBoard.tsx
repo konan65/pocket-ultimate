@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Flame, ShieldAlert, Target } from 'lucide-react';
 import type { FieldZone, PlayerIndex } from '../engine/types';
@@ -45,15 +46,24 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
   const targetEzZone: FieldZone = attacker === 0 ? 3 : 0;
   const zoneName =
     discZone === 0 || discZone === 3
-      ? `End Zone ${teams[discZone === 0 ? 0 : 1].name}`
-      : `metà campo ${teams[discZone === 1 ? 0 : 1].name}`;
+      ? tr(
+          `End Zone ${teams[discZone === 0 ? 0 : 1].name}`,
+          `${teams[discZone === 0 ? 0 : 1].name} end zone`,
+        )
+      : tr(
+          `metà campo ${teams[discZone === 1 ? 0 : 1].name}`,
+          `${teams[discZone === 1 ? 0 : 1].name} half`,
+        );
   const discX = ZONE_X_PERCENT[discZone];
   const discY = trapped ? (fluid ? 78 : 86) : 50;
 
   const pitch = (
     <div
       role="img"
-      aria-label={`Campo: disco in ${zoneName}, attacca ${attackingTeam.name}`}
+      aria-label={tr(
+        `Campo: disco in ${zoneName}, attacca ${attackingTeam.name}`,
+        `Field: disc in ${zoneName}, ${attackingTeam.name} on offense`,
+      )}
       className={`relative overflow-hidden rounded-lg border-[3px] border-white/90 bg-emerald-800 shadow-inner ultimate-turf ${
         fluid ? 'min-h-16 flex-1' : ''
       }`}
@@ -88,7 +98,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
           {targetEzZone === 0 && (
             <span className="absolute top-1 inline-flex items-center gap-0.5 rounded-full bg-amber-400 px-1.5 py-0.5 sm:top-2.5 sm:gap-1 sm:px-2.5 text-[10px] font-black text-slate-950 shadow">
               <Target className="h-3 w-3" />
-              META
+              {tr('META', 'GOAL')}
             </span>
           )}
         </div>
@@ -100,7 +110,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
           }`}
         >
           <span className={`rounded-md bg-slate-950/60 py-0.5 text-[10px] font-bold whitespace-nowrap text-emerald-100 uppercase ${fluid ? 'px-1' : 'px-2 tracking-wider'}`}>
-            {attacker === 0 ? 'Metà Attacco' : 'Metà Difesa'}
+            {attacker === 0 ? tr('Metà Attacco', 'Offense half') : tr('Metà Difesa', 'Defense half')}
           </span>
           <div className={`pointer-events-none flex-col items-center select-none ${fluid ? 'hidden' : 'flex'}`}>
             <span className="text-2xl font-black text-white/40">✕</span>
@@ -118,7 +128,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
           }`}
         >
           <span className={`rounded-md bg-slate-950/60 py-0.5 text-[10px] font-bold whitespace-nowrap text-emerald-100 uppercase ${fluid ? 'px-1' : 'px-2 tracking-wider'}`}>
-            {attacker === 1 ? 'Metà Attacco' : 'Metà Difesa'}
+            {attacker === 1 ? tr('Metà Attacco', 'Offense half') : tr('Metà Difesa', 'Defense half')}
           </span>
           <div className={`pointer-events-none flex-col items-center select-none ${fluid ? 'hidden' : 'flex'}`}>
             <span className="text-2xl font-black text-white/40">✕</span>
@@ -153,7 +163,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
           {targetEzZone === 3 && (
             <span className="absolute top-1 inline-flex items-center gap-0.5 rounded-full bg-amber-400 px-1.5 py-0.5 sm:top-2.5 sm:gap-1 sm:px-2.5 text-[10px] font-black text-slate-950 shadow">
               <Target className="h-3 w-3" />
-              META
+              {tr('META', 'GOAL')}
             </span>
           )}
         </div>
@@ -265,7 +275,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
                 : 'bg-slate-950/90 text-amber-300'
             }`}
           >
-            {trapped ? 'Sideline Trap' : 'Centro'}
+            {trapped ? 'Sideline Trap' : tr('Centro', 'Middle')}
           </span>
         </div>
       </motion.div>
@@ -284,7 +294,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
               className="h-2.5 w-2.5 rounded-full"
               style={{ backgroundColor: attackingTeam.colors.primary }}
             />
-            ATTACCO: {attackingTeam.name}
+            {tr('ATTACCO', 'OFFENSE')}: {attackingTeam.name}
             {attacker === 0 ? (
               <ArrowRight className="h-3.5 w-3.5 text-amber-300" />
             ) : (
@@ -296,7 +306,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
               className="h-2.5 w-2.5 rounded-full"
               style={{ backgroundColor: defendingTeam.colors.primary }}
             />
-            DIFESA: {defendingTeam.name}
+            {tr('DIFESA', 'DEFENSE')}: {defendingTeam.name}
           </span>
         </div>
 
@@ -304,13 +314,13 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
           {trapped && (
             <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/70 bg-rose-500/25 px-2.5 py-1 text-[11px] font-black text-rose-200 animate-pulse">
               <ShieldAlert className="h-3.5 w-3.5" />
-              SIDELINE TRAP (Solo Break!)
+              {tr('SIDELINE TRAP (Solo Break!)', 'SIDELINE TRAP (Break only!)')}
             </span>
           )}
           {freeThrowActive && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-200">
               <Flame className="h-3.5 w-3.5" />
-              FREE THROW ATTIVO
+              {tr('FREE THROW ATTIVO', 'FREE THROW ACTIVE')}
             </span>
           )}
         </div>

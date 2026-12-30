@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { tr } from './i18n';
+import { useLang } from './i18n/useLang';
 import { getActingPlayer } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
 import { AdminPage } from './components/AdminPage';
@@ -37,6 +39,8 @@ function isSubmitRouteActive(): boolean {
 }
 
 export const App: React.FC = () => {
+  // Every text is read while rendering: subscribing here refreshes the whole app
+  useLang();
   const [adminMode, setAdminMode] = useState<boolean>(() => isAdminRouteActive());
   const [submitMode, setSubmitMode] = useState<boolean>(() => isSubmitRouteActive());
 
@@ -242,19 +246,19 @@ export const App: React.FC = () => {
   const actingRoleLabel = (() => {
     switch (view.phase) {
       case 'PULL_ROLL':
-        return 'Eseguire il Pull (Difesa)';
+        return tr('Eseguire il Pull (Difesa)', 'Throw the pull (defense)');
       case 'PULL_6_CHOICE':
-        return 'Scegliere Opzione A o B sul Pull (Difesa)';
+        return tr('Scegliere Opzione A o B sul Pull (Difesa)', 'Choose how to use the pull (defense)');
       case 'PULL_6_CATCH_ROLL':
-        return 'Ricevere il Pull (Attacco)';
+        return tr('Ricevere il Pull (Attacco)', 'Catch the pull (offense)');
       case 'OFFENSE_PLAY':
-        return 'Giocare una carta Attacco';
+        return tr('Giocare una carta Attacco', 'Play an offense card');
       case 'DEFENSE_PLAY':
-        return 'Giocare una carta Difesa';
+        return tr('Giocare una carta Difesa', 'Play a defense card');
       case 'OFFENSE_ROLL':
-        return 'Tirare il dado per completare il lancio';
+        return tr('Tirare il dado per completare il lancio', 'Roll to complete the throw');
       case 'GAME_OVER':
-        return 'Fine partita';
+        return tr('Fine partita', 'Match over');
     }
   })();
 

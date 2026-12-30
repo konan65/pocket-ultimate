@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 import { useTeams } from '../teams';
 
 interface GiorgioProps {
@@ -20,7 +21,7 @@ export const Giorgio: React.FC<GiorgioProps> = ({ variant, className = '' }) => 
     >
       <img
         src="./tutorial/giorgio.webp"
-        alt="Giorgio con il disco in mano"
+        alt={tr('Giorgio con il disco in mano', 'Giorgio holding the disc')}
         width={596}
         height={640}
         className="h-full w-auto"
@@ -28,7 +29,7 @@ export const Giorgio: React.FC<GiorgioProps> = ({ variant, className = '' }) => 
       {logo && (
         <img
           src={logo}
-          alt="Logo Cotarica"
+          alt={tr('Logo Cotarica', 'Cotarica logo')}
           className="absolute top-2 left-2 h-14 w-14 rounded-lg bg-white/95 object-contain p-1 low:h-10 low:w-10"
         />
       )}
