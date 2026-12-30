@@ -1,8 +1,9 @@
 import React from 'react';
 import { Shield, Swords } from 'lucide-react';
-import { isDefenseCardPlayable, isOffenseCardPlayable, toRelZone } from '../engine/engine';
+import { isDefenseCardPlayable, isOffenseCardPlayable } from '../engine/engine';
 import type { PublicPlayerView } from '../engine/types';
 import type { TeamConfig } from '../teams';
+import { getCardLabel, type SelectedCard } from './gameText';
 import { HandCard } from './HandCard';
 
 export type HandTab = 'offense' | 'defense';
@@ -13,7 +14,7 @@ interface HandDockProps {
   tab: HandTab;
   onTabChange: (tab: HandTab) => void;
   selectedUid: string | null;
-  onSelect: (uid: string) => void;
+  onSelect: (target: SelectedCard) => void;
 }
 
 const HANDS = [
@@ -30,7 +31,6 @@ export const HandDock: React.FC<HandDockProps> = ({
   selectedUid,
   onSelect,
 }) => {
-  const relZone = toRelZone(view.discZone, view.attacker);
   const myTurnWith: HandTab | null =
     view.phase === 'OFFENSE_PLAY' && view.attacker === view.myIndex
       ? 'offense'
@@ -42,6 +42,11 @@ export const HandDock: React.FC<HandDockProps> = ({
     ...view.myHand.offense.filter((c) => isOffenseCardPlayable(c.typeId, view.trapped)),
     ...view.myHand.defense.filter((c) => isDefenseCardPlayable(c.typeId, view.isFreeThrowClash)),
   ].map((c) => c.uid));
+
+  const cards: SelectedCard[] =
+    tab === 'offense'
+      ? view.myHand.offense.map((card) => ({ deck: 'offense', card }))
+      : view.myHand.defense.map((card) => ({ deck: 'defense', card }));
 
   return (
     <section aria-label="Le tue carte" className="shrink-0">
@@ -63,15 +68,15 @@ export const HandDock: React.FC<HandDockProps> = ({
       </div>
 
       <div className="grid grid-cols-5 gap-1.5 pt-3 low:pt-2.5 sm:gap-2.5">
-        {view.myHand[tab].map((card) => (
+        {cards.map((item) => (
           <HandCard
-            key={card.uid}
-            cardId={card.typeId}
+            key={item.card.uid}
+            cardId={item.card.typeId}
             team={team}
-            relZone={relZone}
-            blocked={myTurnWith === tab && !allowedUids.has(card.uid)}
-            selected={card.uid === selectedUid}
-            onSelect={() => onSelect(card.uid)}
+            label={getCardLabel(view, item)}
+            blocked={myTurnWith === tab && !allowedUids.has(item.card.uid)}
+            selected={item.card.uid === selectedUid}
+            onSelect={() => onSelect(item)}
           />
         ))}
       </div>

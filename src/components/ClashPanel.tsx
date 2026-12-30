@@ -121,7 +121,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams }) => {
             <p className="text-sm leading-tight font-extrabold tall:text-base">{withTeamNames(last.title, teams)}</p>
             <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-90">
               {clash
-                ? `SC ${clash.sc} + DC ${clash.dc} = serve ${clash.needed}+. Con 1 è Handblock.`
+                ? `Lancio ${clash.sc} + difesa ${clash.dc}: serve ${clash.needed > 6 ? 'più di 6' : `${clash.needed} o più`}. Con 1 è Handblock.`
                 : withTeamNames(last.detail, teams)}
             </p>
           </div>

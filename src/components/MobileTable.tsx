@@ -1,14 +1,18 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, History, LogOut, Volume2, VolumeX, X } from 'lucide-react';
 import { fromRelZone, getTargetRelZone, toRelZone } from '../engine/engine';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
-import { ActionBar, type SelectedCard } from './ActionBar';
+import { soundEffects } from '../utils/sound';
+import { ActionBar } from './ActionBar';
 import { ClashPanel } from './ClashPanel';
 import { Dialog } from './Dialog';
 import { FieldBoard } from './FieldBoard';
-import type { TeamPair } from './gameText';
+import { getPlayAction, type SelectedCard, type TeamPair } from './gameText';
 import { HandDock, type HandTab } from './HandDock';
 import { MobileScoreboard } from './MobileScoreboard';
+
+/** Two taps on the same card within this time play it. */
+const DOUBLE_TAP_MS = 350;
 
 interface MobileTableProps {
   view: PublicPlayerView;
@@ -77,6 +81,29 @@ export const MobileTable: React.FC<MobileTableProps> = ({
         view.attacker,
       )
     : null;
+
+  const play = (target: SelectedCard): boolean => {
+    const action = getPlayAction(view, target);
+    if (!action) return false;
+    soundEffects.cardPlay();
+    onAction(action);
+    return true;
+  };
+
+  // Timed by hand: phones don't fire dblclick reliably
+  const lastTap = useRef({ uid: '', time: 0 });
+  const handleCardTap = (target: SelectedCard) => {
+    const { uid } = target.card;
+    const now = Date.now();
+    const isDoubleTap = lastTap.current.uid === uid && now - lastTap.current.time < DOUBLE_TAP_MS;
+    lastTap.current = { uid: isDoubleTap ? '' : uid, time: now };
+    if (isDoubleTap) {
+      // A card that can't be played stays open, to read why
+      if (!play(target)) setSelectedUid(uid);
+      return;
+    }
+    setSelectedUid(selectedUid === uid ? null : uid);
+  };
 
   const attackerName = view.attacker === me ? 'Attacchi tu' : `Attacca ${teams[view.attacker].name}`;
   const Arrow = view.attacker === 0 ? ArrowRight : ArrowLeft;
@@ -157,6 +184,9 @@ export const MobileTable: React.FC<MobileTableProps> = ({
             view={view}
             teams={teams}
             selected={selected}
+            onPlaySelected={
+              selected && getPlayAction(view, selected) ? () => play(selected) : null
+            }
             onAction={onAction}
             onRematch={onRematch}
             onLeave={onBackToLobby}
@@ -170,7 +200,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
               setSelectedUid(null);
             }}
             selectedUid={selectedUid}
-            onSelect={(uid) => setSelectedUid((prev) => (prev === uid ? null : uid))}
+            onSelect={handleCardTap}
           />
         </div>
       </div>

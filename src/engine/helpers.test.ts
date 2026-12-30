@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { describeDefenseEffect, withTeamNames } from '../components/gameText';
+import {
+  describeDefenseEffect,
+  describeOffenseEffect,
+  getCardLabel,
+  getPlayAction,
+  withTeamNames,
+} from '../components/gameText';
 import { TEAMS } from '../teams';
 import { chooseBotAction } from './bot';
 import {
@@ -10,7 +16,9 @@ import {
   getTargetRelZone,
   isDefenseCardPlayable,
   isOffenseCardPlayable,
+  sanitizeStateForPlayer,
 } from './engine';
+import type { PublicPlayerView } from './types';
 
 /** Small deterministic generator, so a failing match can be replayed. */
 function seededRng(seed: number) {
@@ -43,17 +51,55 @@ describe('Funzioni condivise tra motore e interfaccia', () => {
   });
 
   it('spiega l’effetto della difesa', () => {
-    expect(describeDefenseEffect('backhand_d', 'backhand', 0, false)).toBe('Backhand riesce con 3+.');
-    expect(describeDefenseEffect('backhand_d', 'hammer', 0, false)).toMatch(/^Nessun effetto/);
-    expect(describeDefenseEffect('reset', 'huck', 0, false)).toMatch(/^Nessun effetto/);
+    expect(describeDefenseEffect('backhand_d', 'backhand', 0, false)).toBe('Backhand riesce con 3 o più al dado.');
+    expect(describeDefenseEffect('backhand_d', 'hammer', 0, false)).toMatch(/^nessun effetto/);
+    expect(describeDefenseEffect('reset', 'huck', 0, false)).toMatch(/^nessun effetto/);
     expect(describeDefenseEffect('sideline_trap', 'hammer', 0, false)).toMatch(/intrappolato/);
-    expect(describeDefenseEffect('sideline_trap', 'hammer', 2, false)).toMatch(/^Nessun effetto/);
+    expect(describeDefenseEffect('sideline_trap', 'hammer', 2, false)).toMatch(/^nessun effetto/);
   });
 
   it('mostra i nomi delle squadre al posto dei numeri', () => {
     const [a, b] = TEAMS;
     expect(withTeamNames('Squadra 1 contro Squadra 2', [a, b])).toBe(`${a.name} contro ${b.name}`);
     expect(withTeamNames('Squadra 2', [a, a])).toBe(`${a.name} (2)`);
+  });
+});
+
+describe('Etichette delle carte', () => {
+  const base = sanitizeStateForPlayer(createInitialGameState({ startingAttacker: 0 }), 0);
+  const attacking: PublicPlayerView = { ...base, phase: 'OFFENSE_PLAY' };
+  const defending: PublicPlayerView = {
+    ...base,
+    phase: 'DEFENSE_PLAY',
+    myIndex: 1,
+    pendingOffenseCard: { uid: 'o', typeId: 'backhand' },
+  };
+  const off = (typeId: 'backhand' | 'huck') => ({ deck: 'offense', card: { uid: 'a', typeId } }) as const;
+  const def = (typeId: 'backhand_d' | 'hammer_d' | 'travel') =>
+    ({ deck: 'defense', card: { uid: 'd', typeId } }) as const;
+
+  it('usa parole o numeri del dado al posto delle sigle', () => {
+    expect(getCardLabel(attacking, off('backhand')).text).toBe('Sicuro');
+    expect(getCardLabel(attacking, off('huck'))).toMatchObject({ text: '5+', die: true });
+    expect(getCardLabel(attacking, def('backhand_d'))).toMatchObject({ text: '+3', die: true });
+    expect(getCardLabel(defending, def('backhand_d'))).toMatchObject({ text: '3+', die: true });
+    expect(getCardLabel(defending, def('hammer_d')).useless).toBe(true);
+    expect(getCardLabel(defending, def('travel')).text).toBe('Annulla');
+  });
+
+  it('gioca solo le carte permesse in quel momento', () => {
+    expect(getPlayAction(attacking, off('huck'))?.type).toBe('PLAY_OFFENSE_CARD');
+    expect(getPlayAction({ ...attacking, trapped: true }, off('huck'))).toBeNull();
+    expect(getPlayAction(attacking, def('travel'))).toBeNull();
+    expect(getPlayAction(defending, def('travel'))?.type).toBe('PLAY_DEFENSE_CARD');
+    expect(getPlayAction({ ...defending, isFreeThrowClash: true }, def('hammer_d'))).toBeNull();
+  });
+
+  it('spiega dove porta il lancio', () => {
+    expect(describeOffenseEffect('huck', 2, false)).toBe(
+      'con 3 o più al dado fai meta. La difesa può alzare il numero.',
+    );
+    expect(describeOffenseEffect('blade', 0, true)).toMatch(/senza dado/);
   });
 });
 

@@ -1,29 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Dices, Hourglass } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
-import {
-  getActingPlayer,
-  isDefenseCardPlayable,
-  isOffenseCardPlayable,
-  toRelZone,
-} from '../engine/engine';
-import type {
-  DefenseCardInstance,
-  OffenseCardInstance,
-  PlayerAction,
-  PublicPlayerView,
-} from '../engine/types';
+import { getActingPlayer } from '../engine/engine';
+import type { PlayerAction, PublicPlayerView } from '../engine/types';
 import { soundEffects } from '../utils/sound';
-import { describeDefenseEffect, type TeamPair } from './gameText';
-
-export type SelectedCard =
-  | { deck: 'offense'; card: OffenseCardInstance }
-  | { deck: 'defense'; card: DefenseCardInstance };
+import { describeCard, describePlay, type SelectedCard, type TeamPair } from './gameText';
 
 interface ActionBarProps {
   view: PublicPlayerView;
   teams: TeamPair;
   selected: SelectedCard | null;
+  /** Plays the selected card; null when it cannot be played now */
+  onPlaySelected: (() => void) | null;
   onAction: (action: PlayerAction) => void;
   onRematch: () => void;
   onLeave: () => void;
@@ -66,13 +54,23 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   view,
   teams,
   selected,
+  onPlaySelected,
   onAction,
   onRematch,
   onLeave,
 }) => {
   const me = view.myIndex;
   const acting = getActingPlayer(view);
-  const relZone = toRelZone(view.discZone, view.attacker);
+
+  const selectedName =
+    selected?.deck === 'offense'
+      ? OFFENSE_CARDS[selected.card.typeId].name
+      : selected && DEFENSE_CARDS[selected.card.typeId].name;
+  const playButton = onPlaySelected && (
+    <button type="button" className={PRIMARY} onClick={onPlaySelected}>
+      <span className="truncate">Gioca {selectedName}</span>
+    </button>
+  );
 
   let prompt = '';
   let controls: React.ReactNode;
@@ -157,21 +155,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           ? 'Sei in Sideline Trap: puoi giocare solo una carta Break.'
           : view.freeThrowActive
             ? 'Free Throw: solo Layout D o Travel possono fermarti (Huck esclusi).'
-            : 'Tocca una carta attacco per leggerla, poi giocala.';
-        const canPlay =
-          selected?.deck === 'offense' && isOffenseCardPlayable(selected.card.typeId, view.trapped);
-        controls = canPlay ? (
-          <button
-            type="button"
-            className={PRIMARY}
-            onClick={() => {
-              soundEffects.cardPlay();
-              onAction({ type: 'PLAY_OFFENSE_CARD', player: me, cardUid: selected.card.uid });
-            }}
-          >
-            <span className="truncate">Gioca {OFFENSE_CARDS[selected.card.typeId].name}</span>
-          </button>
-        ) : (
+            : 'Un tocco per leggere la carta, due per giocarla.';
+        controls = playButton ?? (
           <div className={IDLE}>
             {selected?.deck === 'offense'
               ? 'Serve una carta Break'
@@ -185,33 +170,19 @@ export const ActionBar: React.FC<ActionBarProps> = ({
       case 'DEFENSE_PLAY': {
         prompt = view.isFreeThrowClash
           ? 'Free Throw: puoi giocare Layout D o Travel, oppure passare senza scartare.'
-          : 'Tocca una carta difesa per vedere cosa succede, poi giocala.';
-        const canPlay =
-          selected?.deck === 'defense' &&
-          isDefenseCardPlayable(selected.card.typeId, view.isFreeThrowClash);
+          : 'Un tocco per vedere cosa succede, due per giocare la carta.';
         controls = (
           <>
             {view.isFreeThrowClash && (
               <button
                 type="button"
-                className={canPlay ? SECONDARY : PRIMARY}
+                className={playButton ? SECONDARY : PRIMARY}
                 onClick={() => onAction({ type: 'PASS_FREE_THROW', player: me })}
               >
                 Passa
               </button>
             )}
-            {canPlay ? (
-              <button
-                type="button"
-                className={PRIMARY}
-                onClick={() => {
-                  soundEffects.cardPlay();
-                  onAction({ type: 'PLAY_DEFENSE_CARD', player: me, cardUid: selected.card.uid });
-                }}
-              >
-                <span className="truncate">Gioca {DEFENSE_CARDS[selected.card.typeId].name}</span>
-              </button>
-            ) : (
+            {playButton ?? (
               !view.isFreeThrowClash && (
                 <div className={IDLE}>
                   {selected ? 'Ora serve una carta difesa' : 'Tocca a te: scegli una difesa'}
@@ -225,27 +196,21 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     }
   }
 
-  // A selected card explains itself in place of the generic prompt
-  if (selected) {
-    prompt =
-      selected.deck === 'offense'
-        ? OFFENSE_CARDS[selected.card.typeId].description
-        : view.phase === 'DEFENSE_PLAY' && acting === me && view.pendingOffenseCard
-          && isDefenseCardPlayable(selected.card.typeId, view.isFreeThrowClash)
-          ? describeDefenseEffect(
-              selected.card.typeId,
-              view.pendingOffenseCard.typeId,
-              relZone,
-              view.trapped,
-            )
-          : DEFENSE_CARDS[selected.card.typeId].description;
-  }
-
   return (
     <section aria-label="Azioni" className="shrink-0 space-y-1.5">
-      <p className="flex min-h-[min(3rem+var(--extra)*0.15,5rem)] low:min-h-10 items-center justify-center text-center text-xs leading-4 text-slate-200 sm:text-sm tall:text-sm short:min-h-8">
-        <span className="line-clamp-4">{prompt}</span>
-      </p>
+      <div
+        aria-live="polite"
+        className="flex min-h-[min(3.5rem+var(--extra)*0.15,5.5rem)] flex-col items-center justify-center gap-0.5 text-center text-xs leading-4 text-slate-300 sm:text-sm tall:text-sm tall:leading-[1.15rem] short:min-h-8"
+      >
+        {selected ? (
+          <>
+            <p>{describeCard(selected)}</p>
+            <p className="font-bold text-amber-200">{describePlay(view, selected)}</p>
+          </>
+        ) : (
+          <p>{prompt}</p>
+        )}
+      </div>
       <div className="flex gap-2">{controls}</div>
     </section>
   );
