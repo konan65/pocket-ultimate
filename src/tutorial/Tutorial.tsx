@@ -5,7 +5,7 @@ import { GameTable } from '../components/GameTable';
 import type { TeamPair } from '../components/gameText';
 import { sanitizeStateForPlayer } from '../engine/engine';
 import type { PlayerAction } from '../engine/types';
-import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2 } from '../teams';
+import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from '../teams';
 import { soundEffects } from '../utils/sound';
 import { Giorgio } from './Giorgio';
 import {
@@ -23,13 +23,14 @@ interface TutorialProps {
 }
 
 const OPPONENT_DELAY_MS = 1600;
-const TEAMS_PAIR: TeamPair = [DEFAULT_TEAM_P1, DEFAULT_TEAM_P2];
 const PRIMARY = 'h-12 w-full rounded-xl bg-amber-400 font-extrabold text-slate-950';
 const SECONDARY = 'h-12 w-full font-semibold text-slate-300';
 const noop = () => {};
 
 /** One guided point on the real table, against a scripted opponent. */
 export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
+  const { getTeamById } = useTeams();
+  const teams: TeamPair = [getTeamById(DEFAULT_TEAM_P1.id), getTeamById(DEFAULT_TEAM_P2.id)];
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [state, setState] = useState(createTutorialState);
@@ -79,7 +80,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
     <>
       <GameTable
         view={view}
-        teams={TEAMS_PAIR}
+        teams={teams}
         offline={false}
         error={null}
         muted={soundEffects.muted}

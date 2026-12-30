@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTeams } from '../teams';
 
 interface GiorgioProps {
   /** 'head' for the message bubble, 'scene' for the dialogs: half length, on the beach */
@@ -7,8 +8,11 @@ interface GiorgioProps {
 }
 
 /** Portrait of Giorgio, one of the creators of Pocket Ultimate, painted from a photo of him, in team colours. */
-export const Giorgio: React.FC<GiorgioProps> = ({ variant, className = '' }) =>
-  variant === 'head' ? (
+export const Giorgio: React.FC<GiorgioProps> = ({ variant, className = '' }) => {
+  // Logos are managed from the admin page: never assume a file name
+  const { logo } = useTeams().getTeamById('cotarica-grandes');
+
+  return variant === 'head' ? (
     <img src="./tutorial/giorgio-head.webp" alt="" width={240} height={267} className={className} />
   ) : (
     <div
@@ -21,10 +25,13 @@ export const Giorgio: React.FC<GiorgioProps> = ({ variant, className = '' }) =>
         height={640}
         className="h-full w-auto"
       />
-      <img
-        src="./teams/cotarica-grandes/logo.png"
-        alt="Logo Cotarica"
-        className="absolute top-2 left-2 h-14 w-14 rounded-lg low:h-10 low:w-10"
-      />
+      {logo && (
+        <img
+          src={logo}
+          alt="Logo Cotarica"
+          className="absolute top-2 left-2 h-14 w-14 rounded-lg bg-white/95 object-contain p-1 low:h-10 low:w-10"
+        />
+      )}
     </div>
   );
+};
