@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T17:30:19.403Z",
+  "updatedAt": "2026-12-30T17:32:23.189Z",
   "teams": [
     {
       "id": "cotarica-grandes",
@@ -33,12 +33,13 @@
       ],
       "tagline": "Energia, corsa e gioco di squadra tra Open e Mixed",
       "colors": {
-        "primary": "#16a34a",
-        "secondary": "#14532d",
+        "primary": "#ae00ff",
+        "secondary": "#fff700",
         "accent": "#bef264",
-        "discBg": "#ecfccb",
-        "discText": "#14532d"
-      }
+        "discBg": "#ae00ff",
+        "discText": "#fff700"
+      },
+      "logo": "./teams/gremlins/logo-1798651831742.png"
     },
     {
       "id": "tequila-boom-boom",
@@ -51,12 +52,13 @@
       ],
       "tagline": "Squadra Women di punta della Riviera Romagnola",
       "colors": {
-        "primary": "#db2777",
+        "primary": "#4a044e",
         "secondary": "#4a044e",
         "accent": "#fde047",
         "discBg": "#fdf2f8",
-        "discText": "#831843"
-      }
+        "discText": "#4a044e"
+      },
+      "logo": "./teams/tequila-boom-boom/logo-1798651868528.png"
     },
     {
       "id": "tequila-boom-lady",
@@ -123,8 +125,8 @@
       ],
       "tagline": "Spirit, creatività e spettacolo nella divisione Mixed LSDF",
       "colors": {
-        "primary": "#2563eb",
-        "secondary": "#0f172a",
+        "primary": "#000000",
+        "secondary": "#00701c",
         "accent": "#fb7185",
         "discBg": "#eff6ff",
         "discText": "#1e40af"
