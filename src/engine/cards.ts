@@ -23,7 +23,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isBreakMark: false,
     isHuck: false,
     grantsFreeThrow: false,
-    description: 'Lancio sicuro (SC 0). Avanza di 1 zona.',
+    description: 'Lancio sicuro. Avanza di 1 zona.',
   },
   forehand: {
     id: 'forehand',
@@ -38,7 +38,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isBreakMark: false,
     isHuck: false,
     grantsFreeThrow: false,
-    description: 'Lancio sicuro (SC 0). Avanza di 1 zona.',
+    description: 'Lancio sicuro. Avanza di 1 zona.',
   },
   hammer: {
     id: 'hammer',
@@ -53,7 +53,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isBreakMark: false,
     isHuck: false,
     grantsFreeThrow: false,
-    description: 'Lancio rovesciato sicuro (SC 0). Avanza di 1 zona.',
+    description: 'Lancio rovesciato sicuro. Avanza di 1 zona.',
   },
   scoober: {
     id: 'scoober',
@@ -68,7 +68,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isBreakMark: false,
     isHuck: false,
     grantsFreeThrow: false,
-    description: 'Lancio corto sopra la marca (SC 0). Avanza di 1 zona.',
+    description: 'Lancio corto sopra la marca. Avanza di 1 zona.',
   },
   break_backhand: {
     id: 'break_backhand',
@@ -84,7 +84,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isHuck: false,
     grantsFreeThrow: true,
     description:
-      'SC 4. Se completato: avanza di 1 zona, rompe la Sideline Trap e regala un Free Throw al turno successivo (difesa bloccata tranne Layout D / Travel).',
+      'Serve 4 o più al dado. Se completato: avanza di 1 zona, rompe la Sideline Trap e regala un Free Throw al turno successivo (difesa bloccata tranne Layout D / Travel).',
   },
   break_forehand: {
     id: 'break_forehand',
@@ -100,7 +100,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isHuck: false,
     grantsFreeThrow: true,
     description:
-      'SC 4. Se completato: avanza di 1 zona, rompe la Sideline Trap e regala un Free Throw al turno successivo (difesa bloccata tranne Layout D / Travel).',
+      'Serve 4 o più al dado. Se completato: avanza di 1 zona, rompe la Sideline Trap e regala un Free Throw al turno successivo (difesa bloccata tranne Layout D / Travel).',
   },
   blade: {
     id: 'blade',
@@ -115,7 +115,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isBreakMark: false,
     isHuck: false,
     grantsFreeThrow: false,
-    description: 'Lancio a taglio verticale (SC 3). Avanza di 1 zona.',
+    description: 'Lancio a taglio verticale: serve 3 o più al dado. Avanza di 1 zona.',
   },
   huck: {
     id: 'huck',
@@ -132,7 +132,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isHuck: true,
     grantsFreeThrow: false,
     description:
-      'Lancio lungo fino alla End Zone avversaria! SC: 5 dalla propria End Zone, 4 dalla propria metà, 3 dalla metà difensiva. Ignora Reset e non beneficia del Free Throw.',
+      'Lancio lungo fino alla End Zone avversaria! Al dado serve almeno 5 dalla propria End Zone, 4 dalla propria metà, 3 dalla metà difensiva. Ignora Reset e non beneficia del Free Throw.',
   },
   break_huck: {
     id: 'break_huck',
@@ -149,7 +149,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
     isHuck: true,
     grantsFreeThrow: false,
     description:
-      'Lancio lungo di break fino alla End Zone! SC: 6 dalla propria End Zone, 5 dalla propria metà, 4 dalla metà difensiva. Rompe la Sideline Trap ma non concede Free Throw.',
+      'Lancio lungo di break fino alla End Zone! Al dado serve almeno 6 dalla propria End Zone, 5 dalla propria metà, 4 dalla metà difensiva. Rompe la Sideline Trap ma non concede Free Throw.',
   },
 };
 
@@ -342,7 +342,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
     effectiveAgainst: ['backhand', 'forehand', 'hammer', 'scoober', 'blade'],
     effectiveLabel: 'Tutti tranne Break e Huck',
     description:
-      'DC 0. Se il lancio è completato e non fa meta, intrappola l’attacco sulla linea laterale: al turno dopo può giocare solo una carta Break (altrimenti Stall!). Non ha effetto su Break e Huck.',
+      'Se il lancio è completato e non fa meta, intrappola l’attacco sulla linea laterale: al turno dopo può giocare solo una carta Break (altrimenti Stall!). Non ha effetto su Break e Huck.',
   },
   layout_d: {
     id: 'layout_d',

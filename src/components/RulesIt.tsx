@@ -40,11 +40,13 @@ export const RulesIt: React.FC = () => (
       </h3>
       <p>
         L’attaccante gioca una carta Attacco e il difensore risponde con una carta Difesa.
-        Se il difensore gioca una difesa efficace contro quel lancio, il suo <strong>DC</strong> si somma allo <strong>SC</strong> del lancio:
-        il lancio è completo se il tiro di d6 è <strong>maggiore o uguale a SC + DC</strong>. Se <strong>SC + DC = 0</strong>, il passaggio è automatico senza tirare il dado!
+        Ogni lancio ha un <strong>numero da fare al dado</strong>: per esempio Blade riesce con <strong>3 o più</strong>. I lanci <strong>sicuri</strong> riescono senza tirare.
       </p>
       <p>
-        In caso di lancio fallito: con <strong>dado 1 (Handblock)</strong> il turnover avviene nella zona del lanciatore (se era nella propria End Zone si sposta nella metà campo che aveva davanti, mantenendo un’eventuale Trap); con <strong>dado 2+</strong> il turnover avviene nella zona in cui il disco sarebbe arrivato.
+        Una difesa efficace contro quel lancio <strong>alza il numero</strong>: Blade D vale +2, quindi contro Blade serve <strong>5 o più</strong> (3 + 2). Anche un lancio sicuro, se la difesa è quella giusta, va tirato: Backhand contro Backhand D (+3) riesce con <strong>3 o più</strong>. Se la difesa non è efficace, il numero non cambia.
+      </p>
+      <p>
+        In caso di lancio fallito: con <strong>dado 1 (Handblock)</strong> il turnover avviene nella zona del lanciatore (se era nella propria End Zone si sposta nella metà campo che aveva davanti, mantenendo un’eventuale Trap); con <strong>dado 2 o più</strong> il turnover avviene nella zona in cui il disco sarebbe arrivato.
       </p>
     </section>
 
@@ -60,7 +62,7 @@ export const RulesIt: React.FC = () => (
 
     <section className="space-y-2">
       <h3 className="text-base font-extrabold text-amber-300">
-        5. Regole Speciali (SR) e Chiamate Moderne
+        5. Regole Speciali e Chiamate Moderne
       </h3>
       <ul className="list-disc space-y-1.5 pl-5 text-slate-300">
         <li><strong>Travel</strong> <em>(ex Travelling)</em>: annulla la carta Attacco senza tiro di dado (valido anche contro Free Throw e Break).</li>

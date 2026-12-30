@@ -80,9 +80,9 @@ describe('Etichette delle carte', () => {
 
   it('usa parole o numeri del dado al posto delle sigle', () => {
     expect(getCardLabel(attacking, off('backhand')).text).toBe('Sicuro');
-    expect(getCardLabel(attacking, off('huck'))).toMatchObject({ text: '5+', die: true });
-    expect(getCardLabel(attacking, def('backhand_d'))).toMatchObject({ text: '+3', die: true });
-    expect(getCardLabel(defending, def('backhand_d'))).toMatchObject({ text: '3+', die: true });
+    expect(getCardLabel(attacking, off('huck'))).toMatchObject({ text: '5 o più', die: true });
+    expect(getCardLabel(attacking, def('backhand_d'))).toMatchObject({ text: 'Difesa +3', die: false });
+    expect(getCardLabel(defending, def('backhand_d'))).toMatchObject({ text: '3 o più', die: true });
     expect(getCardLabel(defending, def('hammer_d')).useless).toBe(true);
     expect(getCardLabel(defending, def('travel')).text).toBe('Annulla');
   });

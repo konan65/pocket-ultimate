@@ -1,6 +1,7 @@
 import React from 'react';
 import { getLang, tr } from '../i18n';
 import { X } from 'lucide-react';
+import { describeDefenseShort } from './gameText';
 import { RulesEn } from './RulesEn';
 import { RulesIt } from './RulesIt';
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
@@ -39,6 +40,12 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
             <h3 className="text-base font-extrabold text-amber-300">
               {tr('6. Tabella completa delle 63 carte (Moderno vs 2004)', '6. Full list of the 63 cards (modern vs 2004)')}
             </h3>
+            <p>
+              {tr(
+                '“Difesa +3” significa che, contro il lancio giusto, il numero da fare al dado sale di 3.',
+                '“Defense +3” means that, against the right throw, the number to roll goes up by 3.',
+              )}
+            </p>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="overflow-x-auto rounded-xl border border-rose-500/30 bg-slate-950/60 p-3">
                 <h4 className="mb-2 text-xs font-black text-rose-300 uppercase">
@@ -47,22 +54,27 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-800 text-slate-400">
-                      <th className="py-1">{tr('Nome moderno', 'Modern name')}</th>
-                      <th className="py-1">2004</th>
-                      <th className="py-1">{tr('Qtà', 'Qty')}</th>
-                      <th className="py-1">SC</th>
+                      <th className="py-1 pr-2 align-bottom">{tr('Nome moderno', 'Modern name')}</th>
+                      <th className="py-1 pr-2 align-bottom">2004</th>
+                      <th className="py-1 pr-2 align-bottom">{tr('Qtà', 'Qty')}</th>
+                      <th className="py-1 pr-2 align-bottom">{tr('Numero da fare al dado', 'Number to roll')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {ALL_OFFENSE_CARD_LIST.map((c) => (
                       <tr key={c.id} className="border-b border-slate-800/50">
-                        <td className="py-1 font-bold text-white">{c.name}</td>
-                        <td className="py-1 text-slate-400">{c.legacyName}</td>
-                        <td className="py-1">{c.quantity}</td>
-                        <td className="py-1">
+                        <td className="py-1 pr-2 align-top font-bold text-white">{c.name}</td>
+                        <td className="py-1 pr-2 align-top text-slate-400">{c.legacyName}</td>
+                        <td className="py-1 pr-2 align-top">{c.quantity}</td>
+                        <td className="py-1 pr-2 align-top">
                           {c.scByRelZone
-                            ? `${c.scByRelZone[0]}/${c.scByRelZone[1]}/${c.scByRelZone[2]}`
-                            : c.sc}
+                            ? tr(
+                                `${c.scByRelZone[0]} o più dalla tua End Zone, ${c.scByRelZone[1]} dalla tua metà, ${c.scByRelZone[2]} dalla metà avversaria`,
+                                `${c.scByRelZone[0]} or more from your end zone, ${c.scByRelZone[1]} from your half, ${c.scByRelZone[2]} from the opponent’s half`,
+                              )
+                            : c.sc === 0
+                              ? tr('Sicuro', 'Safe')
+                              : tr(`${c.sc} o più`, `${c.sc} or more`)}
                         </td>
                       </tr>
                     ))}
@@ -77,19 +89,19 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-800 text-slate-400">
-                      <th className="py-1">{tr('Nome moderno', 'Modern name')}</th>
-                      <th className="py-1">2004</th>
-                      <th className="py-1">{tr('Qtà', 'Qty')}</th>
-                      <th className="py-1">DC</th>
+                      <th className="py-1 pr-2 align-bottom">{tr('Nome moderno', 'Modern name')}</th>
+                      <th className="py-1 pr-2 align-bottom">2004</th>
+                      <th className="py-1 pr-2 align-bottom">{tr('Qtà', 'Qty')}</th>
+                      <th className="py-1 pr-2 align-bottom">{tr('Effetto', 'Effect')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {ALL_DEFENSE_CARD_LIST.map((c) => (
                       <tr key={c.id} className="border-b border-slate-800/50">
-                        <td className="py-1 font-bold text-white">{c.name}</td>
-                        <td className="py-1 text-slate-400">{c.legacyName}</td>
-                        <td className="py-1">{c.quantity}</td>
-                        <td className="py-1">{c.dc !== null ? `+${c.dc}` : 'SR'}</td>
+                        <td className="py-1 pr-2 align-top font-bold text-white">{c.name}</td>
+                        <td className="py-1 pr-2 align-top text-slate-400">{c.legacyName}</td>
+                        <td className="py-1 pr-2 align-top">{c.quantity}</td>
+                        <td className="py-1 pr-2 align-top">{describeDefenseShort(c.id)}</td>
                       </tr>
                     ))}
                   </tbody>

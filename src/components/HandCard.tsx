@@ -76,13 +76,14 @@ export const HandCard: React.FC<HandCardProps> = ({
         {def.name}
       </span>
       <span
-        className={`flex w-full items-center justify-center gap-1 px-0.5 py-0.5 font-extrabold whitespace-nowrap text-white ${band} ${
-          label.die
-            ? 'text-sm short:text-xs'
-            : 'text-[10px] leading-5 min-[360px]:text-[11px] md:text-sm short:text-[10px] short:leading-4'
-        }`}
+        className={`flex w-full items-center justify-center gap-1 py-0.5 font-extrabold whitespace-nowrap text-white ${band} ${
+          // The longest words still have to fit a fifth of a 320 px screen
+          label.text.length > 9
+            ? 'text-[9px] tracking-tight min-[360px]:text-[10px] short:text-[9px]'
+            : 'text-[10px] min-[360px]:text-[11px] short:text-[10px]'
+        } leading-5 md:text-sm short:leading-4`}
       >
-        {label.die && <Dices className="h-3.5 w-3.5" />}
+        {label.die && <Dices className={`h-3 w-3 shrink-0 md:h-3.5 md:w-3.5 ${label.text.length > 7 ? 'max-md:hidden' : ''}`} />}
         {label.text}
       </span>
     </button>

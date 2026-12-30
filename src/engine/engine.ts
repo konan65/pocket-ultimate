@@ -640,7 +640,7 @@ function resolveCompletedThrow(
 
   const rollNote =
     roll !== undefined && needed !== undefined
-      ? text(` (tiro ${roll} su ${needed}+)`, ` (rolled ${roll}, needed ${needed}+)`)
+      ? text(` (dado ${roll}, serviva ${needed} o più)`, ` (rolled ${roll}, needed ${needed} or more)`)
       : text(' (automatico)', ' (automatic)');
 
   const detail = trapApplies
@@ -1182,7 +1182,7 @@ export function applyAction(
         phase: 'OFFENSE_ROLL',
         lastResolution: {
           title: text(`${offDef.name} vs ${defDef.name}`, `${offDef.name} vs ${defDef.name}`),
-          detail: text(`SC ${sc} + DC ${dc} = serve ${neededRoll}+ sul dado per completare il lancio.`, `SC ${sc} + DC ${dc} = roll ${neededRoll}+ to complete the throw.`),
+          detail: text(`Lancio ${sc} + difesa ${dc}: serve ${neededRoll} o più al dado per completare il lancio.`, `Throw ${sc} + defense ${dc}: roll ${neededRoll} or more to complete the throw.`),
           outcome: 'info',
           offenseCard: offCard.typeId,
           defenseCard: defCard.typeId,
@@ -1193,7 +1193,7 @@ export function applyAction(
       return appendLog(
         clashState,
         'defense',
-        text(`Squadra ${state.defender + 1} risponde con ${defDef.name} (serve ${neededRoll}+).`, `Team ${state.defender + 1} answers with ${defDef.name} (needs ${neededRoll}+).`),
+        text(`Squadra ${state.defender + 1} risponde con ${defDef.name} (serve ${neededRoll} o più).`, `Team ${state.defender + 1} answers with ${defDef.name} (needs ${neededRoll} or more).`),
       );
     }
 
@@ -1224,10 +1224,10 @@ export function applyAction(
         success: roll >= needed,
         label:
           roll >= needed
-            ? text(`${offDef.name}: uscito ${roll} (serve ${needed}+)`, `${offDef.name}: rolled ${roll} (needs ${needed}+)`)
+            ? text(`${offDef.name}: uscito ${roll} (serve ${needed} o più)`, `${offDef.name}: rolled ${roll} (needs ${needed} or more)`)
             : roll === 1
-              ? text(`Handblock! Dado 1 (serve ${needed}+)`, `Handblock! Rolled 1 (needs ${needed}+)`)
-              : text(`${offDef.name} fallito: dado ${roll} (serve ${needed}+)`, `${offDef.name} failed: rolled ${roll} (needs ${needed}+)`),
+              ? text(`Handblock! Dado 1 (serve ${needed} o più)`, `Handblock! Rolled 1 (needs ${needed} or more)`)
+              : text(`${offDef.name} fallito: dado ${roll} (serve ${needed} o più)`, `${offDef.name} failed: rolled ${roll} (needs ${needed} or more)`),
       });
 
       if (roll >= needed) {
@@ -1262,7 +1262,7 @@ export function applyAction(
           stateAfterDiscard,
           turnoverZone,
           inputState.trapped,
-          text(`Handblock! (Dado 1 su ${needed}+)`, `Handblock! (Rolled 1, needed ${needed}+)`),
+          text(`Handblock! (Dado 1, serviva ${needed} o più)`, `Handblock! (Rolled 1, needed ${needed} or more)`),
           text(`Lancio bloccato sulla marca! Turnover nella posizione del lanciatore${inputState.trapped ? ' (il disco resta intrappolato!)' : ''}.`, `Blocked by the mark! Turnover where the thrower stands${inputState.trapped ? ' (the disc stays trapped!)' : ''}.`),
           offCard.typeId,
           defCard?.typeId ?? null,
@@ -1280,7 +1280,7 @@ export function applyAction(
         stateAfterDiscard,
         turnoverZone,
         false,
-        text(`Passaggio incompleto (Dado ${roll} su ${needed}+)`, `Incomplete pass (rolled ${roll}, needed ${needed}+)`),
+        text(`Passaggio incompleto (Dado ${roll}, serviva ${needed} o più)`, `Incomplete pass (rolled ${roll}, needed ${needed} or more)`),
         text(`${offDef.name} non ricevuto! Turnover nella ${zoneLabelForAttacker(targetRel).it}.`, `${offDef.name} not caught! Turnover in ${zoneLabelForAttacker(targetRel).en}.`),
         offCard.typeId,
         defCard?.typeId ?? null,

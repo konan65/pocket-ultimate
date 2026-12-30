@@ -3,6 +3,7 @@ import { tr } from '../i18n';
 import { Layers, Shield, Swords, X } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import type { DefenseCardInstance, OffenseCardInstance } from '../engine/types';
+import { describeDefenseShort, describeOffenseShort } from './gameText';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, resolveCardArt, useTeams, type TeamConfig } from '../teams';
 
 interface DiscardModalProps {
@@ -89,10 +90,8 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
                         />
                         <span className="font-bold text-white">{def.name}</span>
                       </div>
-                      <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
-                        {def.scByRelZone
-                          ? `SC ${def.scByRelZone[0]}-${def.scByRelZone[1]}-${def.scByRelZone[2]}`
-                          : `SC ${def.sc}`}
+                      <span className="ml-2 shrink-0 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
+                        {describeOffenseShort(card.typeId)}
                       </span>
                     </li>
                   );
@@ -135,8 +134,8 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
                         />
                         <span className="font-bold text-white">{def.name}</span>
                       </div>
-                      <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
-                        {def.dc !== null ? `DC +${def.dc}` : 'SR'}
+                      <span className="ml-2 shrink-0 rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                        {describeDefenseShort(card.typeId)}
                       </span>
                     </li>
                   );

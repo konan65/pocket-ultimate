@@ -1365,11 +1365,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                     {isOffense ? 'Attacco' : 'Difesa'} · ×{card.quantity} nel mazzo ·{' '}
                                     {'sc' in card
                                       ? card.scByRelZone
-                                        ? `SC ${card.scByRelZone[0]}-${card.scByRelZone[1]}-${card.scByRelZone[2]}`
-                                        : `SC ${card.sc}`
+                                        ? `al dado serve ${card.scByRelZone[0]}, ${card.scByRelZone[1]} o ${card.scByRelZone[2]} secondo la zona`
+                                        : card.sc === 0
+                                          ? 'lancio sicuro'
+                                          : `al dado serve ${card.sc} o più`
                                       : card.dc !== null
-                                        ? `DC +${card.dc}`
-                                        : 'SR'}
+                                        ? `difesa +${card.dc}`
+                                        : 'effetto speciale'}
                                   </div>
                                 </div>
                                 <button

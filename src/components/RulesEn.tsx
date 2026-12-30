@@ -37,11 +37,16 @@ export const RulesEn: React.FC = () => (
     <section className="space-y-2">
       <H>3. Playing and completing passes</H>
       <p>
-        The offense plays an offense card and the defense answers with a defense card. If that
-        defense works against that throw, its <strong>DC</strong> (defense difficulty) is added to
-        the <strong>SC</strong> (throw difficulty): the pass is complete if the die shows{' '}
-        <strong>SC + DC or more</strong>. If <strong>SC + DC = 0</strong>, the pass is automatic and
-        nobody rolls!
+        The offense plays an offense card and the defense answers with a defense card. Every throw
+        has a <strong>number to roll</strong>: Blade, for example, succeeds on{' '}
+        <strong>3 or more</strong>. <strong>Safe</strong> throws succeed without a roll.
+      </p>
+      <p>
+        A defense that works against that throw <strong>raises the number</strong>: Blade D is +2,
+        so Blade now needs <strong>5 or more</strong> (3 + 2). Even a safe throw must be rolled
+        against the right defense: Backhand against Backhand D (+3) succeeds on{' '}
+        <strong>3 or more</strong>. If the defense doesn’t work against that throw, the number stays
+        the same.
       </p>
       <p>
         When a throw fails: on a <strong>1 (Handblock)</strong> the turnover happens in the
@@ -62,7 +67,7 @@ export const RulesEn: React.FC = () => (
     </section>
 
     <section className="space-y-2">
-      <H>5. Special rules (SR) and modern calls</H>
+      <H>5. Special rules and modern calls</H>
       <ul className="list-disc space-y-1.5 pl-5 text-slate-300">
         <li><strong>Travel</strong> <em>(formerly Travelling)</em>: cancels the offense card without a roll (even a Free Throw or a Break).</li>
         <li><strong>Reset</strong> <em>(formerly Dump)</em>: cancels the throw without a roll, but <strong>has no effect on Breaks and Hucks</strong>.</li>

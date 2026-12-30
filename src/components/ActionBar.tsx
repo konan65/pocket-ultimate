@@ -145,8 +145,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         break;
       case 'OFFENSE_ROLL':
         prompt = tr(
-          `Per completare il lancio serve ${view.pendingNeededRoll}+.`,
-          `You need ${view.pendingNeededRoll}+ to complete the throw.`,
+          `Per completare il lancio serve ${view.pendingNeededRoll} o più.`,
+          `You need ${view.pendingNeededRoll} or more to complete the throw.`,
         );
         controls = (
           <RollButton
@@ -154,8 +154,8 @@ export const ActionBar: React.FC<ActionBarProps> = ({
               (view.pendingNeededRoll ?? 0) > 6
                 ? tr('Tira il dado', 'Roll the die')
                 : tr(
-                    `Tira il dado (${view.pendingNeededRoll}+)`,
-                    `Roll the die (${view.pendingNeededRoll}+)`,
+                    `Tira il dado (${view.pendingNeededRoll} o più)`,
+                    `Roll the die (${view.pendingNeededRoll} or more)`,
                   )
             }
             onRoll={() => onAction({ type: 'ROLL_OFFENSE_THROW', player: me })}

@@ -61,6 +61,27 @@ const DEFENSE_SUMMARY: Partial<Record<DefenseCardId, { label: Text; text: Text }
   },
 };
 
+const atLeast = (n: number) => tr(`${n} o più`, `${n} or more`);
+
+/** What a throw needs on the die, wherever it is played from. */
+export function describeOffenseShort(id: OffenseCardId): string {
+  const { sc, scByRelZone } = OFFENSE_CARDS[id];
+  if (scByRelZone) {
+    const [endZone, ownHalf, otherHalf] = [scByRelZone[0], scByRelZone[1], scByRelZone[2]];
+    return tr(
+      `Dado: ${endZone}, ${ownHalf} o ${otherHalf} secondo la zona`,
+      `Die: ${endZone}, ${ownHalf} or ${otherHalf} by zone`,
+    );
+  }
+  return sc === 0 ? tr('Sicuro', 'Safe') : `${tr('Dado:', 'Die:')} ${atLeast(sc)}`;
+}
+
+/** What a defense does: its effect, or how much it adds to the number to roll. */
+export function describeDefenseShort(id: DefenseCardId): string {
+  const summary = DEFENSE_SUMMARY[id];
+  return summary ? pick(summary.label) : tr(`Difesa +${DEFENSE_CARDS[id].dc}`, `Defense +${DEFENSE_CARDS[id].dc}`);
+}
+
 export interface CardLabel {
   text: string;
   /** The text is a die roll: show the die next to it */
@@ -78,7 +99,7 @@ export function getCardLabel(view: PublicPlayerView, selected: SelectedCard): Ca
     const needed = getOffenseSkillCoefficient(selected.card.typeId, myZone);
     return needed === 0
       ? { text: tr('Sicuro', 'Safe'), die: false, useless: false }
-      : { text: `${needed}+`, die: true, useless: false };
+      : { text: atLeast(needed), die: true, useless: false };
   }
 
   const id = selected.card.typeId;
@@ -96,13 +117,13 @@ export function getCardLabel(view: PublicPlayerView, selected: SelectedCard): Ca
       const { needed } = getClashDifficulty(offenseId, id, relZone);
       return needed > 6
         ? { text: tr('Blocca', 'Block'), die: false, useless: false }
-        : { text: `${needed}+`, die: true, useless: false };
+        : { text: atLeast(needed), die: true, useless: false };
     }
   }
   const summary = DEFENSE_SUMMARY[id];
   return summary
     ? { text: pick(summary.label), die: false, useless: false }
-    : { text: `+${DEFENSE_CARDS[id].dc}`, die: true, useless: false };
+    : { text: describeDefenseShort(id), die: false, useless: false };
 }
 
 /** What the card is, in one plain sentence. */
