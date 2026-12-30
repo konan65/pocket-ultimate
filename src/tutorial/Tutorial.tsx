@@ -7,6 +7,7 @@ import { sanitizeStateForPlayer } from '../engine/engine';
 import type { PlayerAction } from '../engine/types';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2 } from '../teams';
 import { soundEffects } from '../utils/sound';
+import { Giorgio } from './Giorgio';
 import {
   LEARNER,
   TUTORIAL_STEPS,
@@ -95,12 +96,15 @@ export const Tutorial: React.FC<TutorialProps> = ({ isDesktop, onExit, onPlayCpu
         onLeave={onExit}
         guide={{
           message: (
-            <>
-              <span className="mb-0.5 block text-[11px] font-bold text-amber-900">
-                Passo {Math.min(index + 1, TUTORIAL_STEPS.length)} di {TUTORIAL_STEPS.length}
-              </span>
-              {showHint && step?.hint ? step.hint : (step?.text ?? 'Turnover: il disco è tuo!')}
-            </>
+            <div className="flex items-stretch gap-2">
+              <Giorgio variant="head" className="-mb-1.5 -ml-1 h-auto w-[4.5rem] shrink-0 self-end low:w-14" />
+              <div className="min-w-0 flex-1 self-center">
+                <span className="mb-0.5 block text-[11px] font-bold text-amber-900">
+                  Giorgio · {Math.min(index + 1, TUTORIAL_STEPS.length)} di {TUTORIAL_STEPS.length}
+                </span>
+                {showHint && step?.hint ? step.hint : (step?.text ?? 'Turnover: il disco è tuo!')}
+              </div>
+            </div>
           ),
           highlightUid: targetUid,
           highlightAction: step?.kind === 'play',
@@ -115,7 +119,11 @@ export const Tutorial: React.FC<TutorialProps> = ({ isDesktop, onExit, onPlayCpu
       />
 
       {!started && (
-        <Dialog title="Come si gioca" onDismiss={onExit}>
+        <Dialog title="Ciao, sono Giorgio!" onDismiss={onExit}>
+          <Giorgio variant="scene" className="mt-3 h-44 rounded-xl low:h-32 short:hidden" />
+          <p className="mt-3 text-sm">
+            Sono uno dei creatori di Pocket Ultimate. Ti insegno a giocare in un minuto:
+          </p>
           <ol className="mt-3 space-y-2 text-left text-sm leading-snug">
             <li>
               <strong className="text-amber-300">1. Attacca.</strong> Gioca un lancio per avanzare
@@ -142,9 +150,10 @@ export const Tutorial: React.FC<TutorialProps> = ({ isDesktop, onExit, onPlayCpu
       )}
 
       {started && !step && (
-        <Dialog title="Turnover! Sei pronto" onDismiss={onExit}>
-          <p className="mt-2 text-sm">
-            Con 2 ha perso il disco, e ora attacchi tu. Vince chi arriva per primo ai punti scelti.
+        <Dialog title="Bravo, sei pronto!" onDismiss={onExit}>
+          <Giorgio variant="scene" className="mt-3 h-36 rounded-xl low:h-24 short:hidden" />
+          <p className="mt-3 text-sm">
+            Con 2 l’avversario ha perso il disco: turnover, ora attacchi tu. Vince chi arriva per primo ai punti scelti.
           </p>
           <ul className="mt-3 space-y-2 text-left text-sm leading-snug">
             <li>

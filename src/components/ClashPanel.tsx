@@ -124,12 +124,12 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
   return (
     <section className="shrink-0 space-y-1.5">
       {message && (
-        <p
+        <div
           aria-live="polite"
-          className="min-h-20 rounded-lg bg-amber-300 px-3 py-1.5 text-sm leading-[1.15rem] font-semibold text-slate-950"
+          className="min-h-20 overflow-hidden rounded-lg bg-amber-300 px-3 py-1.5 text-sm leading-[1.15rem] font-semibold text-slate-950"
         >
           {message}
-        </p>
+        </div>
       )}
       {!message && last && (
         <div
