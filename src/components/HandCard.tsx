@@ -60,8 +60,10 @@ export const HandCard: React.FC<HandCardProps> = ({
         {def.name}
       </span>
       <span
-        className={`flex w-full items-center justify-center gap-1 py-0.5 font-extrabold whitespace-nowrap text-white ${band} ${
-          label.die ? 'text-sm' : 'text-[10px] leading-5 min-[360px]:text-[11px] md:text-sm'
+        className={`flex w-full items-center justify-center gap-1 px-0.5 py-0.5 font-extrabold whitespace-nowrap text-white ${band} ${
+          label.die
+            ? 'text-sm short:text-xs'
+            : 'text-[10px] leading-5 min-[360px]:text-[11px] md:text-sm short:text-[10px] short:leading-4'
         }`}
       >
         {label.die && <Dices className="h-3.5 w-3.5" />}
