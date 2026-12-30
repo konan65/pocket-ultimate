@@ -154,6 +154,70 @@ export function describeCard({ deck, card }: SelectedCard): string {
   return def.sc === 0 ? tr('Lancio sicuro: avanzi di una zona.', 'Safe throw: moves up one zone.') : tr('Lancio rischioso: avanzi di una zona.', 'Risky throw: moves up one zone.');
 }
 
+/** The throw in three short lines, from the point of view of whoever is looking. */
+export function describeThrow(
+  view: PublicPlayerView,
+  offenseId: OffenseCardId,
+): { title: string; needs: string; miss: string | null } {
+  const card = OFFENSE_CARDS[offenseId];
+  const mine = view.attacker === view.myIndex;
+  const relZone = toRelZone(view.discZone, view.attacker);
+  const goal = getTargetRelZone(offenseId, relZone) === 3;
+
+  let title: string;
+  if (card.isHuck) {
+    title = mine
+      ? tr(`${card.name}: dritto in meta!`, `${card.name}: straight to the goal!`)
+      : tr(`${card.name}: vanno dritti in meta!`, `${card.name}: they go straight for the goal!`);
+  } else if (goal) {
+    title = mine
+      ? tr(`${card.name}: puoi segnare!`, `${card.name}: you can score!`)
+      : tr(`${card.name}: possono segnare!`, `${card.name}: they can score!`);
+  } else if (card.grantsFreeThrow) {
+    title = tr(
+      `${card.name}: ${mine ? 'avanzi' : 'avanzano'}, poi Free Throw`,
+      `${card.name}: one zone up, then a Free Throw`,
+    );
+  } else {
+    title = tr(
+      `${card.name}: ${mine ? 'avanzi' : 'avanzano'} di una zona`,
+      `${card.name}: one zone up`,
+    );
+  }
+
+  const freeThrow = (view.freeThrowActive || view.isFreeThrowClash) && !card.isHuck;
+  // Once the defense has answered, the number on the table is the real one
+  const needed =
+    view.pendingNeededRoll ?? (freeThrow ? 0 : getOffenseSkillCoefficient(offenseId, relZone));
+  if (needed === 0) {
+    return {
+      title,
+      needs: freeThrow
+        ? tr('Senza dado: solo Layout D o Travel lo fermano', 'No roll: only Layout D or Travel stop it')
+        : tr('Senza dado, salvo una buona difesa', 'No roll, unless the defense is good'),
+      miss: null,
+    };
+  }
+
+  const number = needed >= 6 ? String(needed) : atLeast(needed);
+  const needs = goal
+    ? mine
+      ? tr(`Fai meta con ${number} al dado`, `You score on ${number}`)
+      : tr(`Segnano con ${number} al dado`, `They score on ${number}`)
+    : tr(`Riesce con ${number} al dado`, `Succeeds on ${number}`);
+  let miss: string;
+  if (goal) {
+    miss = mine
+      ? tr('Se sbagli: disco a loro in fondo al campo; con 1, da qui', 'If you miss: their disc at the far end; on a 1, from here')
+      : tr('Se sbagliano: disco a te dalla tua End Zone; con 1, da lì', 'If they miss: your disc from your end zone; on a 1, from there');
+  } else {
+    miss = mine
+      ? tr('Se sbagli: turnover, il disco va a loro', 'If you miss: turnover, they get the disc')
+      : tr('Se sbagliano: turnover, il disco è tuo', 'If they miss: turnover, you get the disc');
+  }
+  return { title, needs, miss };
+}
+
 /** What playing this throw leads to from the current position. */
 export function describeOffenseEffect(
   offenseId: OffenseCardId,

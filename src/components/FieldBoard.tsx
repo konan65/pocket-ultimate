@@ -18,14 +18,14 @@ interface FieldBoardProps {
   targetZone?: FieldZone | null;
 }
 
-const ZONE_X_PERCENT: Record<FieldZone, number> = {
+export const ZONE_X_PERCENT: Record<FieldZone, number> = {
   0: 9,
   1: 34,
   2: 66,
   3: 91,
 };
 
-const ZONE_SPAN: Record<FieldZone, React.CSSProperties> = {
+export const ZONE_SPAN: Record<FieldZone, React.CSSProperties> = {
   0: { left: 0, width: '18%' },
   1: { left: '18%', width: '32%' },
   2: { left: '50%', width: '32%' },

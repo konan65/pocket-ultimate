@@ -27,6 +27,7 @@ interface OnlineRoomProps {
   hostKnown: boolean;
   blocked: boolean;
   onConfirmTeam: (teamId: string) => void;
+  onChangeHostTeam: (teamId: string) => void;
   onLeave: () => void;
   onOpenRules: () => void;
 }
@@ -70,9 +71,9 @@ const HostRoom: React.FC<OnlineRoomProps> = ({
   connStatus,
   error,
   guestArrived,
+  onChangeHostTeam,
   onLeave,
 }) => {
-  const { getTeamById } = useTeams();
   const [copied, setCopied] = useState(false);
   const inviteUrl = getInviteUrl(roomCode);
   const message = tr(
@@ -114,13 +115,20 @@ const HostRoom: React.FC<OnlineRoomProps> = ({
 
   return (
     <div className="pt-4 text-center">
-      <h1 className="text-xl font-black text-white">{tr('Invita il tuo avversario', 'Invite your opponent')}</h1>
+      <h1 className="text-xl font-black text-white">{tr('La tua stanza è pronta!', 'Your room is ready!')}</h1>
       <p className="mt-1 text-sm text-slate-300">
         {tr(
-          `Giochi con ${getTeamById(config.teamIds[0]).name}, si vince a ${config.scoreLimit}.`,
-          `You play as ${getTeamById(config.teamIds[0]).name}, first to ${config.scoreLimit}.`,
+          `L’hai creata tu: ora manda il link all’avversario. Si vince a ${config.scoreLimit}.`,
+          `You created it: now send your opponent the link. First to ${config.scoreLimit}.`,
         )}
       </p>
+      <div className="mt-3 text-left">
+        <TeamSelect
+          label={tr('La tua squadra (puoi ancora cambiarla)', 'Your team (you can still change it)')}
+          selectedId={config.teamIds[0]}
+          onChange={onChangeHostTeam}
+        />
+      </div>
 
       <div
         aria-live="polite"
@@ -202,11 +210,20 @@ const GuestRoom: React.FC<OnlineRoomProps> = ({
   onConfirmTeam,
   onLeave,
 }) => {
-  const { getTeamById } = useTeams();
-  const [teamId, setTeamId] = useState(DEFAULT_TEAM_P2.id);
+  const { teams, getTeamById } = useTeams();
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const [failedOnce, setFailedOnce] = useState(false);
   const hostTeam = getTeamById(config.teamIds[0]);
   const connected = connStatus === 'connected';
+  const takenId = hostKnown ? hostTeam.id : null;
+  // Until they choose, guests get a team that is free
+  const teamId =
+    chosenId ??
+    (takenId === DEFAULT_TEAM_P2.id
+      ? (teams.find((t) => t.id !== takenId) ?? DEFAULT_TEAM_P2)
+      : DEFAULT_TEAM_P2
+    ).id;
+  const isTaken = teamId === takenId;
 
   // Retries go on in the background: don't flash between "connecting" and "not there"
   const failed = connStatus === 'error' || connStatus === 'disconnected';
@@ -250,14 +267,24 @@ const GuestRoom: React.FC<OnlineRoomProps> = ({
         <TeamSelect
           label={tr('Scegli la tua squadra', 'Pick your team')}
           selectedId={teamId}
+          takenId={takenId}
           onChange={(id) => {
-            setTeamId(id);
+            setChosenId(id);
             if (guestReady) onConfirmTeam(id);
           }}
         />
       </div>
 
-      {guestReady ? (
+      {isTaken && (
+        <p role="alert" className="mt-2 rounded-xl bg-rose-500/15 p-2.5 text-center text-sm font-semibold text-rose-200">
+          {tr(
+            `${hostTeam.name} l’ha già presa il tuo avversario: scegline un’altra.`,
+            `Your opponent already has ${hostTeam.name}: pick another team.`,
+          )}
+        </p>
+      )}
+
+      {guestReady && !isTaken ? (
         <div className="mt-4 flex min-h-14 items-center justify-center gap-2.5 rounded-xl bg-emerald-400 p-3 text-center text-base font-extrabold text-slate-950">
           <Loader2 className="h-5 w-5 shrink-0 animate-spin" />
           {connected ? tr('Si parte...', 'Here we go...') : tr('Pronto! Manca solo l’avversario', 'Ready! Just waiting for your opponent')}
@@ -265,8 +292,12 @@ const GuestRoom: React.FC<OnlineRoomProps> = ({
       ) : (
         <button
           type="button"
-          onClick={() => onConfirmTeam(teamId)}
-          className="mt-4 h-14 w-full rounded-xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300"
+          disabled={isTaken}
+          onClick={() => {
+            setChosenId(teamId);
+            onConfirmTeam(teamId);
+          }}
+          className="mt-4 h-14 w-full disabled:opacity-40 rounded-xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300"
         >
           {tr('Gioca', 'Play')}
         </button>

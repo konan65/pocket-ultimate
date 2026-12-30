@@ -14,6 +14,7 @@ import { getPlayAction, type SelectedCard, type TeamPair } from './gameText';
 import { HandDock, type HandTab } from './HandDock';
 import { MomentBanner } from './MomentBanner';
 import { Scoreboard } from './Scoreboard';
+import { ThrowPreview } from './ThrowPreview';
 
 /** Two taps on the same card within this time play it. */
 const DOUBLE_TAP_MS = 350;
@@ -215,7 +216,11 @@ export const GameTable: React.FC<GameTableProps> = ({
                 teams={teams}
                 targetZone={targetZone}
               />
-              <MomentBanner view={view} teams={teams} covered={covered} />
+              {throwOnTable && <ThrowPreview view={view} throwId={throwOnTable.typeId} />}
+              {/* Choosing a throw: its preview matters more than what has just happened */}
+              {!(selected && throwOnTable) && (
+                <MomentBanner view={view} teams={teams} covered={covered} />
+              )}
             </div>
           </section>
           <ClashPanel view={view} teams={teams} rolling={rolling} message={guide?.message} />

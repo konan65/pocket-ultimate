@@ -80,10 +80,17 @@ interface TeamSelectProps {
   label: string;
   selectedId: string;
   onChange: (id: string) => void;
+  /** Team of the other player: shown, but it can't be picked */
+  takenId?: string | null;
 }
 
 /** Drop-down menu to pick a team, usable with touch, mouse and keyboard. */
-export const TeamSelect: React.FC<TeamSelectProps> = ({ label, selectedId, onChange }) => {
+export const TeamSelect: React.FC<TeamSelectProps> = ({
+  label,
+  selectedId,
+  onChange,
+  takenId = null,
+}) => {
   const { teams } = useTeams();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<DivisionFilter>('Tutte');
@@ -98,7 +105,7 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({ label, selectedId, onCha
   );
 
   const getOptions = () =>
-    Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
+    Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[role="option"]:not(:disabled)') ?? []);
 
   const close = () => {
     setOpen(false);
@@ -198,21 +205,28 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({ label, selectedId, onCha
           >
             {visibleTeams.map((team) => {
               const active = team.id === selected.id;
+              const taken = team.id === takenId && !active;
               return (
                 <button
                   key={team.id}
                   type="button"
                   role="option"
                   aria-selected={active}
+                  disabled={taken}
                   onClick={() => {
                     onChange(team.id);
                     close();
                   }}
                   className={`flex w-full items-center gap-2 rounded-lg p-2 text-left transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400 ${
-                    active ? 'bg-slate-800' : 'hover:bg-slate-800/70'
+                    active ? 'bg-slate-800' : taken ? 'opacity-50' : 'hover:bg-slate-800/70'
                   }`}
                 >
                   <TeamRow team={team} />
+                  {taken && (
+                    <span className="shrink-0 rounded bg-slate-700 px-2 py-1 text-[11px] font-bold text-white">
+                      {tr('Già scelta', 'Taken')}
+                    </span>
+                  )}
                   {active && <Check className="h-5 w-5 shrink-0 text-amber-300" />}
                 </button>
               );

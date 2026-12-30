@@ -57,6 +57,13 @@ export const Lobby: React.FC<LobbyProps> = ({
     }
   }, [teams, team1Id, team2Id]);
 
+  // Two people, two teams: only the computer may play with yours
+  useEffect(() => {
+    if (mode !== 'local' || team1Id !== team2Id) return;
+    const other = teams.find((t) => t.id !== team1Id);
+    if (other) setTeam2Id(other.id);
+  }, [mode, teams, team1Id, team2Id]);
+
   return (
     <div className="px-3 py-4 sm:px-4 sm:py-10">
       <div className="mx-auto flex max-w-3xl flex-col justify-center">
@@ -163,12 +170,14 @@ export const Lobby: React.FC<LobbyProps> = ({
                 label={mode === 'online' ? tr('La tua squadra LSDF', 'Your LSDF team') : tr('Squadra 1 (tu)', 'Team 1 (you)')}
                 selectedId={team1Id}
                 onChange={setTeam1Id}
+                takenId={mode === 'local' ? team2Id : null}
               />
               {mode !== 'online' && (
                 <TeamSelect
                   label={mode === 'cpu' ? tr('Squadra 2 (computer)', 'Team 2 (computer)') : tr('Squadra 2', 'Team 2')}
                   selectedId={team2Id}
                   onChange={setTeam2Id}
+                  takenId={mode === 'local' ? team1Id : null}
                 />
               )}
             </div>

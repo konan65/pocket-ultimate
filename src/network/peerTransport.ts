@@ -201,6 +201,13 @@ export class PeerGameTransport implements GameTransport {
     });
   }
 
+  /** Tells the guests still choosing that something about the room has changed. */
+  refreshLobbyInfo(): void {
+    const info = this.callbacks.getLobbyInfo?.();
+    if (!info) return;
+    for (const conn of [...this.waitingGuests, this.conn]) if (conn?.open) conn.send(info);
+  }
+
   joinRoom(rawCode: string): void {
     this.close();
     const code = normalizeRoomCode(rawCode);

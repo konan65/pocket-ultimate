@@ -87,6 +87,7 @@ export const App: React.FC = () => {
     joinOnlineRoom,
     openRoomLink,
     confirmGuestTeam,
+    changeHostTeam,
     guestArrived,
     guestReady,
     hostKnown,
@@ -250,6 +251,7 @@ export const App: React.FC = () => {
               hostKnown={hostKnown}
               blocked={joinBlocked}
               onConfirmTeam={confirmGuestTeam}
+              onChangeHostTeam={changeHostTeam}
               onLeave={leaveMatch}
               onOpenRules={() => setRulesOpen(true)}
             />

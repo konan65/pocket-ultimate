@@ -96,6 +96,10 @@ export function useGameController() {
   const [joinBlocked, setJoinBlocked] = useState(false);
 
   matchRef.current = match;
+  const startedRef = useRef(false);
+  startedRef.current = onlineStarted;
+  /** Guest: true once the room has told which team is taken */
+  const hostKnownRef = useRef(false);
 
   const cleanupTransport = useCallback(() => {
     if (transportRef.current) {
@@ -235,6 +239,11 @@ export function useGameController() {
           if (msg.type === 'JOIN') {
             const currentMatch = matchRef.current;
             if (!currentMatch) return;
+            // Both picked the same team at the same moment: the guest is asked for another one
+            if (!startedRef.current && msg.teamId === currentMatch.config.teamIds[0]) {
+              transport.send({ type: 'LOBBY_INFO', config: currentMatch.config });
+              return;
+            }
             const updatedConfig: LobbyConfig = {
               ...currentMatch.config,
               teamIds: [currentMatch.config.teamIds[0], msg.teamId || DEFAULT_TEAM_P2.id],
@@ -333,9 +342,8 @@ export function useGameController() {
           setConnStatus(status);
           if (err) setConnError(err);
           if (status === 'connected') setConnError(null);
-          if (status === 'connected' && guestTeamRef.current) {
-            transport.send({ type: 'JOIN', teamId: guestTeamRef.current });
-          }
+          // The room answers with LOBBY_INFO: only then we know whether our team is free
+          hostKnownRef.current = false;
         },
         onMessage: (msg: NetworkMessage) => {
           if (msg.type === 'SYNC_STATE' || msg.type === 'REMATCH') {
@@ -350,6 +358,14 @@ export function useGameController() {
             setConnError(null);
           } else if (msg.type === 'LOBBY_INFO') {
             setHostKnown(true);
+            hostKnownRef.current = true;
+            const teamId = guestTeamRef.current;
+            if (teamId && teamId === msg.config.teamIds[0] && !startedRef.current) {
+              guestTeamRef.current = null;
+              setGuestReady(false);
+            } else if (teamId) {
+              transport.send({ type: 'JOIN', teamId });
+            }
             setMatch((current) => current && { ...current, config: msg.config });
           } else if (msg.type === 'ROOM_FULL' || msg.type === 'REPLACED') {
             setJoinBlocked(true);
@@ -409,7 +425,22 @@ export function useGameController() {
     setGuestReady(true);
     const transport = transportRef.current;
     if (transport?.roomCode) saveSeat({ code: transport.roomCode, teamId });
-    if (transport?.status === 'connected') transport.send({ type: 'JOIN', teamId });
+    if (transport?.status === 'connected' && hostKnownRef.current) {
+      transport.send({ type: 'JOIN', teamId });
+    }
+  }, []);
+
+  /** Host only, before the match starts. */
+  const changeHostTeam = useCallback((teamId: string) => {
+    const current = matchRef.current;
+    if (current?.role !== 'host' || startedRef.current) return;
+    const next: ActiveMatch = {
+      ...current,
+      config: { ...current.config, teamIds: [teamId, current.config.teamIds[1]] },
+    };
+    matchRef.current = next;
+    setMatch(next);
+    transportRef.current?.refreshLobbyInfo();
   }, []);
 
   // The host is often still in the chat app when the invite is opened: keep knocking
@@ -539,6 +570,7 @@ export function useGameController() {
     joinOnlineRoom,
     openRoomLink,
     confirmGuestTeam,
+    changeHostTeam,
     dispatchAction,
     requestRematch,
     leaveMatch,

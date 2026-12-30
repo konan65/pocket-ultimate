@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { PublicPlayerView } from '../engine/types';
+import { describeThrow } from './gameText';
 import { describeMoment } from './tableMoment';
 
 const teams = [{ id: 'a', name: 'Rimini' }, { id: 'b', name: 'Bologna' }] as never;
@@ -37,4 +38,18 @@ it('tells a cancelled throw from a turnover, and stays quiet otherwise', () => {
     good: true,
   });
   expect(describeMoment(view({ outcome: 'complete', offenseCard: 'blade' }), teams)).toBeNull();
+});
+
+it('tells what a throw can lead to, for both players', () => {
+  const huck = view({}, { discZone: 1, attacker: 0, pendingNeededRoll: null });
+  expect(describeThrow(huck, 'huck')).toMatchObject({
+    title: 'Huck: dritto in meta!',
+    needs: 'Fai meta con 4 o più al dado',
+  });
+  expect(describeThrow({ ...huck, myIndex: 1 }, 'huck').needs).toBe('Segnano con 4 o più al dado');
+  expect(describeThrow(huck, 'backhand')).toMatchObject({
+    title: 'Backhand: avanzi di una zona',
+    miss: null,
+  });
+  expect(describeThrow({ ...huck, discZone: 2 }, 'blade').title).toBe('Blade: puoi segnare!');
 });
