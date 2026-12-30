@@ -1,6 +1,6 @@
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
 import type { CardTypeId } from '../engine/types';
-import type { TeamConfig } from './types';
+import type { CardArtSpec, CardPhotoEntry, TeamConfig } from './types';
 
 export interface ResolvedCardArt {
   src: string;
@@ -8,6 +8,7 @@ export interface ResolvedCardArt {
   isCustom: boolean;
   badgeLabel: string;
   badgeColor: string;
+  playerName?: string;
 }
 
 const ALL_CARD_IDS: CardTypeId[] = [
@@ -24,17 +25,26 @@ function stableHash(input: string): number {
   return hash >>> 0;
 }
 
-function normalizeArtList(value: string | string[] | undefined): string[] {
+function normalizeArtList(value: CardArtSpec | undefined): CardPhotoEntry[] {
   if (!value) return [];
-  return Array.isArray(value) ? value.filter(Boolean) : [value];
+  const list = Array.isArray(value) ? value : [value];
+  const entries: CardPhotoEntry[] = [];
+  for (const item of list) {
+    if (typeof item === 'string') {
+      if (item.trim()) entries.push({ src: item });
+    } else if (item && item.src.trim()) {
+      entries.push({ src: item.src, playerName: item.playerName?.trim() || undefined });
+    }
+  }
+  return entries;
 }
 
 /**
- * Resolves the photo, source badge label, and source team color for a card.
+ * Resolves the photo, source badge label, source team color, and optional player name for a card.
  * - For normal teams: uses the team's custom photo(s) for `cardId` (picking deterministically
  *   by `cardUid` when multiple photos exist), falling back to `./cards/default/${cardId}.jpg`.
  * - For Mix teams (`isMixTeam`): gathers all custom photos across `mixFromTeamIds` for `cardId`,
- *   picking deterministically by `cardUid` and preserving the source team's badge & color!
+ *   picking deterministically by `cardUid` and preserving the source team's badge, color, and playerName.
  */
 export function resolveCardArt(
   team: TeamConfig,
@@ -48,6 +58,7 @@ export function resolveCardArt(
   if (team.isMixTeam && team.mixFromTeamIds && team.mixFromTeamIds.length > 0) {
     const candidates: Array<{
       src: string;
+      playerName?: string;
       badgeLabel: string;
       badgeColor: string;
     }> = [];
@@ -55,9 +66,10 @@ export function resolveCardArt(
     for (const sourceId of team.mixFromTeamIds) {
       const sourceTeam = allTeams.find((t) => t.id === sourceId);
       if (!sourceTeam || sourceTeam.isMixTeam) continue;
-      for (const photo of normalizeArtList(sourceTeam.cardArt?.[cardId])) {
+      for (const entry of normalizeArtList(sourceTeam.cardArt?.[cardId])) {
         candidates.push({
-          src: photo,
+          src: entry.src,
+          playerName: entry.playerName,
           badgeLabel: sourceTeam.shortName,
           badgeColor: sourceTeam.colors.primary,
         });
@@ -72,6 +84,7 @@ export function resolveCardArt(
         isCustom: true,
         badgeLabel: picked.badgeLabel,
         badgeColor: picked.badgeColor,
+        playerName: picked.playerName,
       };
     }
 
@@ -88,11 +101,12 @@ export function resolveCardArt(
   if (customList.length > 0) {
     const picked = customList[stableHash(`${team.id}:${seed}`) % customList.length];
     return {
-      src: picked,
+      src: picked.src,
       defaultSrc,
       isCustom: true,
       badgeLabel: team.shortName,
       badgeColor: team.colors.primary,
+      playerName: picked.playerName,
     };
   }
 

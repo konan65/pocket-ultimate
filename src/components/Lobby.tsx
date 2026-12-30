@@ -5,7 +5,6 @@ import {
   Camera,
   Check,
   Copy,
-  Disc,
   Globe,
   Loader2,
   Sparkles,
@@ -130,7 +129,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     <img
                       src={team.logo}
                       alt={team.name}
-                      className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                      className="h-10 w-10 shrink-0 rounded-lg bg-white/95 object-contain p-1 shadow"
                     />
                   ) : (
                     <div
@@ -199,8 +198,12 @@ export const Lobby: React.FC<LobbyProps> = ({
           {/* Header */}
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-5">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-amber-500 text-white shadow-lg">
-                <Disc className="h-7 w-7" />
+              <div className="flex h-12 items-center justify-center rounded-2xl bg-white px-2.5 shadow-lg">
+                <img
+                  src="./teams/lsdf-mix/logo.png"
+                  alt="LSDF"
+                  className="h-8 w-auto object-contain"
+                />
               </div>
               <div>
                 <div className="text-[11px] font-extrabold tracking-widest text-amber-300 uppercase">

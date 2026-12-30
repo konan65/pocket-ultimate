@@ -8,6 +8,7 @@ interface CardArtProps {
   deck: 'offense' | 'defense';
   team: TeamConfig;
   className?: string;
+  showBadges?: boolean;
 }
 
 type ArtStage = 'custom' | 'default' | 'svg';
@@ -18,6 +19,7 @@ export const CardArt: React.FC<CardArtProps> = ({
   deck,
   team,
   className = '',
+  showBadges = true,
 }) => {
   const resolved = resolveCardArt(team, cardId, cardUid, TEAMS);
 
@@ -39,47 +41,60 @@ export const CardArt: React.FC<CardArtProps> = ({
   if (activeSrc) {
     return (
       <div
-        className={`relative overflow-hidden rounded-lg border border-slate-300 bg-slate-200 shadow-inner ${className}`}
+        className={`relative overflow-hidden bg-slate-200 ${className}`}
       >
         <img
           src={activeSrc}
-          alt={cardId}
+          alt={resolved.playerName ? `${resolved.playerName} — ${cardId}` : cardId}
           loading="lazy"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover object-[50%_20%]"
           onError={() => {
             if (stage === 'custom') setStage('default');
             else setStage('svg');
           }}
         />
-        <span
-          className="absolute bottom-1 right-1 rounded px-1.5 py-0.5 text-[8px] font-black tracking-wider text-white uppercase shadow"
-          style={{
-            backgroundColor: `${resolved.badgeColor}e6`,
-          }}
-        >
-          {resolved.badgeLabel}
-        </span>
+        {showBadges && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1">
+            {resolved.playerName ? (
+              <span className="max-w-[70%] truncate rounded-md bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-white uppercase shadow-md ring-1 ring-white/20">
+                {resolved.playerName}
+              </span>
+            ) : (
+              <span />
+            )}
+            <span
+              className="shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black tracking-wider text-white uppercase shadow"
+              style={{
+                backgroundColor: `${resolved.badgeColor}eb`,
+              }}
+            >
+              {resolved.badgeLabel}
+            </span>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
     <div
-      className={`relative overflow-hidden rounded-lg border border-slate-300 ${className}`}
+      className={`relative overflow-hidden ${className}`}
       style={{
         background: `linear-gradient(145deg, ${team.colors.secondary} 0%, ${team.colors.primary}55 100%)`,
       }}
     >
       <FallbackCardSvg cardId={cardId} deck={deck} team={team} />
-      <span
-        className="absolute bottom-1 right-1 rounded px-1.5 py-0.5 text-[8px] font-black tracking-wider uppercase shadow"
-        style={{
-          backgroundColor: `${team.colors.secondary}e6`,
-          color: team.colors.accent,
-        }}
-      >
-        {resolved.badgeLabel}
-      </span>
+      {showBadges && (
+        <span
+          className="absolute bottom-1.5 right-1.5 rounded-md px-1.5 py-0.5 text-[8px] font-black tracking-wider uppercase shadow"
+          style={{
+            backgroundColor: `${team.colors.secondary}e6`,
+            color: team.colors.accent,
+          }}
+        >
+          {resolved.badgeLabel}
+        </span>
+      )}
     </div>
   );
 };

@@ -2,6 +2,14 @@ import type { CardTypeId } from '../engine/types';
 
 export type TeamDivision = 'Open' | 'Women' | 'Mixed';
 
+export interface CardPhotoEntry {
+  src: string;
+  /** Nome o soprannome del giocatore nella foto (es. "Fanto", "Giò #14") */
+  playerName?: string;
+}
+
+export type CardArtSpec = string | CardPhotoEntry | Array<string | CardPhotoEntry>;
+
 export interface TeamColors {
   /** Main jersey / header color (hex) */
   primary: string;
@@ -27,10 +35,11 @@ export interface TeamConfig {
   /** Optional custom team logo path (e.g. './teams/cotarica-grandes/logo.png') */
   logo?: string;
   /**
-   * Optional per-card custom photos: supports a single path or an array of paths
-   * so multiple copies of the same throw can showcase different player shots.
+   * Optional per-card custom photos: supports a single path, a `{ src, playerName }`
+   * entry, or an array of entries so multiple copies of the same throw can showcase
+   * different players and actions.
    */
-  cardArt?: Partial<Record<CardTypeId, string | string[]>>;
+  cardArt?: Partial<Record<CardTypeId, CardArtSpec>>;
   cardBackOffense?: string;
   cardBackDefense?: string;
   /** True for the special LSDF Mix team that pulls photos across other teams */

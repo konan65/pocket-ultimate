@@ -25,5 +25,5 @@ export const lsdfMixTeam: TeamConfig = {
     'cotequila',
     'bronx-in-love',
   ],
-  // logo: './teams/lsdf-mix/logo.png',
+  logo: './teams/lsdf-mix/logo.png',
 };

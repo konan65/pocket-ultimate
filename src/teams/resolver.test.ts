@@ -116,4 +116,29 @@ describe('LSDF Teams Registry & Card Photo Resolver', () => {
 
     expect(countTeamCustomCards(mix, registry)).toBe(2);
   });
+
+  it('propagates playerName on single teams and through LSDF Mix', () => {
+    const cotaWithPlayer: TeamConfig = {
+      ...getTeamById('cotarica-grandes'),
+      cardArt: {
+        backhand_d: {
+          src: './teams/cotarica-grandes/cards/backhand_d_fanto.jpg',
+          playerName: 'Fanto',
+        },
+      },
+    };
+    const mix = getTeamById('lsdf-mix');
+    const registry = [cotaWithPlayer, mix];
+
+    const direct = resolveCardArt(cotaWithPlayer, 'backhand_d', 'def_backhand_d_1', registry);
+    expect(direct.isCustom).toBe(true);
+    expect(direct.playerName).toBe('Fanto');
+    expect(direct.badgeLabel).toBe('COTA');
+
+    const viaMix = resolveCardArt(mix, 'backhand_d', 'def_backhand_d_1', registry);
+    expect(viaMix.isCustom).toBe(true);
+    expect(viaMix.playerName).toBe('Fanto');
+    expect(viaMix.badgeLabel).toBe('COTA');
+    expect(viaMix.src).toBe('./teams/cotarica-grandes/cards/backhand_d_fanto.jpg');
+  });
 });

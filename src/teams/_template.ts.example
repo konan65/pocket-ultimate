@@ -22,12 +22,16 @@ export const miaSquadraTeam: TeamConfig = {
   // Percorsi relativi alla cartella `public/teams/mia-squadra/`
   logo: './teams/mia-squadra/logo.png',
   cardArt: {
-    // Puoi associare una singola foto...
+    // Puoi associare una singola foto con nome/soprannome giocatore...
+    backhand_d: {
+      src: './teams/mia-squadra/cards/backhand_d_fanto.jpg',
+      playerName: 'Fanto',
+    },
+    // ...una stringa semplice senza nome...
     huck: './teams/mia-squadra/cards/huck.jpg',
-    layout_d: './teams/mia-squadra/cards/layout_d.jpg',
-    // ...oppure un array di foto così copie diverse dello stesso lancio mostrano scatti diversi!
+    // ...oppure un array misto così copie diverse dello stesso lancio mostrano giocatori diversi!
     backhand: [
-      './teams/mia-squadra/cards/backhand-1.jpg',
+      { src: './teams/mia-squadra/cards/backhand-1.jpg', playerName: 'Giò #14' },
       './teams/mia-squadra/cards/backhand-2.jpg',
     ],
   },
