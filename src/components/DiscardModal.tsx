@@ -68,7 +68,14 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
                       key={`${card.uid}-${i}`}
                       className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-xs"
                     >
-                      <span className="font-bold text-white">{def.name}</span>
+                      <div className="flex items-center gap-2.5">
+                        <img
+                          src={`./cards/default/${card.typeId}.jpg`}
+                          alt={def.name}
+                          className="h-9 w-12 shrink-0 rounded object-cover border border-rose-500/40"
+                        />
+                        <span className="font-bold text-white">{def.name}</span>
+                      </div>
                       <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
                         {def.scByRelZone
                           ? `SC ${def.scByRelZone[0]}-${def.scByRelZone[1]}-${def.scByRelZone[2]}`
@@ -103,7 +110,14 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
                       key={`${card.uid}-${i}`}
                       className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-xs"
                     >
-                      <span className="font-bold text-white">{def.name}</span>
+                      <div className="flex items-center gap-2.5">
+                        <img
+                          src={`./cards/default/${card.typeId}.jpg`}
+                          alt={def.name}
+                          className="h-9 w-12 shrink-0 rounded object-cover border border-sky-500/40"
+                        />
+                        <span className="font-bold text-white">{def.name}</span>
+                      </div>
                       <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
                         {def.dc !== null ? `DC +${def.dc}` : 'SR'}
                       </span>

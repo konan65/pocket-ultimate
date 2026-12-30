@@ -1,0 +1,29 @@
+import React from 'react';
+import { ShieldCheck } from 'lucide-react';
+
+export const Footer: React.FC = () => {
+  return (
+    <footer className="mt-8 border-t border-slate-800/80 bg-slate-950/90 px-4 py-5 text-slate-400">
+      <div className="mx-auto flex max-w-6xl flex-col gap-2.5 text-center sm:text-left">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold text-slate-200 sm:justify-between">
+          <div className="inline-flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>© Palladino Production — Tutti i diritti riservati</span>
+          </div>
+          <span className="text-[11px] font-semibold text-amber-300/90">
+            Pocket Ultimate · Gioco originale (Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004)
+          </span>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-slate-400">
+          Opera originale certificata con data certa (deposito tramite raccomandata). È vietata qualsiasi riproduzione, appropriazione, distribuzione o sfruttamento commerciale non autorizzato del gioco, del regolamento, delle meccaniche e del concept originale senza consenso scritto di{' '}
+          <strong className="text-slate-200">Palladino Production</strong>.
+        </p>
+
+        <p className="text-[10px] text-slate-500">
+          Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.
+        </p>
+      </div>
+    </footer>
+  );
+};

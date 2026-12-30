@@ -129,8 +129,8 @@ export const Lobby: React.FC<LobbyProps> = ({
     (connStatus === 'connecting' || connStatus === 'waiting_guest');
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/45 via-slate-950 to-slate-950 px-4 py-8">
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col justify-center">
+    <div className="px-4 py-6 sm:py-10">
+      <div className="mx-auto flex max-w-3xl flex-col justify-center">
         <div className="rounded-3xl border border-emerald-500/25 bg-slate-900/90 p-5 shadow-2xl backdrop-blur sm:p-8">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-5">
@@ -143,7 +143,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 Pocket Ultimate
               </h1>
               <p className="text-xs text-slate-400 sm:text-sm">
-                Il gioco di carte dell’Ultimate Frisbee · Ideato dai Cotarica Rimini
+                Il gioco di carte dell’Ultimate Frisbee · Un gioco originale Palladino Production (Cotarica Rimini)
               </p>
             </div>
           </div>

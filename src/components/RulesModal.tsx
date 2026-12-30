@@ -16,7 +16,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
               Regolamento — Pocket Ultimate
             </h2>
             <p className="text-xs text-slate-400">
-              Gioco originale di Giò #14, Mauri #27, Cris #30 (Cotarica Rimini) · Terminologia Ultimate moderna
+              Un gioco originale Palladino Production (Giò #14, Mauri #27, Cris #30 — Cotarica Rimini) · Tutti i diritti riservati (opera originale certificata) · Terminologia Ultimate moderna
             </p>
           </div>
           <button

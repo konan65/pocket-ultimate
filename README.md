@@ -1,6 +1,6 @@
 # Pocket Ultimate
 
-Webapp multiplayer open-source del celebre gioco di carte sull'Ultimate Frisbee **Pocket Ultimate**, ideato originalmente dai giocatori dei **Cotarica Rimini** (*Giò #14, Mauri #27, Cris #30*) e adattato con la terminologia dell'Ultimate moderno.
+Webapp multiplayer del celebre gioco di carte sull'Ultimate Frisbee **Pocket Ultimate**, gioco originale di **Palladino Production** (*Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004*) adattato con la terminologia dell'Ultimate moderno.
 
 ## Funzionalità principali
 
@@ -56,7 +56,9 @@ Il workflow [`.github/workflows/ci-deploy.yml`](.github/workflows/ci-deploy.yml)
 
 ---
 
-## Crediti
+## Proprietà Intellettuale & Crediti
 
-- **Gioco da tavolo originale (2004):** Giò #14, Mauri #27, Cris #30 — **Cotarica Rimini** (*Libera Società del Frisbee*).
+- **© Palladino Production — Tutti i diritti riservati.**
+- Concept, nome **"Pocket Ultimate"**, regolamento e struttura delle carte sono creazione originale di **Palladino Production** (*Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004*), certificata con data certa tramite deposito con raccomandata.
+- È vietata qualsiasi riproduzione, appropriazione, distribuzione o sfruttamento commerciale non autorizzato del gioco, del regolamento e del concept originale senza consenso scritto di **Palladino Production**.
 - **Spirit of the Game:** rispetta le regole, non guardare le carte dell'avversario e divertiti anche fuori dal campo!

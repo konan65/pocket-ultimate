@@ -8,6 +8,7 @@ import { ActionLog } from './components/ActionLog';
 import { ClashArena } from './components/ClashArena';
 import { DiscardModal } from './components/DiscardModal';
 import { FieldBoard } from './components/FieldBoard';
+import { Footer } from './components/Footer';
 import { GameCard } from './components/GameCard';
 import { HotseatGate } from './components/HotseatGate';
 import { Lobby } from './components/Lobby';
@@ -112,20 +113,23 @@ export const App: React.FC = () => {
 
   if (!inActiveTable || !match || !view) {
     return (
-      <>
-        <Lobby
-          connStatus={connStatus}
-          connError={connError}
-          roomCode={roomCode}
-          onStartCpu={(limit, teamIds) => startLocalOrCpuGame('cpu', limit, teamIds)}
-          onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
-          onCreateOnline={createOnlineRoom}
-          onJoinOnline={joinOnlineRoom}
-          onCancelOnline={leaveMatch}
-          onOpenRules={() => setRulesOpen(true)}
-        />
+      <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/45 via-slate-950 to-slate-950 text-slate-100">
+        <div className="flex-1">
+          <Lobby
+            connStatus={connStatus}
+            connError={connError}
+            roomCode={roomCode}
+            onStartCpu={(limit, teamIds) => startLocalOrCpuGame('cpu', limit, teamIds)}
+            onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
+            onCreateOnline={createOnlineRoom}
+            onJoinOnline={joinOnlineRoom}
+            onCancelOnline={leaveMatch}
+            onOpenRules={() => setRulesOpen(true)}
+          />
+        </div>
+        <Footer />
         {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
-      </>
+      </div>
     );
   }
 
@@ -173,8 +177,8 @@ export const App: React.FC = () => {
   const showingOffenseTab = handTab === 'offense';
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
-      <div className="mx-auto max-w-6xl space-y-3.5 px-3 py-3.5 sm:px-5 sm:py-5">
+    <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
+      <div className="mx-auto w-full max-w-6xl flex-1 space-y-3.5 px-3 py-3.5 sm:px-5 sm:py-5">
         <Scoreboard
           view={view}
           teams={[teams[0], teams[1]]}
@@ -392,6 +396,7 @@ export const App: React.FC = () => {
       {logOpen && (
         <ActionLog entries={view.log} onClose={() => setLogOpen(false)} />
       )}
+      <Footer />
     </div>
   );
 };

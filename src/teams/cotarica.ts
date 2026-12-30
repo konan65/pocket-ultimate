@@ -5,7 +5,7 @@ export const cotaricaTeam: TeamConfig = {
   name: 'Cotarica Rimini',
   shortName: 'COTA',
   city: 'Rimini',
-  tagline: 'Autori originali di Pocket Ultimate — Giò #14, Mauri #27, Cris #30',
+  tagline: 'Palladino Production — Giò #14, Mauri #27, Cris #30 (Cotarica Rimini)',
   colors: {
     primary: '#dc2626',
     secondary: '#1e293b',

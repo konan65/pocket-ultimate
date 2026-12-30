@@ -31,10 +31,10 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
   const defendingTeam = teams[attacker === 0 ? 1 : 0];
   const targetEzZone: FieldZone = attacker === 0 ? 3 : 0;
   const discX = ZONE_X_PERCENT[discZone];
-  const discY = trapped ? 82 : 50;
+  const discY = trapped ? 86 : 50;
 
   return (
-    <section className="rounded-2xl border border-emerald-500/30 bg-slate-900/95 p-3 shadow-2xl sm:p-4">
+    <section className="rounded-2xl border border-emerald-500/35 bg-slate-900/95 p-3 shadow-2xl sm:p-4">
       {/* Top status strip above pitch */}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
@@ -75,211 +75,211 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
         </div>
       </div>
 
-      {/* Realistic Ultimate Field */}
-      <div className="relative overflow-hidden rounded-xl border-[3px] border-white/85 bg-emerald-800 shadow-inner ultimate-turf">
-        {/* Field grid with realistic Ultimate proportions: 18% EZ | 32% Half | 32% Half | 18% EZ */}
-        <div className="relative grid h-40 grid-cols-[18%_32%_32%_18%] sm:h-48">
-          {/* Left End Zone (Team 0 home EZ, Team 1 scoring target) */}
-          <div
-            className={`relative flex flex-col items-center justify-center border-r-[3px] border-white/90 transition-all ${
-              targetEzZone === 0 ? 'ring-2 ring-inset ring-amber-300/80' : ''
-            }`}
-            style={{
-              backgroundColor:
-                targetEzZone === 0
-                  ? `${teams[0].colors.primary}66`
-                  : `${teams[0].colors.primary}38`,
-            }}
-          >
-            {/* Corner cones */}
-            <ConeMarker className="left-1 top-1" />
-            <ConeMarker className="right-1 top-1" />
-            <ConeMarker className="bottom-1 left-1" />
-            <ConeMarker className="bottom-1 right-1" />
-
-            <span className="-rotate-90 select-none text-[11px] font-black tracking-[0.22em] text-white/60 uppercase sm:text-sm">
-              {teams[0].shortName} EZ
-            </span>
-
-            {targetEzZone === 0 && (
-              <span className="absolute top-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950 shadow">
-                <Target className="h-2.5 w-2.5" />
-                META
-              </span>
-            )}
-          </div>
-
-          {/* Left Half (Zone 1) */}
-          <div
-            className={`relative flex flex-col items-center justify-between border-r-2 border-dashed border-white/55 p-2 ${
-              discZone === 1 ? 'bg-white/5' : ''
-            }`}
-          >
-            <span className="rounded bg-slate-950/55 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-emerald-100/90 uppercase">
-              {attacker === 0 ? 'Metà Attacco' : 'Metà Difesa'}
-            </span>
-            {/* Brick mark X */}
-            <div className="pointer-events-none select-none text-lg font-black text-white/40">
-              ✕
-            </div>
-            <span className="text-[8px] font-bold text-white/45 uppercase">
-              Brick
-            </span>
-          </div>
-
-          {/* Right Half (Zone 2) */}
-          <div
-            className={`relative flex flex-col items-center justify-between border-r-[3px] border-white/90 p-2 ${
-              discZone === 2 ? 'bg-white/5' : ''
-            }`}
-          >
-            <span className="rounded bg-slate-950/55 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-emerald-100/90 uppercase">
-              {attacker === 1 ? 'Metà Attacco' : 'Metà Difesa'}
-            </span>
-            {/* Brick mark X */}
-            <div className="pointer-events-none select-none text-lg font-black text-white/40">
-              ✕
-            </div>
-            <span className="text-[8px] font-bold text-white/45 uppercase">
-              Brick
-            </span>
-          </div>
-
-          {/* Right End Zone (Team 1 home EZ, Team 0 scoring target) */}
-          <div
-            className={`relative flex flex-col items-center justify-center transition-all ${
-              targetEzZone === 3 ? 'ring-2 ring-inset ring-amber-300/80' : ''
-            }`}
-            style={{
-              backgroundColor:
-                targetEzZone === 3
-                  ? `${teams[1].colors.primary}66`
-                  : `${teams[1].colors.primary}38`,
-            }}
-          >
-            <ConeMarker className="left-1 top-1" />
-            <ConeMarker className="right-1 top-1" />
-            <ConeMarker className="bottom-1 left-1" />
-            <ConeMarker className="bottom-1 right-1" />
-
-            <span className="rotate-90 select-none text-[11px] font-black tracking-[0.22em] text-white/60 uppercase sm:text-sm">
-              {teams[1].shortName} EZ
-            </span>
-
-            {targetEzZone === 3 && (
-              <span className="absolute top-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950 shadow">
-                <Target className="h-2.5 w-2.5" />
-                META
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Attack direction chevrons across the turf */}
-        <div className="pointer-events-none absolute inset-x-[20%] top-1/2 flex -translate-y-1/2 items-center justify-around opacity-40">
-          {[0, 1, 2, 3].map((i) => (
+      {/* Outer Grass Perimeter (Sideline/Endline apron) */}
+      <div className="rounded-2xl bg-emerald-950/90 p-2.5 shadow-inner ring-1 ring-emerald-700/40 sm:p-3.5">
+        {/* Realistic Wide Ultimate Field */}
+        <div className="relative overflow-hidden rounded-lg border-[3px] border-white/90 bg-emerald-800 shadow-inner ultimate-turf">
+          {/* Field grid with realistic Ultimate proportions: 18% EZ | 32% Half | 32% Half | 18% EZ */}
+          <div className="relative grid h-56 grid-cols-[18%_32%_32%_18%] sm:h-68 md:h-76">
+            {/* Left End Zone (Team 0 home EZ, Team 1 scoring target) */}
             <div
-              key={i}
-              className="animate-shimmer-arrows text-amber-200"
-              style={{ animationDelay: `${i * 0.18}s` }}
-            >
-              {attacker === 0 ? (
-                <ArrowRight className="h-6 w-6 sm:h-7 sm:w-7" />
-              ) : (
-                <ArrowLeft className="h-6 w-6 sm:h-7 sm:w-7" />
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Sideline Trap hazard strip along bottom line when trapped */}
-        {trapped && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-rose-600/60 to-transparent" />
-        )}
-
-        {/* Animated 175g Frisbee Disc Token */}
-        <motion.div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
-          animate={{
-            left: `${discX}%`,
-            top: `${discY}%`,
-            rotate: attacker === 0 ? 0 : 180,
-          }}
-          transition={{
-            type: 'spring',
-            stiffness: 170,
-            damping: 20,
-            mass: 0.85,
-          }}
-        >
-          {/* Turf shadow */}
-          <div className="mx-auto flex flex-col items-center">
-            <motion.div
-              key={`${discZone}-${attacker}-${trapped}`}
-              initial={{ scale: 0.78, rotateY: 0 }}
-              animate={{ scale: 1, rotateY: 360 }}
-              transition={{ duration: 0.55, ease: 'easeOut' }}
-              className="relative flex h-12 w-12 items-center justify-center rounded-full shadow-2xl sm:h-14 sm:w-14"
+              className={`relative flex flex-col items-center justify-center border-r-[3px] border-white/90 transition-all ${
+                targetEzZone === 0 ? 'ring-2 ring-inset ring-amber-300/80' : ''
+              }`}
               style={{
-                backgroundColor: attackingTeam.colors.discBg,
-                border: `3px solid ${attackingTeam.colors.primary}`,
-                boxShadow:
-                  '0 10px 20px rgba(0,0,0,0.55), inset 0 2px 6px rgba(255,255,255,0.6)',
+                backgroundColor:
+                  targetEzZone === 0
+                    ? `${teams[0].colors.primary}66`
+                    : `${teams[0].colors.primary}38`,
               }}
             >
-              {/* Concentric Ultra-Star rings */}
-              <svg viewBox="0 0 64 64" className="h-full w-full">
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="25"
-                  fill="none"
-                  stroke={attackingTeam.colors.discText}
-                  strokeWidth="1.4"
-                  strokeOpacity="0.45"
-                />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="20"
-                  fill="none"
-                  stroke={attackingTeam.colors.discText}
-                  strokeWidth="1.2"
-                  strokeOpacity="0.3"
-                  strokeDasharray="3 2"
-                />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="15"
-                  fill={attackingTeam.colors.primary}
-                  fillOpacity="0.16"
-                />
-                <text
-                  x="32"
-                  y="35"
-                  textAnchor="middle"
-                  fill={attackingTeam.colors.discText}
-                  fontSize="10"
-                  fontWeight="900"
-                  fontFamily="sans-serif"
-                >
-                  {attackingTeam.shortName}
-                </text>
-              </svg>
-            </motion.div>
+              <ConeMarker className="left-1.5 top-1.5" />
+              <ConeMarker className="right-1.5 top-1.5" />
+              <ConeMarker className="bottom-1.5 left-1.5" />
+              <ConeMarker className="bottom-1.5 right-1.5" />
 
-            <span
-              className={`mt-0.5 rounded px-1.5 py-0.5 text-[9px] font-black tracking-wide uppercase shadow ${
-                trapped
-                  ? 'bg-rose-600 text-white'
-                  : 'bg-slate-950/90 text-amber-300'
+              <span className="-rotate-90 select-none text-xs font-black tracking-[0.26em] text-white/65 uppercase sm:text-base">
+                {teams[0].shortName} EZ
+              </span>
+
+              {targetEzZone === 0 && (
+                <span className="absolute top-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950 shadow">
+                  <Target className="h-3 w-3" />
+                  META
+                </span>
+              )}
+            </div>
+
+            {/* Left Half (Zone 1) */}
+            <div
+              className={`relative flex flex-col items-center justify-between border-r-2 border-dashed border-white/60 p-3 ${
+                discZone === 1 ? 'bg-white/5' : ''
               }`}
             >
-              {trapped ? 'Sideline Trap' : 'Centro'}
-            </span>
+              <span className="rounded-md bg-slate-950/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-100 uppercase">
+                {attacker === 0 ? 'Metà Attacco' : 'Metà Difesa'}
+              </span>
+              <div className="pointer-events-none flex flex-col items-center select-none">
+                <span className="text-2xl font-black text-white/40">✕</span>
+                <span className="text-[9px] font-bold tracking-widest text-white/40 uppercase">
+                  Brick
+                </span>
+              </div>
+              <div className="h-3" />
+            </div>
+
+            {/* Right Half (Zone 2) */}
+            <div
+              className={`relative flex flex-col items-center justify-between border-r-[3px] border-white/90 p-3 ${
+                discZone === 2 ? 'bg-white/5' : ''
+              }`}
+            >
+              <span className="rounded-md bg-slate-950/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-100 uppercase">
+                {attacker === 1 ? 'Metà Attacco' : 'Metà Difesa'}
+              </span>
+              <div className="pointer-events-none flex flex-col items-center select-none">
+                <span className="text-2xl font-black text-white/40">✕</span>
+                <span className="text-[9px] font-bold tracking-widest text-white/40 uppercase">
+                  Brick
+                </span>
+              </div>
+              <div className="h-3" />
+            </div>
+
+            {/* Right End Zone (Team 1 home EZ, Team 0 scoring target) */}
+            <div
+              className={`relative flex flex-col items-center justify-center transition-all ${
+                targetEzZone === 3 ? 'ring-2 ring-inset ring-amber-300/80' : ''
+              }`}
+              style={{
+                backgroundColor:
+                  targetEzZone === 3
+                    ? `${teams[1].colors.primary}66`
+                    : `${teams[1].colors.primary}38`,
+              }}
+            >
+              <ConeMarker className="left-1.5 top-1.5" />
+              <ConeMarker className="right-1.5 top-1.5" />
+              <ConeMarker className="bottom-1.5 left-1.5" />
+              <ConeMarker className="bottom-1.5 right-1.5" />
+
+              <span className="rotate-90 select-none text-xs font-black tracking-[0.26em] text-white/65 uppercase sm:text-base">
+                {teams[1].shortName} EZ
+              </span>
+
+              {targetEzZone === 3 && (
+                <span className="absolute top-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950 shadow">
+                  <Target className="h-3 w-3" />
+                  META
+                </span>
+              )}
+            </div>
           </div>
-        </motion.div>
+
+          {/* Attack direction chevrons across the turf */}
+          <div className="pointer-events-none absolute inset-x-[20%] top-1/2 flex -translate-y-1/2 items-center justify-around opacity-40">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="animate-shimmer-arrows text-amber-200"
+                style={{ animationDelay: `${i * 0.18}s` }}
+              >
+                {attacker === 0 ? (
+                  <ArrowRight className="h-7 w-7 sm:h-8 sm:w-8" />
+                ) : (
+                  <ArrowLeft className="h-7 w-7 sm:h-8 sm:w-8" />
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Sideline Trap hazard strip along bottom line when trapped */}
+          {trapped && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-rose-600/70 via-rose-500/30 to-transparent" />
+          )}
+
+          {/* Animated 175g Frisbee Disc Token */}
+          <motion.div
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
+            animate={{
+              left: `${discX}%`,
+              top: `${discY}%`,
+              rotate: attacker === 0 ? 0 : 180,
+            }}
+            transition={{
+              type: 'spring',
+              stiffness: 170,
+              damping: 20,
+              mass: 0.85,
+            }}
+          >
+            <div className="mx-auto flex flex-col items-center">
+              <motion.div
+                key={`${discZone}-${attacker}-${trapped}`}
+                initial={{ scale: 0.78, rotateY: 0 }}
+                animate={{ scale: 1, rotateY: 360 }}
+                transition={{ duration: 0.55, ease: 'easeOut' }}
+                className="relative flex h-14 w-14 items-center justify-center rounded-full shadow-2xl sm:h-16 sm:w-16"
+                style={{
+                  backgroundColor: attackingTeam.colors.discBg,
+                  border: `3px solid ${attackingTeam.colors.primary}`,
+                  boxShadow:
+                    '0 12px 24px rgba(0,0,0,0.6), inset 0 2px 6px rgba(255,255,255,0.65)',
+                }}
+              >
+                <svg viewBox="0 0 64 64" className="h-full w-full">
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="25"
+                    fill="none"
+                    stroke={attackingTeam.colors.discText}
+                    strokeWidth="1.5"
+                    strokeOpacity="0.45"
+                  />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="20"
+                    fill="none"
+                    stroke={attackingTeam.colors.discText}
+                    strokeWidth="1.2"
+                    strokeOpacity="0.3"
+                    strokeDasharray="3 2"
+                  />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="15"
+                    fill={attackingTeam.colors.primary}
+                    fillOpacity="0.16"
+                  />
+                  <text
+                    x="32"
+                    y="35"
+                    textAnchor="middle"
+                    fill={attackingTeam.colors.discText}
+                    fontSize="10"
+                    fontWeight="900"
+                    fontFamily="sans-serif"
+                  >
+                    {attackingTeam.shortName}
+                  </text>
+                </svg>
+              </motion.div>
+
+              <span
+                className={`mt-1 rounded px-2 py-0.5 text-[9px] font-black tracking-wide uppercase shadow ${
+                  trapped
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-950/90 text-amber-300'
+                }`}
+              >
+                {trapped ? 'Sideline Trap' : 'Centro'}
+              </span>
+            </div>
+          </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -287,6 +287,6 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
 
 const ConeMarker: React.FC<{ className: string }> = ({ className }) => (
   <span
-    className={`pointer-events-none absolute h-2.5 w-2.5 rounded-sm bg-orange-400 shadow ring-1 ring-white/80 ${className}`}
+    className={`pointer-events-none absolute h-3 w-3 rounded-sm bg-orange-400 shadow ring-1 ring-white/90 ${className}`}
   />
 );

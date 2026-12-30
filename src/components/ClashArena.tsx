@@ -182,12 +182,19 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
             <span>Mazzo {view.offenseDeckCount}</span>
           </div>
           <div className="flex items-center gap-2 lg:flex-col lg:items-center">
-            <div className="flex h-12 w-full items-center justify-center rounded-lg border border-dashed border-rose-500/40 bg-rose-950/20 px-2 text-center">
+            <div className="flex min-h-[54px] w-full items-center justify-center rounded-lg border border-dashed border-rose-500/40 bg-rose-950/20 px-2 py-1.5 text-center">
               {lastOffDiscard ? (
                 <div>
                   <div className="text-[9px] text-slate-400">Ultima giocata</div>
-                  <div className="truncate text-[11px] font-extrabold text-white">
-                    {OFFENSE_CARDS[lastOffDiscard.typeId].name}
+                  <div className="truncate text-[11px] font-extrabold text-white flex items-center gap-1.5">
+                    <img
+                      src={`./cards/default/${lastOffDiscard.typeId}.jpg`}
+                      alt={lastOffDiscard.typeId}
+                      className="h-7 w-9 shrink-0 rounded object-cover border border-rose-400/50"
+                    />
+                    <span className="truncate">
+                      {OFFENSE_CARDS[lastOffDiscard.typeId].name}
+                    </span>
                   </div>
                 </div>
               ) : (
@@ -346,7 +353,7 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
                       )}
                     </motion.div>
                   ) : (
-                    <div className="flex h-40 w-32 flex-col items-center justify-center rounded-xl border-2 border-dashed border-rose-500/40 bg-rose-950/20 p-3 text-center text-xs text-rose-200/80 sm:w-36">
+                    <div className="flex h-52 w-36 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-rose-500/40 bg-rose-950/20 p-3 text-center text-xs text-rose-200/80 sm:h-56 sm:w-44">
                       <Swords className="mb-1.5 h-6 w-6 opacity-70" />
                       <span>
                         {isMyOffense
@@ -377,14 +384,14 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
                       />
                     </motion.div>
                   ) : !showingPending && view.lastClash ? (
-                    <div className="flex h-40 w-32 flex-col items-center justify-center rounded-xl border-2 border-dashed border-amber-400/40 bg-amber-500/10 p-3 text-center text-xs font-bold text-amber-200 sm:w-36">
+                    <div className="flex h-52 w-36 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-amber-400/40 bg-amber-500/10 p-3 text-center text-xs font-bold text-amber-200 sm:h-56 sm:w-44">
                       <span>Free Throw concesso!</span>
                       <span className="mt-1 text-[10px] font-normal text-slate-300">
                         Nessuna carta difesa giocata
                       </span>
                     </div>
                   ) : (
-                    <div className="flex h-40 w-32 flex-col items-center justify-center rounded-xl border-2 border-dashed border-sky-500/40 bg-sky-950/20 p-3 text-center text-xs text-sky-200/80 sm:w-36">
+                    <div className="flex h-52 w-36 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-sky-500/40 bg-sky-950/20 p-3 text-center text-xs text-sky-200/80 sm:h-56 sm:w-44">
                       <Shield className="mb-1.5 h-6 w-6 opacity-70" />
                       <span>
                         {view.phase === 'DEFENSE_PLAY'
@@ -532,12 +539,19 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
             <span>Mazzo {view.defenseDeckCount}</span>
           </div>
           <div className="flex items-center gap-2 lg:flex-col lg:items-center">
-            <div className="flex h-12 w-full items-center justify-center rounded-lg border border-dashed border-sky-500/40 bg-sky-950/20 px-2 text-center">
+            <div className="flex min-h-[54px] w-full items-center justify-center rounded-lg border border-dashed border-sky-500/40 bg-sky-950/20 px-2 py-1.5 text-center">
               {lastDefDiscard ? (
                 <div>
                   <div className="text-[9px] text-slate-400">Ultima giocata</div>
-                  <div className="truncate text-[11px] font-extrabold text-white">
-                    {DEFENSE_CARDS[lastDefDiscard.typeId].name}
+                  <div className="truncate text-[11px] font-extrabold text-white flex items-center gap-1.5">
+                    <img
+                      src={`./cards/default/${lastDefDiscard.typeId}.jpg`}
+                      alt={lastDefDiscard.typeId}
+                      className="h-7 w-9 shrink-0 rounded object-cover border border-sky-400/50"
+                    />
+                    <span className="truncate">
+                      {DEFENSE_CARDS[lastDefDiscard.typeId].name}
+                    </span>
                   </div>
                 </div>
               ) : (

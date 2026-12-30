@@ -28,9 +28,9 @@ const OFFENSE_CATEGORY_LABEL: Record<string, string> = {
 };
 
 const DEFENSE_CATEGORY_LABEL: Record<string, string> = {
-  simple: 'simple defense',
-  strong: 'strong defense',
-  special: 'special defense',
+  simple: 'simple D',
+  strong: 'strong D',
+  special: 'special call',
 };
 
 export const GameCard: React.FC<GameCardProps> = ({
@@ -47,11 +47,11 @@ export const GameCard: React.FC<GameCardProps> = ({
   const offDef = isOffense ? OFFENSE_CARDS[cardId as OffenseCardId] : null;
   const defDef = !isOffense ? DEFENSE_CARDS[cardId as DefenseCardId] : null;
 
-  const borderColor = isOffense ? 'border-rose-500' : 'border-sky-500';
-  const headerColor = isOffense ? 'text-rose-300' : 'text-sky-300';
-  const badgeBg = isOffense
-    ? 'bg-rose-500/20 text-rose-200 border-rose-500/40'
-    : 'bg-sky-500/20 text-sky-200 border-sky-500/40';
+  const frameBorder = isOffense ? 'border-rose-600' : 'border-blue-600';
+  const topBandBg = isOffense ? 'bg-rose-600' : 'bg-blue-600';
+  const statPillClass = isOffense
+    ? 'bg-rose-100 text-rose-900 border-rose-300'
+    : 'bg-blue-100 text-blue-900 border-blue-300';
 
   const dynamicSc = offDef
     ? getOffenseSkillCoefficient(offDef.id, currentRelZone)
@@ -59,87 +59,96 @@ export const GameCard: React.FC<GameCardProps> = ({
 
   const interactiveClasses =
     playable && !disabled && onClick
-      ? 'cursor-pointer shadow-lg hover:shadow-amber-500/25 ring-1 ring-amber-400/40 hover:ring-2 hover:ring-amber-300'
+      ? 'cursor-pointer shadow-xl shadow-black/45 ring-2 ring-amber-400/75 hover:ring-amber-300'
       : disabled
-        ? 'opacity-40 grayscale-[55%] cursor-not-allowed'
-        : 'shadow-lg';
+        ? 'opacity-40 grayscale-[65%] cursor-not-allowed shadow-md'
+        : 'shadow-xl shadow-black/40';
 
-  const selectedClasses = selected ? 'ring-2 ring-amber-400' : '';
-  const widthClass = compact ? 'w-32 sm:w-36' : 'w-36 sm:w-44';
+  const selectedClasses = selected ? 'ring-3 ring-amber-400' : '';
+  const widthClass = compact ? 'w-36 sm:w-44' : 'w-40 sm:w-48';
 
   const cardBody = (
     <motion.div
-      whileHover={playable && !disabled ? { y: -8, scale: 1.03 } : undefined}
+      whileHover={playable && !disabled ? { y: -9, scale: 1.03 } : undefined}
       whileTap={playable && !disabled ? { scale: 0.96 } : undefined}
       transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-      className={`flex flex-col justify-between rounded-xl border-2 ${borderColor} bg-slate-900 p-2 text-left transition-colors duration-150 ${widthClass} ${interactiveClasses} ${selectedClasses}`}
+      className={`flex flex-col overflow-hidden rounded-2xl border-[3px] ${frameBorder} bg-gradient-to-b from-white via-slate-50 to-slate-100 text-left text-slate-900 transition-all duration-150 ${widthClass} ${interactiveClasses} ${selectedClasses}`}
     >
-      {/* Top Row: Category + SR */}
-      <div className="mb-1 flex items-center justify-between gap-1">
-        <span className={`truncate text-[9px] font-bold tracking-wider uppercase ${headerColor}`}>
+      {/* Top Colored Band: Category + SR */}
+      <div
+        className={`flex items-center justify-between gap-1 px-2.5 py-1 ${topBandBg}`}
+      >
+        <span className="truncate text-[9px] font-black tracking-wider text-white uppercase">
           {offDef
             ? OFFENSE_CATEGORY_LABEL[offDef.category]
             : DEFENSE_CATEGORY_LABEL[defDef!.category]}
         </span>
         {(offDef?.hasSpecialRule || defDef?.hasSpecialRule) && (
-          <span className="shrink-0 rounded-full border border-amber-400/60 bg-amber-400/20 px-1.5 py-0.5 text-[8px] font-extrabold text-amber-300">
+          <span className="shrink-0 rounded-full bg-amber-300 px-1.5 py-0.5 text-[8px] font-black text-slate-950 shadow-sm">
             SR
           </span>
         )}
       </div>
 
-      {/* Title */}
-      <div className="mb-1.5 flex min-h-[2rem] items-center justify-center rounded bg-slate-950/75 px-1.5 py-1 text-center">
-        <span className="text-xs font-extrabold leading-tight tracking-tight text-white uppercase">
-          {offDef ? offDef.name : defDef!.name}
-        </span>
+      {/* Main Ivory Card Interior */}
+      <div className="flex flex-1 flex-col justify-between p-2 sm:p-2.5">
+        {/* Card Title */}
+        <div className="mb-1.5 flex min-h-[2rem] items-center justify-center text-center">
+          <span className="text-xs font-black leading-tight tracking-tight text-slate-900 uppercase sm:text-[13px]">
+            {offDef ? offDef.name : defDef!.name}
+          </span>
+        </div>
+
+        {/* Dominant 4:3 Action Photo */}
+        <CardArt
+          cardId={cardId}
+          deck={isOffense ? 'offense' : 'defense'}
+          team={team}
+          className="mb-2 aspect-[4/3] w-full"
+        />
+
+        {/* Tactical Footer */}
+        {offDef ? (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[10px]">
+              <span
+                className={`rounded-md border px-1.5 py-0.5 font-black ${statPillClass}`}
+              >
+                SC{' '}
+                {offDef.scByRelZone
+                  ? `${dynamicSc} (${offDef.scByRelZone[0]}·${offDef.scByRelZone[1]}·${offDef.scByRelZone[2]})`
+                  : offDef.sc}
+              </span>
+              <span className="font-extrabold text-slate-700">
+                {offDef.advance === 'end_zone' ? '→ END ZONE' : '+1 ZONA'}
+              </span>
+            </div>
+            {!compact && (
+              <p className="line-clamp-2 text-[9px] font-medium leading-snug text-slate-600">
+                {offDef.description}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[10px]">
+              <span
+                className={`rounded-md border px-1.5 py-0.5 font-black ${statPillClass}`}
+              >
+                {defDef!.dc !== null ? `DC +${defDef!.dc}` : 'SPECIALE'}
+              </span>
+              <span className="truncate text-[9px] font-bold text-slate-700">
+                {defDef!.effectiveLabel}
+              </span>
+            </div>
+            {!compact && (
+              <p className="line-clamp-2 text-[9px] font-medium leading-snug text-slate-600">
+                {defDef!.description}
+              </p>
+            )}
+          </div>
+        )}
       </div>
-
-      {/* Art */}
-      <CardArt
-        cardId={cardId}
-        deck={isOffense ? 'offense' : 'defense'}
-        team={team}
-        className={compact ? 'mb-1.5 h-16 w-full' : 'mb-2 h-20 w-full'}
-      />
-
-      {/* Footer stats */}
-      {offDef ? (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-1 text-[10px]">
-            <span className={`rounded border px-1.5 py-0.5 font-bold ${badgeBg}`}>
-              SC:{' '}
-              {offDef.scByRelZone
-                ? `${dynamicSc} (${offDef.scByRelZone[0]}-${offDef.scByRelZone[1]}-${offDef.scByRelZone[2]})`
-                : offDef.sc}
-            </span>
-            <span className="font-semibold text-slate-300">
-              {offDef.advance === 'end_zone' ? '→ End Zone' : '→ +1 zona'}
-            </span>
-          </div>
-          {!compact && (
-            <p className="line-clamp-2 text-[9px] leading-snug text-slate-400">
-              {offDef.description}
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-1 text-[10px]">
-            <span className={`rounded border px-1.5 py-0.5 font-bold ${badgeBg}`}>
-              {defDef!.dc !== null ? `DC: +${defDef!.dc}` : 'Speciale'}
-            </span>
-            <span className="truncate text-[9px] font-medium text-slate-300">
-              {defDef!.effectiveLabel}
-            </span>
-          </div>
-          {!compact && (
-            <p className="line-clamp-2 text-[9px] leading-snug text-slate-400">
-              {defDef!.description}
-            </p>
-          )}
-        </div>
-      )}
     </motion.div>
   );
 
