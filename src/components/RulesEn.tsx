@@ -27,8 +27,8 @@ export const RulesEn: React.FC = () => (
         <li>
           <strong>Roll 6 (perfect pull):</strong> the defense chooses between:
           <ul className="mt-1 list-[circle] space-y-0.5 pl-5">
-            <li><strong>Trap:</strong> the offense starts in its own end zone but <em>trapped</em> (Sideline Trap).</li>
-            <li><strong>Catch test:</strong> the offense rolls: on a <strong>1 or 2</strong> it drops the pull (turnover in its own half), on a <strong>3–6</strong> it starts in the middle of its own end zone.</li>
+            <li><strong>Trap:</strong> the offense starts in its own end zone but <em>trapped</em> (Sideline Trap): it can only play a Break card.</li>
+            <li><strong>Catch test:</strong> the offense rolls: on a <strong>1 or 2</strong> it drops the pull (the defense gets the disc, one step from the goal), on a <strong>3–6</strong> it starts in the middle of its own end zone.</li>
           </ul>
         </li>
       </ul>

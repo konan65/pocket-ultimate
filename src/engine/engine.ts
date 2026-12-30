@@ -730,12 +730,12 @@ export function applyAction(
           lastResolution: {
             title: text('Pull da 6!', 'Pull: a 6!'),
             detail:
-              text('La difesa ha lanciato un Pull perfetto! Scegli Opzione A (Trap in End Zone) oppure Opzione B (forza il test di ricezione).', 'A perfect pull by the defense! Choose the Trap in the end zone, or force the catch test.'),
+              text('Pull perfetto! La difesa sceglie: Trap oppure Ricezione.', 'Perfect pull! The defense chooses: Trap or Catch test.'),
             outcome: 'pull',
             roll,
           },
         };
-        return appendLog(s, 'pull', text(`Pull: uscito 6! La difesa sceglie Opzione A o B.`, `Pull: rolled a 6! The defense chooses between Trap and catch test.`));
+        return appendLog(s, 'pull', text(`Pull: uscito 6! La difesa sceglie tra Trap e Ricezione.`, `Pull: rolled a 6! The defense chooses between Trap and catch test.`));
       }
 
       let startRel: RelativeZone = 0;
@@ -788,8 +788,8 @@ export function applyAction(
           freeThrowActive: false,
           phase: 'OFFENSE_PLAY',
           lastResolution: {
-            title: text('Pull Opzione A — Trap in End Zone', 'Pull — Trap in the end zone'),
-            detail: text(`Squadra ${inputState.attacker + 1} inizia nella propria End Zone intrappolata sulla sideline!`, `Team ${inputState.attacker + 1} starts in its own end zone, trapped on the sideline!`),
+            title: text('Trap sul Pull!', 'Trap on the pull!'),
+            detail: text(`Squadra ${inputState.attacker + 1} parte dalla propria End Zone e può giocare solo una carta Break.`, `Team ${inputState.attacker + 1} starts in its own end zone and can only play a Break card.`),
             outcome: 'pull',
             roll: 6,
           },
@@ -797,18 +797,18 @@ export function applyAction(
         s = appendLog(
           s,
           'pull',
-          text(`Pull (6 - Opzione A): Squadra ${inputState.attacker + 1} parte intrappolata in End Zone.`, `Pull (6 - Trap): Team ${inputState.attacker + 1} starts trapped in the end zone.`),
+          text(`Pull (6 - Trap): Squadra ${inputState.attacker + 1} parte intrappolata in End Zone.`, `Pull (6 - Trap): Team ${inputState.attacker + 1} starts trapped in the end zone.`),
         );
         return resolveTrapState(s);
       }
 
-      // Opzione B: l'attaccante deve tirare per prendere il Pull
+      // Ricezione: l'attaccante deve tirare per prendere il Pull
       let s: GameState = {
         ...inputState,
         phase: 'PULL_6_CATCH_ROLL',
         lastResolution: {
-          title: text('Pull Opzione B — Ricezione sotto pressione', 'Pull — catch under pressure'),
-          detail: text(`Squadra ${inputState.attacker + 1} deve tirare il dado: con 1 o 2 droppa il Pull (Turnover)!`, `Team ${inputState.attacker + 1} must roll: with a 1 or 2 they drop the pull (turnover)!`),
+          title: text('Ricezione del Pull!', 'Catch test!'),
+          detail: text(`Squadra ${inputState.attacker + 1} tira il dado: con 3 o più prende il disco, con 1 o 2 lo perde.`, `Team ${inputState.attacker + 1} rolls: 3 or more to catch the disc, on 1 or 2 they lose it.`),
           outcome: 'pull',
           roll: 6,
         },
@@ -816,7 +816,7 @@ export function applyAction(
       return appendLog(
         s,
         'pull',
-        text(`Pull (6 - Opzione B): Squadra ${inputState.attacker + 1} tira per non droppare il Pull.`, `Pull (6 - Catch): Team ${inputState.attacker + 1} rolls to catch the pull.`),
+        text(`Pull (6 - Ricezione): Squadra ${inputState.attacker + 1} tira per non droppare il Pull.`, `Pull (6 - Catch): Team ${inputState.attacker + 1} rolls to catch the pull.`),
       );
     }
 
@@ -845,7 +845,7 @@ export function applyAction(
           dropZone,
           false,
           text(`Pull droppato! (${roll})`, `Pull dropped! (${roll})`),
-          text(`Squadra ${inputState.attacker + 1} lascia cadere il Pull (dado ${roll}). Squadra ${inputState.defender + 1} attacca dalla metà campo difensiva!`, `Team ${inputState.attacker + 1} drops the pull (rolled ${roll}). Team ${inputState.defender + 1} attacks from the opponent’s half!`),
+          text(`Squadra ${inputState.attacker + 1} lascia cadere il Pull (dado ${roll}). Squadra ${inputState.defender + 1} attacca a un passo dalla meta!`, `Team ${inputState.attacker + 1} drops the pull (rolled ${roll}). Team ${inputState.defender + 1} attacks, one step from the goal!`),
           undefined,
           undefined,
           roll,

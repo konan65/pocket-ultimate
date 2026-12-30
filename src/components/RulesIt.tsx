@@ -27,8 +27,8 @@ export const RulesIt: React.FC = () => (
         <li>
           <strong>Dado 6 (Pull perfetto):</strong> la difesa sceglie tra:
           <ul className="mt-1 list-[circle] space-y-0.5 pl-5">
-            <li><strong>Opzione A:</strong> l’attacco parte nella propria End Zone ma <em>intrappolato</em> (Sideline Trap).</li>
-            <li><strong>Opzione B:</strong> l’attacco tira d6: con <strong>1 o 2</strong> droppa il Pull (turnover nella metà difensiva dell’altro!), con <strong>3–6</strong> parte al centro della propria End Zone.</li>
+            <li><strong>Trap:</strong> l’attacco parte dalla propria End Zone ma <em>intrappolato</em> (Sideline Trap): può giocare solo una carta Break.</li>
+            <li><strong>Ricezione:</strong> l’attacco tira il dado: con <strong>1 o 2</strong> il disco cade e passa alla difesa, a un passo dalla meta; con <strong>3–6</strong> lo prende e parte dal centro della propria End Zone.</li>
           </ul>
         </li>
       </ul>

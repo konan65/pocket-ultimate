@@ -5,6 +5,7 @@ import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import { getActingPlayer } from '../engine/engine';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
 import { useMediaQuery } from '../useMediaQuery';
+import { PullSixDialog } from './PullSixDialog';
 import { describeCard, describePlay, type SelectedCard, type TeamPair } from './gameText';
 
 interface ActionBarProps {
@@ -67,6 +68,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onLeave,
 }) => {
   const me = view.myIndex;
+  const [pullSixOpen, setPullSixOpen] = useState(true);
   const acting = getActingPlayer(view);
 
   const selectedName =
@@ -103,7 +105,18 @@ export const ActionBar: React.FC<ActionBarProps> = ({
       </>
     );
   } else if (acting !== me) {
-    prompt = tr('Intanto puoi toccare le tue carte per leggerle.', 'Meanwhile, you can read your cards.');
+    prompt =
+      view.phase === 'PULL_6_CHOICE'
+        ? tr(
+            'Pull da 6! L’avversario sceglie: Trap (puoi giocare solo un Break) o Ricezione (devi fare 3 o più per prendere il disco).',
+            'A 6 on the pull! Your opponent chooses: Trap (you can only play a Break) or Catch test (you need 3 or more to catch the disc).',
+          )
+        : view.phase === 'PULL_6_CATCH_ROLL'
+          ? tr(
+              'Con 1 o 2 il disco cade ed è tuo, a un passo dalla meta. Con 3 o più lo prendono.',
+              'On 1 or 2 they drop it and it’s yours, one step from the goal. On 3 or more they catch it.',
+            )
+          : tr('Intanto puoi toccare le tue carte per leggerle.', 'Meanwhile, you can read your cards.');
     controls = (
       <div className={IDLE}>
         <Hourglass className="h-4 w-4 shrink-0" />
@@ -119,32 +132,24 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         );
         break;
       case 'PULL_6_CHOICE':
-        prompt =
-          tr('Trap: l’attacco parte intrappolato e può giocare solo Break. Ricezione: con 1 o 2 perde il disco.', 'Trap: the offense starts trapped and can only play Break cards. Catch test: on a 1 or 2 they lose the disc.');
+        prompt = tr(
+          'Pull perfetto! Scegli come far partire il tuo avversario.',
+          'Perfect pull! Choose how your opponent starts.',
+        );
         controls = (
-          <>
-            <button
-              type="button"
-              className={PRIMARY}
-              onClick={() => onAction({ type: 'CHOOSE_PULL_6', player: me, choice: 'TRAP_IN_ENDZONE' })}
-            >
-              Trap
-            </button>
-            <button
-              type="button"
-              className={PRIMARY}
-              onClick={() => onAction({ type: 'CHOOSE_PULL_6', player: me, choice: 'DROP_PULL_ROLL' })}
-            >
-              {tr('Ricezione', 'Catch test')}
-            </button>
-          </>
+          <button type="button" className={PRIMARY} onClick={() => setPullSixOpen(true)}>
+            {tr('Scegli: Trap o Ricezione', 'Choose: Trap or Catch test')}
+          </button>
         );
         break;
       case 'PULL_6_CATCH_ROLL':
-        prompt = tr('Pull profondo: con 3 o più lo prendi, con 1 o 2 è turnover.', 'Deep pull: 3 or more is a catch, 1 or 2 is a turnover.');
+        prompt = tr(
+          `Con 3 o più prendi il disco e parti dalla tua End Zone. Con 1 o 2 cade: attacca ${teams[view.defender].name}, a un passo dalla meta.`,
+          `On 3 or more you catch it and start from your end zone. On 1 or 2 you drop it: ${teams[view.defender].name} attacks, one step from the goal.`,
+        );
         controls = (
           <RollButton
-            label={tr('Ricevi il Pull (3+)', 'Catch the pull (3+)')}
+            label={tr('Prendi il disco (3 o più)', 'Catch the disc (3 or more)')}
             onRoll={() => onAction({ type: 'ROLL_PULL_CATCH', player: me })}
           />
         );
@@ -236,6 +241,14 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         )}
       </div>
       <div className={`flex gap-2 rounded-xl ${highlight ? '[&>button]:animate-pulse-ring' : ''}`}>{controls}</div>
+      {view.phase === 'PULL_6_CHOICE' && acting === me && pullSixOpen && (
+        <PullSixDialog
+          view={view}
+          teams={teams}
+          onChoose={(choice) => onAction({ type: 'CHOOSE_PULL_6', player: me, choice })}
+          onLookAtTable={() => setPullSixOpen(false)}
+        />
+      )}
     </section>
   );
 };

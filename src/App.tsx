@@ -281,7 +281,7 @@ export const App: React.FC = () => {
       case 'PULL_ROLL':
         return tr('Eseguire il Pull (Difesa)', 'Throw the pull (defense)');
       case 'PULL_6_CHOICE':
-        return tr('Scegliere Opzione A o B sul Pull (Difesa)', 'Choose how to use the pull (defense)');
+        return tr('Scegliere come usare il Pull (Difesa)', 'Choose how to use the pull (defense)');
       case 'PULL_6_CATCH_ROLL':
         return tr('Ricevere il Pull (Attacco)', 'Catch the pull (offense)');
       case 'OFFENSE_PLAY':
