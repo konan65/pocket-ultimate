@@ -3,6 +3,41 @@ import type { ConnectionStatus, GameTransport, NetworkMessage } from './types';
 
 const ROOM_PREFIX = 'pocket-ultimate-room-';
 
+const CONNECT_TIMEOUT_MS = 15_000;
+const SIGNALING_RETRY_MS = 3_000;
+const GUEST_ID_KEY = 'pocket-ultimate-guest-id';
+
+/** Errors of the signaling server only: an already open match can go on without it. */
+const SIGNALING_ERRORS = new Set(['network', 'server-error', 'socket-error', 'socket-closed']);
+
+/** Stable id for this tab, so the host recognises the same guest coming back. */
+function getGuestId(): string {
+  const fresh = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try {
+    const stored = sessionStorage.getItem(GUEST_ID_KEY);
+    if (stored) return stored;
+    sessionStorage.setItem(GUEST_ID_KEY, fresh);
+  } catch {
+    // Storage blocked: the id simply lasts for this connection
+  }
+  return fresh;
+}
+
+function describePeerError(err: { type?: string; message: string }, code: string): string {
+  switch (err.type) {
+    case 'peer-unavailable':
+      return `La stanza ${code} non esiste o l’avversario non è collegato.`;
+    case 'unavailable-id':
+      return 'Codice stanza già in uso: crea una nuova stanza.';
+    case 'browser-incompatible':
+      return 'Questo browser non supporta il gioco online.';
+    default:
+      return SIGNALING_ERRORS.has(err.type ?? '')
+        ? 'Server di collegamento non raggiungibile. Controlla la connessione e riprova.'
+        : `Errore di connessione: ${err.message}`;
+  }
+}
+
 export function generateRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = '';
@@ -34,6 +69,9 @@ export class PeerGameTransport implements GameTransport {
   private _roomCode: string | null = null;
   private _error: string | null = null;
   private callbacks: PeerTransportCallbacks;
+  private guestId: string | null = null;
+  private connectTimer: number | undefined;
+  private retryTimer: number | undefined;
 
   constructor(callbacks: PeerTransportCallbacks) {
     this.callbacks = callbacks;
@@ -66,21 +104,38 @@ export class PeerGameTransport implements GameTransport {
     const peer = new Peer(toPeerId(code));
     this.peer = peer;
 
+    let opened = false;
     peer.on('open', () => {
-      this.setStatus('waiting_guest');
+      // Also fires after a signaling reconnect: don't disturb a running match
+      if (!opened) this.setStatus('waiting_guest');
+      opened = true;
     });
 
     peer.on('connection', (conn) => {
-      // Only accept one opponent in the room
-      if (this.conn && this.conn.open) {
+      const guestId = (conn.metadata as { guestId?: string } | undefined)?.guestId ?? null;
+      const previous = this.conn;
+      if (previous?.open && (guestId === null || guestId !== this.guestId)) {
+        // Only one opponent per room, unless it is the same guest coming back
         conn.close();
         return;
       }
+      this.guestId = guestId;
       this.attachConnection(conn);
+      previous?.close();
     });
 
     peer.on('error', (err) => {
-      this.setStatus('error', `Errore WebRTC host: ${err.message}`);
+      if (this.conn?.open || (opened && SIGNALING_ERRORS.has(err.type))) return;
+      this.setStatus('error', describePeerError(err, code));
+    });
+
+    // Keep the room reachable, so that a dropped guest can find it again
+    peer.on('disconnected', () => {
+      if (!opened) return;
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = window.setTimeout(() => {
+        if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+      }, SIGNALING_RETRY_MS);
     });
 
     return code;
@@ -100,13 +155,24 @@ export class PeerGameTransport implements GameTransport {
     const peer = new Peer();
     this.peer = peer;
 
+    this.connectTimer = window.setTimeout(() => {
+      if (this.peer === peer && !this.conn?.open) {
+        this.setStatus('error', `Nessuna risposta dalla stanza ${code}. Riprova.`);
+      }
+    }, CONNECT_TIMEOUT_MS);
+
     peer.on('open', () => {
-      const conn = peer.connect(toPeerId(code), { reliable: true });
+      const conn = peer.connect(toPeerId(code), {
+        reliable: true,
+        metadata: { guestId: getGuestId() },
+      });
       this.attachConnection(conn);
     });
 
     peer.on('error', (err) => {
-      this.setStatus('error', `Impossibile connettersi alla stanza ${code}: ${err.message}`);
+      if (this.conn?.open) return;
+      window.clearTimeout(this.connectTimer);
+      this.setStatus('error', describePeerError(err, code));
     });
   }
 
@@ -114,20 +180,25 @@ export class PeerGameTransport implements GameTransport {
     this.conn = conn;
 
     conn.on('open', () => {
+      if (this.conn !== conn) return;
+      window.clearTimeout(this.connectTimer);
       this.setStatus('connected');
     });
 
     conn.on('data', (data) => {
+      if (this.conn !== conn) return;
       if (data && typeof data === 'object' && 'type' in data) {
         this.callbacks.onMessage(data as NetworkMessage);
       }
     });
 
     conn.on('close', () => {
+      if (this.conn !== conn) return;
       this.setStatus('disconnected', 'L’avversario si è disconnesso.');
     });
 
     conn.on('error', (err) => {
+      if (this.conn !== conn) return;
       this.setStatus('error', `Errore connessione: ${err.message}`);
     });
   }
@@ -139,14 +210,14 @@ export class PeerGameTransport implements GameTransport {
   }
 
   close(): void {
-    if (this.conn) {
-      this.conn.close();
-      this.conn = null;
-    }
-    if (this.peer) {
-      this.peer.destroy();
-      this.peer = null;
-    }
+    window.clearTimeout(this.connectTimer);
+    window.clearTimeout(this.retryTimer);
+    // Detach first: 'close' events of a connection we drop on purpose must be ignored
+    const { conn, peer } = this;
+    this.conn = null;
+    this.peer = null;
+    conn?.close();
+    peer?.destroy();
     this._status = 'idle';
     this._error = null;
   }

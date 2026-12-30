@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+/* Small phones, or browser bars eating the screen */
+@custom-variant low (@media (orientation: portrait) and (max-height: 620px));
+
+/* Phones held sideways: very little height, plenty of width */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
+
+button {
+  touch-action: manipulation;
+}
+
+/* One screen tall, following the browser bars and clear of notch and home indicator */
+.game-screen {
+  height: 100vh;
+  height: 100dvh;
+  padding: max(0.375rem, env(safe-area-inset-top)) max(0.625rem, env(safe-area-inset-right))
+    max(0.625rem, env(safe-area-inset-bottom)) max(0.625rem, env(safe-area-inset-left));
+}
+
 @keyframes shimmer-arrows {
   0% {
     opacity: 0.35;
@@ -40,4 +58,13 @@
 
 .animate-pulse-ring {
   animation: pulse-ring 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

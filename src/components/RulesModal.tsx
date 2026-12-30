@@ -9,7 +9,7 @@ interface RulesModalProps {
 export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
+      <div className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div>
             <h2 className="text-lg font-black text-white sm:text-xl">
@@ -22,7 +22,8 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="Chiudi regolamento"
+            className="-mr-2 rounded-lg p-3 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -52,7 +53,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
               <li><strong>Dado 3, 4 o 5:</strong> l’attacco parte nella propria End Zone.</li>
               <li>
                 <strong>Dado 6 (Pull perfetto):</strong> la difesa sceglie tra:
-                <ul className="mt-1 list-circle space-y-0.5 pl-5">
+                <ul className="mt-1 list-[circle] space-y-0.5 pl-5">
                   <li><strong>Opzione A:</strong> l’attacco parte nella propria End Zone ma <em>intrappolato</em> (Sideline Trap).</li>
                   <li><strong>Opzione B:</strong> l’attacco tira d6: con <strong>1 o 2</strong> droppa il Pull (turnover nella metà difensiva dell’altro!), con <strong>3–6</strong> parte al centro della propria End Zone.</li>
                 </ul>

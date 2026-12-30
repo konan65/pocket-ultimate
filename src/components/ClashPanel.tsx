@@ -1,0 +1,157 @@
+import React from 'react';
+import { motion } from 'framer-motion';
+import { Trophy } from 'lucide-react';
+import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
+import { getClashDifficulty, otherPlayer, toRelZone } from '../engine/engine';
+import type {
+  CardTypeId,
+  DefenseCardId,
+  LastClash,
+  LastResolution,
+  OffenseCardId,
+  PublicPlayerView,
+} from '../engine/types';
+import type { TeamConfig } from '../teams';
+import { CardArt } from './CardArt';
+import { Die3D } from './Die3D';
+import { withTeamNames, type TeamPair } from './gameText';
+
+const OUTCOME_STYLE: Record<LastResolution['outcome'], string> = {
+  complete: 'bg-emerald-500/15 text-emerald-100',
+  score: 'bg-amber-500/20 text-amber-100',
+  turnover: 'bg-rose-500/15 text-rose-100',
+  cancelled: 'bg-sky-500/15 text-sky-100',
+  pull: 'bg-indigo-500/20 text-indigo-100',
+  info: 'bg-slate-800/80 text-slate-100',
+};
+
+const STAMP_STYLE: Record<LastClash['outcome'], string> = {
+  complete: 'bg-emerald-400 text-slate-950',
+  score: 'bg-amber-400 text-slate-950',
+  turnover: 'bg-rose-600 text-white',
+  cancelled: 'bg-sky-400 text-slate-950',
+};
+
+const TableCard: React.FC<{
+  cardId: CardTypeId | null;
+  deck: 'offense' | 'defense';
+  team: TeamConfig;
+  placeholder: string;
+}> = ({ cardId, deck, team, placeholder }) => {
+  const tone = deck === 'offense' ? 'border-rose-600' : 'border-blue-600';
+  if (!cardId) {
+    return (
+      <div
+        className={`flex h-14 min-w-0 items-center justify-center rounded-lg border-2 border-dashed ${tone} px-2 text-center text-xs text-slate-300 opacity-70 low:h-10 short:h-11`}
+      >
+        {placeholder}
+      </div>
+    );
+  }
+  const name =
+    deck === 'offense'
+      ? OFFENSE_CARDS[cardId as OffenseCardId].name
+      : DEFENSE_CARDS[cardId as DefenseCardId].name;
+  return (
+    <motion.div
+      key={cardId}
+      initial={{ y: deck === 'offense' ? 12 : -12, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      className={`flex h-14 min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} bg-white pr-1.5 low:h-10 short:h-11`}
+    >
+      <CardArt cardId={cardId} deck={deck} team={team} bare className="h-full w-16 shrink-0" />
+      <span className="min-w-0 text-xs leading-tight font-extrabold text-slate-900 sm:text-sm">
+        {name}
+      </span>
+    </motion.div>
+  );
+};
+
+interface ClashPanelProps {
+  view: PublicPlayerView;
+  teams: TeamPair;
+}
+
+/** What is on the table: last event plus the two cards facing each other. */
+export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams }) => {
+  const last = view.lastResolution;
+
+  if (view.phase === 'GAME_OVER' && view.winner !== null) {
+    return (
+      <section className="shrink-0 rounded-xl bg-amber-500/15 p-3 text-center" aria-live="polite">
+        <Trophy className="mx-auto mb-1 h-8 w-8 text-amber-300" />
+        <h2 className="text-lg leading-tight font-black text-white">
+          {teams[view.winner].name} vince la partita!
+        </h2>
+        <p className="mt-1 text-sm text-slate-200">
+          {view.scores[0]} - {view.scores[1]} ·{' '}
+          {view.winner === view.myIndex ? 'Grande vittoria!' : 'Bella partita, Spirit of the Game!'}
+        </p>
+      </section>
+    );
+  }
+
+  // Between clashes the resolved cards stay on the table, so nobody misses what was played
+  const pendingOffense = view.pendingOffenseCard?.typeId ?? null;
+  const pendingDefense = view.pendingDefenseCard?.typeId ?? null;
+  const resolved = pendingOffense ? null : view.lastClash;
+  const thrower = resolved?.attacker ?? view.attacker;
+  const clash =
+    view.phase === 'OFFENSE_ROLL' && pendingOffense && pendingDefense
+      ? getClashDifficulty(pendingOffense, pendingDefense, toRelZone(view.discZone, view.attacker))
+      : null;
+  const roll = view.lastRollEvent;
+
+  return (
+    <section className="shrink-0 space-y-1.5">
+      {last && (
+        <div
+          aria-live="polite"
+          className={`flex min-h-14 items-center gap-3 overflow-hidden rounded-lg px-2.5 py-1.5 low:min-h-12 low:py-0.5 short:min-h-11 short:py-0.5 ${OUTCOME_STYLE[last.outcome]}`}
+        >
+          {roll && last.roll === roll.value && (
+            <Die3D
+              value={roll.value}
+              rollSeq={roll.seq}
+              size={42}
+              highlight={roll.success === undefined ? 'neutral' : roll.success ? 'success' : 'fail'}
+            />
+          )}
+          <div className="min-w-0">
+            <p className="text-sm leading-tight font-extrabold">{withTeamNames(last.title, teams)}</p>
+            <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-90">
+              {clash
+                ? `SC ${clash.sc} + DC ${clash.dc} = serve ${clash.needed}+. Con 1 è Handblock.`
+                : withTeamNames(last.detail, teams)}
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="relative grid grid-cols-2 gap-1.5">
+        <TableCard
+          cardId={pendingOffense ?? resolved?.offenseCard ?? null}
+          deck="offense"
+          team={teams[thrower]}
+          placeholder="Carta attacco"
+        />
+        <TableCard
+          cardId={pendingOffense ? pendingDefense : (resolved?.defenseCard ?? null)}
+          deck="defense"
+          team={teams[otherPlayer(thrower)]}
+          placeholder={resolved ? 'Nessuna difesa' : 'Carta difesa'}
+        />
+        {resolved && (
+          <motion.span
+            key={resolved.seq}
+            initial={{ scale: 1.5, opacity: 0, rotate: -14 }}
+            animate={{ scale: 1, opacity: 1, rotate: -4 }}
+            className={`pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-md px-2 py-0.5 text-[11px] font-black whitespace-nowrap shadow-lg ${STAMP_STYLE[resolved.outcome]}`}
+          >
+            {resolved.badge}
+          </motion.span>
+        )}
+      </div>
+    </section>
+  );
+};

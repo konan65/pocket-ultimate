@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Shield, Swords } from 'lucide-react';
-import { OFFENSE_CARDS } from './engine/cards';
-import { toRelZone } from './engine/engine';
-import type { PlayerIndex } from './engine/types';
+import {
+  getActingPlayer,
+  isDefenseCardPlayable,
+  isOffenseCardPlayable,
+  toRelZone,
+} from './engine/engine';
 import { ActionLog } from './components/ActionLog';
 import { ClashArena } from './components/ClashArena';
 import { DiscardModal } from './components/DiscardModal';
@@ -12,11 +15,14 @@ import { Footer } from './components/Footer';
 import { GameCard } from './components/GameCard';
 import { HotseatGate } from './components/HotseatGate';
 import { Lobby } from './components/Lobby';
+import { ConnectionLostDialog, LeaveDialog } from './components/MatchDialogs';
+import { MobileTable } from './components/MobileTable';
 import { RulesModal } from './components/RulesModal';
 import { Scoreboard } from './components/Scoreboard';
 import { TurnBanner } from './components/TurnBanner';
 import { useGameController } from './network/useGameController';
 import { getTeamById } from './teams';
+import { useMediaQuery } from './useMediaQuery';
 import { soundEffects } from './utils/sound';
 
 export const App: React.FC = () => {
@@ -34,12 +40,17 @@ export const App: React.FC = () => {
     dispatchAction,
     requestRematch,
     leaveMatch,
+    onlineStarted,
+    reconnect,
+    clearError,
   } = useGameController();
 
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [discardsOpen, setDiscardsOpen] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [muted, setMuted] = useState(false);
+  const isDesktop = useMediaQuery('(min-width: 1024px) and (min-height: 501px)');
   const [handTab, setHandTab] = useState<'offense' | 'defense'>('offense');
 
   const lastRollSeqRef = useRef<number>(0);
@@ -105,11 +116,16 @@ export const App: React.FC = () => {
     soundEffects.setMuted(next);
   };
 
-  // Show Lobby if no active match or online connection hasn't synced yet
+  const leaveToLobby = () => {
+    setConfirmLeave(false);
+    leaveMatch();
+  };
+
+  // Online matches reach the table once both players are in, and stay there if one drops
   const inActiveTable =
     match !== null &&
     view !== null &&
-    (match.mode !== 'online' || connStatus === 'connected' || view.phase === 'GAME_OVER');
+    (match.mode !== 'online' || onlineStarted);
 
   if (!inActiveTable || !match || !view) {
     return (
@@ -119,6 +135,7 @@ export const App: React.FC = () => {
             connStatus={connStatus}
             connError={connError}
             roomCode={roomCode}
+            isJoining={match?.role === 'guest'}
             onStartCpu={(limit, teamIds) => startLocalOrCpuGame('cpu', limit, teamIds)}
             onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
             onCreateOnline={createOnlineRoom}
@@ -138,21 +155,7 @@ export const App: React.FC = () => {
   const isMyOffensePlay = view.phase === 'OFFENSE_PLAY' && view.attacker === me;
   const isMyDefensePlay = view.phase === 'DEFENSE_PLAY' && view.defender === me;
 
-  const actingPlayer: PlayerIndex | null = (() => {
-    switch (view.phase) {
-      case 'PULL_ROLL':
-      case 'PULL_6_CHOICE':
-      case 'DEFENSE_PLAY':
-        return view.defender;
-      case 'PULL_6_CATCH_ROLL':
-      case 'OFFENSE_PLAY':
-      case 'OFFENSE_ROLL':
-        return view.attacker;
-      case 'GAME_OVER':
-        return null;
-    }
-  })();
-
+  const actingPlayer = getActingPlayer(view);
   const isCpuWaiting = match.mode === 'cpu' && actingPlayer === 1;
 
   const actingRoleLabel = (() => {
@@ -174,10 +177,15 @@ export const App: React.FC = () => {
     }
   })();
 
+  const isOver = actingPlayer === null;
+  const offline = match.mode === 'online' && connStatus !== 'connected' && !isOver;
+  const requestLeave = () => (isOver ? leaveToLobby() : setConfirmLeave(true));
+
   const showingOffenseTab = handTab === 'offense';
 
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
+      {isDesktop ? (
       <div className="mx-auto w-full max-w-6xl flex-1 space-y-3.5 px-3 py-3.5 sm:px-5 sm:py-5">
         <Scoreboard
           view={view}
@@ -191,7 +199,7 @@ export const App: React.FC = () => {
           onOpenDiscards={() => setDiscardsOpen(true)}
           onOpenRules={() => setRulesOpen(true)}
           onToggleLog={() => setLogOpen((v) => !v)}
-          onLeave={leaveMatch}
+          onLeave={requestLeave}
         />
 
         {connError && (
@@ -314,8 +322,8 @@ export const App: React.FC = () => {
           {showingOffenseTab ? (
             <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
               {view.myHand.offense.map((card) => {
-                const isBreak = OFFENSE_CARDS[card.typeId].isBreakMark;
-                const canPlay = isMyOffensePlay && (!view.trapped || isBreak);
+                const canPlay =
+                  isMyOffensePlay && isOffenseCardPlayable(card.typeId, view.trapped);
                 return (
                   <GameCard
                     key={card.uid}
@@ -343,10 +351,8 @@ export const App: React.FC = () => {
           ) : (
             <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
               {view.myHand.defense.map((card) => {
-                const allowedInFreeThrow =
-                  card.typeId === 'layout_d' || card.typeId === 'travel';
                 const canPlay =
-                  isMyDefensePlay && (!view.isFreeThrowClash || allowedInFreeThrow);
+                  isMyDefensePlay && isDefenseCardPlayable(card.typeId, view.isFreeThrowClash);
                 return (
                   <GameCard
                     key={card.uid}
@@ -373,6 +379,38 @@ export const App: React.FC = () => {
           )}
         </section>
       </div>
+      ) : (
+        <MobileTable
+          view={view}
+          teams={teams}
+          offline={offline}
+          error={offline ? null : connError}
+          muted={muted}
+          onAction={dispatchAction}
+          onRematch={requestRematch}
+          onBackToLobby={leaveToLobby}
+          onDismissError={clearError}
+          onToggleMute={handleToggleMute}
+          onOpenDiscards={() => setDiscardsOpen(true)}
+          onOpenLog={() => setLogOpen(true)}
+          onOpenRules={() => setRulesOpen(true)}
+          onLeave={requestLeave}
+        />
+      )}
+
+      {offline && !confirmLeave && (
+        <ConnectionLostDialog
+          isGuest={match.role === 'guest'}
+          connecting={connStatus === 'connecting'}
+          error={connError}
+          roomCode={roomCode}
+          onReconnect={reconnect}
+          onLeave={requestLeave}
+        />
+      )}
+      {confirmLeave && (
+        <LeaveDialog onLeave={leaveToLobby} onStay={() => setConfirmLeave(false)} />
+      )}
 
       {match.mode === 'local' && hotseatLocked && view.phase !== 'GAME_OVER' && (
         <HotseatGate
@@ -394,9 +432,9 @@ export const App: React.FC = () => {
 
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
       {logOpen && (
-        <ActionLog entries={view.log} onClose={() => setLogOpen(false)} />
+        <ActionLog entries={view.log} teams={teams} onClose={() => setLogOpen(false)} />
       )}
-      <Footer />
+      {isDesktop && <Footer />}
     </div>
   );
 };

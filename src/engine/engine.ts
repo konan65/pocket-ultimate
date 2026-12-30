@@ -50,6 +50,59 @@ export function fromRelZone(relZone: RelativeZone, attacker: PlayerIndex): Field
   return (attacker === 0 ? relZone : 3 - relZone) as FieldZone;
 }
 
+/** Player expected to act in the current phase, or null when the match is over. */
+export function getActingPlayer(
+  state: Pick<GameState, 'phase' | 'attacker' | 'defender'>,
+): PlayerIndex | null {
+  switch (state.phase) {
+    case 'PULL_ROLL':
+    case 'PULL_6_CHOICE':
+    case 'DEFENSE_PLAY':
+      return state.defender;
+    case 'PULL_6_CATCH_ROLL':
+    case 'OFFENSE_PLAY':
+    case 'OFFENSE_ROLL':
+      return state.attacker;
+    case 'GAME_OVER':
+      return null;
+  }
+}
+
+/** Relative zone where a throw lands if it is completed. */
+export function getTargetRelZone(
+  cardId: OffenseCardId,
+  currentRelZone: RelativeZone,
+): RelativeZone {
+  return OFFENSE_CARDS[cardId].advance === 'end_zone'
+    ? 3
+    : (Math.min(3, currentRelZone + 1) as RelativeZone);
+}
+
+/** Skill + defense coefficients of a clash and the resulting minimum die roll. */
+export function getClashDifficulty(
+  offenseId: OffenseCardId,
+  defenseId: DefenseCardId,
+  relZone: RelativeZone,
+): { sc: number; dc: number; needed: number } {
+  const defDef = DEFENSE_CARDS[defenseId];
+  const sc = getOffenseSkillCoefficient(offenseId, relZone);
+  const dc = defDef.effectiveAgainst.includes(offenseId) ? (defDef.dc ?? 0) : 0;
+  return { sc, dc, needed: sc + dc };
+}
+
+/** While trapped on the sideline only Break throws are allowed. */
+export function isOffenseCardPlayable(cardId: OffenseCardId, trapped: boolean): boolean {
+  return !trapped || OFFENSE_CARDS[cardId].isBreakMark;
+}
+
+/** Against a Free Throw only Layout D and Travel are allowed. */
+export function isDefenseCardPlayable(
+  cardId: DefenseCardId,
+  isFreeThrowClash: boolean,
+): boolean {
+  return !isFreeThrowClash || cardId === 'layout_d' || cardId === 'travel';
+}
+
 function drawFromSeparateDeck<T extends CardTypeId>(
   deck: CardInstance<T>[],
   discard: CardInstance<T>[],
@@ -187,22 +240,16 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
 
 export function getPlayableOffenseCardUids(state: GameState): string[] {
   if (state.phase !== 'OFFENSE_PLAY') return [];
-  const hand = state.hands[state.attacker].offense;
-  if (state.trapped) {
-    return hand.filter((c) => OFFENSE_CARDS[c.typeId].isBreakMark).map((c) => c.uid);
-  }
-  return hand.map((c) => c.uid);
+  return state.hands[state.attacker].offense
+    .filter((c) => isOffenseCardPlayable(c.typeId, state.trapped))
+    .map((c) => c.uid);
 }
 
 export function getPlayableDefenseCardUids(state: GameState): string[] {
   if (state.phase !== 'DEFENSE_PLAY') return [];
-  const hand = state.hands[state.defender].defense;
-  if (state.isFreeThrowClash) {
-    return hand
-      .filter((c) => c.typeId === 'layout_d' || c.typeId === 'travel')
-      .map((c) => c.uid);
-  }
-  return hand.map((c) => c.uid);
+  return state.hands[state.defender].defense
+    .filter((c) => isDefenseCardPlayable(c.typeId, state.isFreeThrowClash))
+    .map((c) => c.uid);
 }
 
 function zoneLabelForAttacker(relZone: RelativeZone): string {
@@ -245,16 +292,8 @@ function computeClashCoefficients(
   defCardId: DefenseCardId | null,
   relZone: RelativeZone,
 ): { sc: number; dc: number } {
-  const sc = getOffenseSkillCoefficient(offCardId, relZone);
-  if (!defCardId) return { sc, dc: 0 };
-  const defDef = DEFENSE_CARDS[defCardId];
-  const isMatch = defDef.effectiveAgainst.includes(offCardId);
-  const dc =
-    defCardId === 'reset' || defCardId === 'sideline_trap'
-      ? 0
-      : isMatch && defDef.dc !== null
-        ? defDef.dc
-        : 0;
+  if (!defCardId) return { sc: getOffenseSkillCoefficient(offCardId, relZone), dc: 0 };
+  const { sc, dc } = getClashDifficulty(offCardId, defCardId, relZone);
   return { sc, dc };
 }
 
@@ -562,10 +601,7 @@ function resolveCompletedThrow(
 ): GameState {
   const offDef = OFFENSE_CARDS[offCard.typeId];
   const currentRel = toRelZone(inputState.discZone, inputState.attacker);
-  const targetRel: RelativeZone =
-    offDef.advance === 'end_zone'
-      ? 3
-      : (Math.min(3, currentRel + 1) as RelativeZone);
+  const targetRel = getTargetRelZone(offCard.typeId, currentRel);
 
   let state = discardPendingCards(inputState, offCard, defCard);
 
@@ -846,7 +882,7 @@ export function applyAction(
 
       const card = hand[cardIndex];
       const def = OFFENSE_CARDS[card.typeId];
-      if (inputState.trapped && !def.isBreakMark) {
+      if (!isOffenseCardPlayable(card.typeId, inputState.trapped)) {
         throw new Error('Sei in Sideline Trap: puoi giocare solo una carta Break!');
       }
 
@@ -942,11 +978,7 @@ export function applyAction(
         throw new Error('Carta difesa non trovata in mano.');
       }
 
-      if (
-        inputState.isFreeThrowClash &&
-        defCard.typeId !== 'layout_d' &&
-        defCard.typeId !== 'travel'
-      ) {
+      if (!isDefenseCardPlayable(defCard.typeId, inputState.isFreeThrowClash)) {
         throw new Error('Contro un Free Throw puoi giocare solo Layout D o Travel!');
       }
 
@@ -1025,10 +1057,7 @@ export function applyAction(
       // 2. Layout D: automatic interception in the target zone (works on Free Throw too)
       if (defCard.typeId === 'layout_d') {
         const currentRel = toRelZone(state.discZone, state.attacker);
-        const targetRel: RelativeZone =
-          offDef.advance === 'end_zone'
-            ? 3
-            : (Math.min(3, currentRel + 1) as RelativeZone);
+        const targetRel = getTargetRelZone(offCard.typeId, currentRel);
         const turnoverZone = fromRelZone(targetRel, state.attacker);
         state = discardPendingCards(state, offCard, defCard);
         return handleTurnover(
@@ -1116,15 +1145,11 @@ export function applyAction(
 
       // 6. Standard resolution (or Reset vs Break/Huck, or Sideline Trap)
       const relZone = toRelZone(state.discZone, state.attacker);
-      const sc = getOffenseSkillCoefficient(offCard.typeId, relZone);
-      const isMatch = defDef.effectiveAgainst.includes(offCard.typeId);
-      const dc =
-        defCard.typeId === 'reset' || defCard.typeId === 'sideline_trap'
-          ? 0
-          : isMatch && defDef.dc !== null
-            ? defDef.dc
-            : 0;
-      const neededRoll = sc + dc;
+      const { sc, dc, needed: neededRoll } = getClashDifficulty(
+        offCard.typeId,
+        defCard.typeId,
+        relZone,
+      );
 
       if (neededRoll === 0) {
         return resolveCompletedThrow(state, offCard, defCard, rng, 0, 0);
@@ -1197,10 +1222,7 @@ export function applyAction(
 
       // Incomplete pass (turnover)
       const currentRel = toRelZone(inputState.discZone, inputState.attacker);
-      const targetRel: RelativeZone =
-        offDef.advance === 'end_zone'
-          ? 3
-          : (Math.min(3, currentRel + 1) as RelativeZone);
+      const targetRel = getTargetRelZone(offCard.typeId, currentRel);
 
       const stateAfterDiscard = discardPendingCards(
         { ...inputState, ...rollUpdate },

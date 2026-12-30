@@ -7,6 +7,8 @@ interface CardArtProps {
   deck: 'offense' | 'defense';
   team: TeamConfig;
   className?: string;
+  /** No frame and no team tag, for the small mobile cards */
+  bare?: boolean;
 }
 
 type ArtStage = 'team' | 'default' | 'svg';
@@ -16,7 +18,9 @@ export const CardArt: React.FC<CardArtProps> = ({
   deck,
   team,
   className = '',
+  bare = false,
 }) => {
+  const frame = bare ? '' : 'rounded-lg border border-slate-300';
   const teamCustomSrc = team.cardArt?.[cardId];
   const defaultPhotoSrc = `./cards/default/${cardId}.jpg`;
 
@@ -38,11 +42,11 @@ export const CardArt: React.FC<CardArtProps> = ({
   if (activeSrc) {
     return (
       <div
-        className={`relative overflow-hidden rounded-lg border border-slate-300 bg-slate-200 shadow-inner ${className}`}
+        className={`relative overflow-hidden bg-slate-200 ${frame} ${className}`}
       >
         <img
           src={activeSrc}
-          alt={cardId}
+          alt=""
           loading="lazy"
           className="h-full w-full object-cover"
           onError={() => {
@@ -50,6 +54,7 @@ export const CardArt: React.FC<CardArtProps> = ({
             else setStage('svg');
           }}
         />
+        {!bare && (
         <span
           className="absolute bottom-1 right-1 rounded px-1.5 py-0.5 text-[8px] font-black tracking-wider text-white uppercase shadow"
           style={{
@@ -58,18 +63,20 @@ export const CardArt: React.FC<CardArtProps> = ({
         >
           {team.shortName}
         </span>
+        )}
       </div>
     );
   }
 
   return (
     <div
-      className={`relative overflow-hidden rounded-lg border border-slate-300 ${className}`}
+      className={`relative overflow-hidden ${frame} ${className}`}
       style={{
         background: `linear-gradient(145deg, ${team.colors.secondary} 0%, ${team.colors.primary}55 100%)`,
       }}
     >
       <FallbackCardSvg cardId={cardId} deck={deck} team={team} />
+      {!bare && (
       <span
         className="absolute bottom-1 right-1 rounded px-1.5 py-0.5 text-[8px] font-black tracking-wider uppercase shadow"
         style={{
@@ -79,6 +86,7 @@ export const CardArt: React.FC<CardArtProps> = ({
       >
         {team.shortName}
       </span>
+      )}
     </div>
   );
 };

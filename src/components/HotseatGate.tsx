@@ -14,7 +14,7 @@ export const HotseatGate: React.FC<HotseatGateProps> = ({
   onUnlock,
 }) => {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/95 p-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950 p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center shadow-2xl">
         <div
           className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg"

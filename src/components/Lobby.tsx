@@ -7,6 +7,7 @@ import {
   Disc,
   Globe,
   Loader2,
+  Share2,
   Users,
 } from 'lucide-react';
 import type { ConnectionStatus, GameMode } from '../network/types';
@@ -16,6 +17,8 @@ interface LobbyProps {
   connStatus: ConnectionStatus;
   connError: string | null;
   roomCode: string | null;
+  /** True while entering someone else's room, false while hosting */
+  isJoining: boolean;
   onStartCpu: (scoreLimit: number, teamIds: [string, string]) => void;
   onStartLocal: (scoreLimit: number, teamIds: [string, string]) => void;
   onCreateOnline: (scoreLimit: number, hostTeamId: string) => void;
@@ -30,6 +33,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   connStatus,
   connError,
   roomCode,
+  isJoining,
   onStartCpu,
   onStartLocal,
   onCreateOnline,
@@ -69,6 +73,20 @@ export const Lobby: React.FC<LobbyProps> = ({
     }
   };
 
+  // On phones the system sheet sends the invite straight to WhatsApp & co.
+  const canShare = typeof navigator.share === 'function';
+  const shareInvite = async () => {
+    try {
+      await navigator.share({
+        title: 'Pocket Ultimate',
+        text: `Ti sfido a Pocket Ultimate! Stanza ${roomCode}`,
+        url: inviteUrl,
+      });
+    } catch {
+      // Share sheet closed by the user
+    }
+  };
+
   const renderTeamPicker = (
     label: string,
     selectedId: string,
@@ -78,7 +96,7 @@ export const Lobby: React.FC<LobbyProps> = ({
       <label className="text-xs font-bold tracking-wider text-slate-400 uppercase">
         {label}
       </label>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         {TEAMS.map((team: TeamConfig) => {
           const active = team.id === selectedId;
           return (
@@ -109,7 +127,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 </div>
               )}
               <div className="min-w-0">
-                <div className="truncate text-xs font-extrabold text-white">
+                <div className="text-xs leading-tight font-extrabold text-white">
                   {team.name}
                 </div>
                 <div className="truncate text-[10px] text-slate-400">
@@ -123,7 +141,7 @@ export const Lobby: React.FC<LobbyProps> = ({
     </div>
   );
 
-  const isWaitingHost =
+  const isWaiting =
     mode === 'online' &&
     roomCode !== null &&
     (connStatus === 'connecting' || connStatus === 'waiting_guest');
@@ -135,7 +153,7 @@ export const Lobby: React.FC<LobbyProps> = ({
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-amber-500 text-white shadow-lg">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-amber-500 text-white shadow-lg">
               <Disc className="h-7 w-7" />
             </div>
             <div>
@@ -252,7 +270,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </button>
           )}
 
-          {mode === 'online' && !isWaitingHost && (
+          {mode === 'online' && !isWaiting && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
                 <h3 className="text-sm font-extrabold text-white">
@@ -283,7 +301,12 @@ export const Lobby: React.FC<LobbyProps> = ({
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     placeholder="PU-XXXX"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold tracking-wider text-white uppercase placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                    aria-label="Codice stanza"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-base font-bold tracking-wider text-white uppercase placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -298,7 +321,23 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
           )}
 
-          {isWaitingHost && (
+          {isWaiting && isJoining && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4">
+              <span className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-300">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Entro nella stanza {roomCode}
+              </span>
+              <button
+                type="button"
+                onClick={onCancelOnline}
+                className="h-11 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200"
+              >
+                Annulla
+              </button>
+            </div>
+          )}
+
+          {isWaiting && !isJoining && (
             <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-center">
               <div className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-300">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -311,10 +350,20 @@ export const Lobby: React.FC<LobbyProps> = ({
                 <code className="max-w-full truncate rounded-lg bg-slate-950 px-3 py-1.5 text-xs text-slate-200">
                   {inviteUrl}
                 </code>
+                {canShare && (
+                  <button
+                    type="button"
+                    onClick={shareInvite}
+                    className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-amber-400 px-4 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    Invita
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={copyInvite}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-amber-300"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-amber-400/60 px-4 text-sm font-extrabold text-amber-200 hover:bg-amber-400/15"
                 >
                   {copied ? (
                     <>
@@ -331,7 +380,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 <button
                   type="button"
                   onClick={onCancelOnline}
-                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-700"
+                  className="h-11 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700"
                 >
                   Annulla
                 </button>

@@ -1,0 +1,84 @@
+import React from 'react';
+import { Layers, Menu, WifiOff } from 'lucide-react';
+import type { PlayerIndex, PublicPlayerView } from '../engine/types';
+import type { TeamPair } from './gameText';
+
+interface MobileScoreboardProps {
+  view: PublicPlayerView;
+  teams: TeamPair;
+  offline: boolean;
+  onOpenDiscards: () => void;
+  onOpenMenu: () => void;
+}
+
+export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
+  view,
+  teams,
+  offline,
+  onOpenDiscards,
+  onOpenMenu,
+}) => {
+  const renderTeam = (idx: PlayerIndex) => {
+    const team = teams[idx];
+    return (
+      <div className={`flex min-w-0 items-center gap-2 ${idx === 1 ? 'flex-row-reverse' : ''}`}>
+        <div className={`shrink-0 rounded-lg ${view.attacker === idx ? 'ring-2 ring-amber-400' : ''}`}>
+          {team.logo ? (
+            <img src={team.logo} alt="" className="h-9 w-9 rounded-lg object-cover" />
+          ) : (
+            <div
+              aria-hidden
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-[11px] font-black text-white"
+              style={{
+                background: `linear-gradient(135deg, ${team.colors.primary}, ${team.colors.secondary})`,
+              }}
+            >
+              {team.shortName}
+            </div>
+          )}
+        </div>
+        <span className="hidden min-w-0 truncate text-sm font-extrabold text-white sm:block">
+          {team.name}
+          {view.myIndex === idx && ' (tu)'}
+        </span>
+        <span
+          className="text-2xl font-black text-white tabular-nums"
+          aria-label={`${team.name}: ${view.scores[idx]}`}
+        >
+          {view.scores[idx]}
+        </span>
+      </div>
+    );
+  };
+
+  const buttonClass =
+    'flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-slate-200 transition hover:bg-slate-800 short:h-10';
+
+  return (
+    <header className="flex h-11 shrink-0 items-center justify-between gap-2 short:h-10">
+      <div className="flex min-w-0 items-center gap-3">
+        {renderTeam(0)}
+        <div className="shrink-0 text-center text-[11px] leading-tight text-slate-300">
+          {offline ? (
+            <WifiOff className="mx-auto h-4 w-4 text-rose-300" aria-label="Connessione persa" />
+          ) : (
+            <>
+              Punto {view.pointNumber}
+              <br />a {view.scoreLimit}
+            </>
+          )}
+        </div>
+        {renderTeam(1)}
+      </div>
+      <nav className="flex shrink-0">
+        <button type="button" onClick={onOpenDiscards} aria-label="Carte già giocate" className={buttonClass}>
+          <Layers className="h-5 w-5 text-amber-300" />
+          {view.offenseDiscardCount + view.defenseDiscardCount}
+        </button>
+        <button type="button" onClick={onOpenMenu} aria-label="Menu" className={buttonClass}>
+          <Menu className="h-6 w-6" />
+        </button>
+      </nav>
+    </header>
+  );
+};

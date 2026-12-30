@@ -3,6 +3,7 @@ import { chooseBotAction } from '../engine/bot';
 import {
   applyAction,
   createInitialGameState,
+  getActingPlayer,
   sanitizeStateForPlayer,
 } from '../engine/engine';
 import type {
@@ -33,6 +34,8 @@ export function useGameController() {
   const [guestView, setGuestView] = useState<PublicPlayerView | null>(null);
   const [localActivePlayer, setLocalActivePlayer] = useState<PlayerIndex>(0);
   const [hotseatLocked, setHotseatLocked] = useState(false);
+  /** Online only: true once both players have been synced at least once. */
+  const [onlineStarted, setOnlineStarted] = useState(false);
 
   const [connStatus, setConnStatus] = useState<ConnectionStatus>('idle');
   const [connError, setConnError] = useState<string | null>(null);
@@ -43,7 +46,6 @@ export function useGameController() {
   const matchRef = useRef<ActiveMatch | null>(null);
   const guestTeamRef = useRef<string>(DEFAULT_TEAM_P2.id);
 
-  hostStateRef.current = hostState;
   matchRef.current = match;
 
   const cleanupTransport = useCallback(() => {
@@ -54,6 +56,7 @@ export function useGameController() {
     setConnStatus('idle');
     setConnError(null);
     setRoomCode(null);
+    setOnlineStarted(false);
   }, []);
 
   useEffect(() => {
@@ -62,20 +65,13 @@ export function useGameController() {
     };
   }, []);
 
-  // Determine whose turn it is to act in a given GameState
-  const getActingPlayer = useCallback((state: GameState): PlayerIndex | null => {
-    switch (state.phase) {
-      case 'PULL_ROLL':
-      case 'PULL_6_CHOICE':
-      case 'DEFENSE_PLAY':
-        return state.defender;
-      case 'PULL_6_CATCH_ROLL':
-      case 'OFFENSE_PLAY':
-      case 'OFFENSE_ROLL':
-        return state.attacker;
-      case 'GAME_OVER':
-        return null;
-    }
+  /**
+   * Updates the authoritative state. The ref is written synchronously so that two
+   * actions received before the next render never work on the same stale state.
+   */
+  const commitHostState = useCallback((next: GameState | null) => {
+    hostStateRef.current = next;
+    setHostState(next);
   }, []);
 
   const syncToGuest = useCallback((nextState: GameState, config: LobbyConfig, isRematch = false) => {
@@ -95,7 +91,8 @@ export function useGameController() {
 
       try {
         const nextState = applyAction(current, action);
-        setHostState(nextState);
+        commitHostState(nextState);
+        setConnError(null);
 
         if (activeMatch.mode === 'online' && activeMatch.role === 'host') {
           syncToGuest(nextState, activeMatch.config);
@@ -113,7 +110,7 @@ export function useGameController() {
         setConnError(msg);
       }
     },
-    [getActingPlayer, localActivePlayer, syncToGuest],
+    [commitHostState, localActivePlayer, syncToGuest],
   );
 
   // CPU auto-turn effect with readable pacing so human sees card play, 3D die, and disc flight
@@ -139,7 +136,7 @@ export function useGameController() {
     }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [match, hostState, getActingPlayer, executeHostAction]);
+  }, [match, hostState, executeHostAction]);
 
   const startLocalOrCpuGame = useCallback(
     (mode: 'cpu' | 'local', scoreLimit: number, teamIds: [string, string]) => {
@@ -152,14 +149,14 @@ export function useGameController() {
         config: { scoreLimit, teamIds },
       };
       setMatch(newMatch);
-      setHostState(initial);
+      commitHostState(initial);
       setGuestView(null);
       const firstActor = getActingPlayer(initial) ?? 0;
       setLocalActivePlayer(firstActor);
       setHotseatLocked(mode === 'local');
       setConnError(null);
     },
-    [cleanupTransport, getActingPlayer],
+    [cleanupTransport, commitHostState],
   );
 
   const createOnlineRoom = useCallback(
@@ -189,8 +186,9 @@ export function useGameController() {
 
             const currentState =
               hostStateRef.current ?? createInitialGameState({ scoreLimit: updatedConfig.scoreLimit });
-            setHostState(currentState);
-            hostStateRef.current = currentState;
+            commitHostState(currentState);
+            setOnlineStarted(true);
+            setConnError(null);
 
             transport.send({
               type: 'SYNC_STATE',
@@ -206,7 +204,7 @@ export function useGameController() {
             const fresh = createInitialGameState({
               scoreLimit: currentMatch.config.scoreLimit,
             });
-            setHostState(fresh);
+            commitHostState(fresh);
             syncToGuest(fresh, currentMatch.config, true);
           }
         },
@@ -224,11 +222,11 @@ export function useGameController() {
         config,
       };
       setMatch(newMatch);
-      setHostState(initial);
+      commitHostState(initial);
       setGuestView(null);
       setConnError(null);
     },
-    [cleanupTransport, executeHostAction, syncToGuest],
+    [cleanupTransport, commitHostState, executeHostAction, syncToGuest],
   );
 
   const joinOnlineRoom = useCallback(
@@ -247,6 +245,7 @@ export function useGameController() {
         onMessage: (msg: NetworkMessage) => {
           if (msg.type === 'SYNC_STATE' || msg.type === 'REMATCH') {
             setGuestView(msg.view);
+            setOnlineStarted(true);
             setMatch({
               mode: 'online',
               role: 'guest',
@@ -272,12 +271,32 @@ export function useGameController() {
           teamIds: [DEFAULT_TEAM_P1.id, guestTeamRef.current],
         },
       });
-      setHostState(null);
+      commitHostState(null);
       setGuestView(null);
       setConnError(null);
     },
-    [cleanupTransport],
+    [cleanupTransport, commitHostState],
   );
+
+  /** Guest only: joins the same room again, keeping the table on screen meanwhile. */
+  const reconnect = useCallback(() => {
+    const transport = transportRef.current;
+    if (matchRef.current?.role !== 'guest' || !transport?.roomCode) return;
+    setConnError(null);
+    transport.joinRoom(transport.roomCode);
+  }, []);
+
+  // Phones suspend background tabs and drop WebRTC: recover when the player comes back.
+  useEffect(() => {
+    if (!onlineStarted) return;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const status = transportRef.current?.status;
+      if (status === 'disconnected' || status === 'error') reconnect();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [onlineStarted, reconnect]);
 
   const dispatchAction = useCallback(
     (action: PlayerAction) => {
@@ -306,7 +325,7 @@ export function useGameController() {
       const fresh = createInitialGameState({
         scoreLimit: activeMatch.config.scoreLimit,
       });
-      setHostState(fresh);
+      commitHostState(fresh);
       syncToGuest(fresh, activeMatch.config, true);
       return;
     }
@@ -314,19 +333,19 @@ export function useGameController() {
     const fresh = createInitialGameState({
       scoreLimit: activeMatch.config.scoreLimit,
     });
-    setHostState(fresh);
+    commitHostState(fresh);
     const firstActor = getActingPlayer(fresh) ?? 0;
     setLocalActivePlayer(firstActor);
     setHotseatLocked(activeMatch.mode === 'local');
-  }, [getActingPlayer, syncToGuest]);
+  }, [commitHostState, syncToGuest]);
 
   const leaveMatch = useCallback(() => {
     cleanupTransport();
     setMatch(null);
-    setHostState(null);
+    commitHostState(null);
     setGuestView(null);
     setHotseatLocked(false);
-  }, [cleanupTransport]);
+  }, [cleanupTransport, commitHostState]);
 
   // Compute the public view to render in the UI
   let view: PublicPlayerView | null = null;
@@ -347,6 +366,8 @@ export function useGameController() {
     connError,
     roomCode,
     hotseatLocked,
+    onlineStarted,
+    reconnect,
     unlockHotseat: () => setHotseatLocked(false),
     startLocalOrCpuGame,
     createOnlineRoom,

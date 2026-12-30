@@ -1,9 +1,11 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import type { ActionLogEntry } from '../engine/types';
+import { withTeamNames, type TeamPair } from './gameText';
 
 interface ActionLogProps {
   entries: ActionLogEntry[];
+  teams: TeamPair;
   onClose: () => void;
 }
 
@@ -17,7 +19,17 @@ const BADGE_STYLE: Record<ActionLogEntry['type'], string> = {
   rule: 'bg-purple-500/20 text-purple-300',
 };
 
-export const ActionLog: React.FC<ActionLogProps> = ({ entries, onClose }) => {
+const TYPE_LABEL: Record<ActionLogEntry['type'], string> = {
+  pull: 'Pull',
+  throw: 'Lancio',
+  defense: 'Difesa',
+  roll: 'Dado',
+  turnover: 'Turnover',
+  score: 'Meta',
+  rule: 'Regola',
+};
+
+export const ActionLog: React.FC<ActionLogProps> = ({ entries, teams, onClose }) => {
   return (
     <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur">
       <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
@@ -27,7 +39,8 @@ export const ActionLog: React.FC<ActionLogProps> = ({ entries, onClose }) => {
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+          aria-label="Chiudi cronologia"
+          className="rounded-lg p-3 text-slate-400 hover:bg-slate-800 hover:text-white"
         >
           <X className="h-5 w-5" />
         </button>
@@ -47,13 +60,13 @@ export const ActionLog: React.FC<ActionLogProps> = ({ entries, onClose }) => {
                   BADGE_STYLE[item.type]
                 }`}
               >
-                {item.type}
+                {TYPE_LABEL[item.type]}
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[11px] text-slate-400">
                 Punto {item.pointNumber}
               </span>
             </div>
-            <p className="leading-relaxed text-slate-200">{item.text}</p>
+            <p className="leading-relaxed text-slate-200">{withTeamNames(item.text, teams)}</p>
           </div>
         ))}
       </div>
