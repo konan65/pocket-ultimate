@@ -1,6 +1,7 @@
 import { tr } from '../i18n';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chooseBotAction } from '../engine/bot';
+import { getRollMs } from '../diceReveal';
 import {
   applyAction,
   createInitialGameState,
@@ -81,6 +82,8 @@ export function useGameController() {
   const matchRef = useRef<ActiveMatch | null>(null);
   /** Null until the guest has picked a team */
   const guestTeamRef = useRef<string | null>(null);
+  /** How long the last move keeps the die tumbling, zero if it was not a roll */
+  const lastRollMsRef = useRef(0);
   const hostTokenRef = useRef<string>('');
 
   /** Host: an opponent opened the link and is picking a team */
@@ -142,6 +145,8 @@ export function useGameController() {
 
       try {
         const nextState = applyAction(current, action);
+        lastRollMsRef.current =
+          nextState.lastRollEvent?.seq !== current.lastRollEvent?.seq ? getRollMs(current) : 0;
         commitHostState(nextState);
         setConnError(null);
 
@@ -175,12 +180,15 @@ export function useGameController() {
     const botAction = chooseBotAction(hostState, 1);
     if (!botAction) return;
 
+    // The die is still tumbling on screen: answer once the result has been seen
+    const rollMs = lastRollMsRef.current;
     const delayMs =
-      hostState.phase === 'DEFENSE_PLAY'
+      rollMs +
+      (      hostState.phase === 'DEFENSE_PLAY'
         ? 1000
         : hostState.phase === 'OFFENSE_ROLL' || hostState.phase === 'PULL_ROLL'
-          ? 1250
-          : 1150;
+          ? 900
+          : 1150);
 
     const timer = window.setTimeout(() => {
       executeHostAction(botAction);
@@ -504,17 +512,13 @@ export function useGameController() {
     return () => channel.close();
   }, [cleanupTransport, commitHostState]);
 
-  // Compute the public view to render in the UI
-  let view: PublicPlayerView | null = null;
-  if (match) {
-    if (match.role === 'guest') {
-      view = guestView;
-    } else if (hostState) {
-      const perspective: PlayerIndex =
-        match.mode === 'local' ? localActivePlayer : 0;
-      view = sanitizeStateForPlayer(hostState, perspective);
-    }
-  }
+  // The public view to render: same object until the match really changes
+  const view = useMemo<PublicPlayerView | null>(() => {
+    if (!match) return null;
+    if (match.role === 'guest') return guestView;
+    if (!hostState) return null;
+    return sanitizeStateForPlayer(hostState, match.mode === 'local' ? localActivePlayer : 0);
+  }, [match, guestView, hostState, localActivePlayer]);
 
   return {
     match,

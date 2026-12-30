@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { getLang, setLang, tr } from '../i18n';
 import { ArrowLeft, ArrowRight, BookOpen, History, Languages, LogOut, Volume2, VolumeX, X } from 'lucide-react';
 import { fromRelZone, getTargetRelZone, toRelZone } from '../engine/engine';
+import type { RollReveal } from '../diceReveal';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
 import { useMediaQuery } from '../useMediaQuery';
 import { soundEffects } from '../utils/sound';
@@ -29,6 +30,8 @@ export interface TableGuide {
 interface GameTableProps {
   view: PublicPlayerView;
   teams: TeamPair;
+  /** The die is tumbling: nothing can be played until it stops */
+  rolling?: RollReveal | null;
   offline: boolean;
   error: string | null;
   muted: boolean;
@@ -48,6 +51,7 @@ interface GameTableProps {
 export const GameTable: React.FC<GameTableProps> = ({
   view,
   teams,
+  rolling = null,
   offline,
   error,
   muted,
@@ -207,7 +211,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               targetZone={targetZone}
             />
           </section>
-          <ClashPanel view={view} teams={teams} message={guide?.message} />
+          <ClashPanel view={view} teams={teams} rolling={rolling} message={guide?.message} />
         </div>
 
         <div className="flex shrink-0 flex-col gap-1.5 low:gap-1 short:min-w-0 short:shrink short:basis-1/2 short:justify-end desk:contents">
@@ -216,6 +220,7 @@ export const GameTable: React.FC<GameTableProps> = ({
             key={step}
             view={view}
             teams={teams}
+            rolling={rolling !== null}
             highlight={guide?.highlightAction}
             selected={selected}
             shown={shown}

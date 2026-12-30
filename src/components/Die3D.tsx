@@ -1,11 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { motion } from 'framer-motion';
 import { tr } from '../i18n';
 
 interface Die3DProps {
-  value: number | null;
-  rollSeq: number;
+  value: number;
   size?: number;
   highlight?: 'neutral' | 'success' | 'fail';
+  /** Tumbles for this long before stopping on the value */
+  rollMs?: number;
+  /** The tumble is over */
+  landed?: boolean;
 }
 
 const FACE_TARGET_ROTATION: Record<number, { rx: number; ry: number }> = {
@@ -28,34 +32,16 @@ const PIPS_BY_FACE: Record<number, number[]> = {
 
 export const Die3D: React.FC<Die3DProps> = ({
   value,
-  rollSeq,
   size = 64,
   highlight = 'neutral',
+  rollMs = 0,
+  landed = rollMs === 0,
 }) => {
-  const safeVal = value && value >= 1 && value <= 6 ? value : 1;
-  const [rotation, setRotation] = useState(() => FACE_TARGET_ROTATION[safeVal]);
-  const [bouncing, setBouncing] = useState(false);
-
-  useEffect(() => {
-    const target = FACE_TARGET_ROTATION[safeVal];
-    if (rollSeq <= 0) {
-      setRotation(target);
-      return;
-    }
-
-    // Add full 360-degree spins on each new rollSeq so the cube always tumbles visibly
-    const spinCycles = 2;
-    const parity = rollSeq % 2 === 0 ? 1 : -1;
-    setRotation({
-      rx: target.rx + 360 * spinCycles * parity,
-      ry: target.ry + 360 * spinCycles,
-    });
-    setBouncing(true);
-    const t = window.setTimeout(() => setBouncing(false), 720);
-    return () => window.clearTimeout(t);
-  }, [rollSeq, safeVal]);
-
+  const target = FACE_TARGET_ROTATION[value] ?? FACE_TARGET_ROTATION[1];
   const half = size / 2;
+  const seconds = rollMs / 1000;
+  // More time, more spins: the speed at the start stays the same
+  const spins = Math.max(2, Math.round(seconds * 2));
 
   const ringClass =
     highlight === 'success'
@@ -75,60 +61,51 @@ export const Die3D: React.FC<Die3DProps> = ({
 
   return (
     <div
-      className="relative flex items-center justify-center select-none"
-      style={{
-        width: size,
-        height: size,
-        perspective: 360,
-      }}
-      aria-label={value ? tr(`Dado: ${value}`, `Die: ${value}`) : tr('Dado pronto', 'Die ready')}
+      className="relative flex shrink-0 items-center justify-center select-none"
+      style={{ width: size, height: size, perspective: size * 8 }}
+      // While it tumbles nobody should know the result, screen readers included
+      aria-label={landed ? tr(`Dado: ${value}`, `Die: ${value}`) : tr('Il dado rotola', 'The die is rolling')}
+      role="img"
     >
-      <div
-        className={`relative transition-transform duration-700 ease-out ${
-          bouncing ? 'scale-110' : 'scale-100'
-        }`}
-        style={{
-          width: size,
-          height: size,
-          transformStyle: 'preserve-3d',
-          transform: `rotateX(${rotation.rx}deg) rotateY(${rotation.ry}deg)`,
-        }}
+      <motion.div
+        className="relative"
+        style={{ width: size, height: size, transformStyle: 'preserve-3d' }}
+        initial={
+          rollMs
+            ? { rotateX: target.rx - 360 * spins - 70, rotateY: target.ry - 360 * spins + 50 }
+            : false
+        }
+        animate={{ rotateX: target.rx, rotateY: target.ry }}
+        // Fast at first, then slower and slower: the last face takes its time
+        transition={{ duration: seconds, ease: [0.16, 0.62, 0.3, 1] }}
       >
-        {faces.map((face) => {
-          const pips = PIPS_BY_FACE[face.num];
-          return (
-            <div
-              key={face.num}
-              className={`absolute inset-0 grid grid-cols-3 grid-rows-3 gap-1 rounded-xl border border-slate-300/80 bg-gradient-to-br from-white via-slate-100 to-slate-200 p-2 shadow-inner ${ringClass}`}
-              style={{
-                transform: face.transform,
-                backfaceVisibility: 'hidden',
-              }}
-            >
-              {Array.from({ length: 9 }).map((_, cellIdx) => {
-                const hasPip = pips.includes(cellIdx);
-                const isAce = face.num === 1;
-                return (
-                  <div
-                    key={cellIdx}
-                    className="flex items-center justify-center"
-                  >
-                    {hasPip && (
-                      <span
-                        className={`block rounded-full shadow-inner ${
-                          isAce
-                            ? 'h-3.5 w-3.5 bg-rose-600'
-                            : 'h-2.5 w-2.5 bg-slate-900'
-                        }`}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
+        {faces.map((face) => (
+          <div
+            key={face.num}
+            className={`absolute inset-0 grid grid-cols-3 grid-rows-3 border border-slate-300/80 bg-gradient-to-br from-white via-slate-100 to-slate-200 shadow-inner ${ringClass}`}
+            style={{
+              transform: face.transform,
+              backfaceVisibility: 'hidden',
+              padding: size * 0.13,
+              borderRadius: size * 0.18,
+            }}
+          >
+            {Array.from({ length: 9 }, (_, cell) => (
+              <div key={cell} className="flex items-center justify-center">
+                {PIPS_BY_FACE[face.num].includes(cell) && (
+                  <span
+                    className={`block shrink-0 rounded-full shadow-inner ${face.num === 1 ? 'bg-rose-600' : 'bg-slate-900'}`}
+                    style={{
+                      width: size * (face.num === 1 ? 0.28 : 0.2),
+                      height: size * (face.num === 1 ? 0.28 : 0.2),
+                    }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </motion.div>
     </div>
   );
 };

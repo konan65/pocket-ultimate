@@ -5,7 +5,6 @@ import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import { getActingPlayer } from '../engine/engine';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
 import { useMediaQuery } from '../useMediaQuery';
-import { soundEffects } from '../utils/sound';
 import { describeCard, describePlay, type SelectedCard, type TeamPair } from './gameText';
 
 interface ActionBarProps {
@@ -16,6 +15,7 @@ interface ActionBarProps {
   shown: SelectedCard | null;
   /** Plays the selected card; null when it cannot be played now */
   onPlaySelected: (() => void) | null;
+  rolling: boolean;
   /** Draws attention to the button (tutorial) */
   highlight?: boolean;
   onAction: (action: PlayerAction) => void;
@@ -31,6 +31,7 @@ const IDLE =
   'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 px-3 text-sm font-semibold text-slate-400 short:h-10 desk:h-14 desk:text-lg';
 
 const RollButton: React.FC<{ label: string; onRoll: () => void }> = ({ label, onRoll }) => {
+  // The table takes over as soon as the roll comes back, which online can take a moment
   const [rolling, setRolling] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -40,12 +41,9 @@ const RollButton: React.FC<{ label: string; onRoll: () => void }> = ({ label, on
       type="button"
       disabled={rolling}
       onClick={() => {
-        soundEffects.diceRoll();
         setRolling(true);
-        timer.current = window.setTimeout(() => {
-          setRolling(false);
-          onRoll();
-        }, 180);
+        timer.current = window.setTimeout(() => setRolling(false), 2000);
+        onRoll();
       }}
       className={PRIMARY}
     >
@@ -62,6 +60,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   selected,
   shown,
   onPlaySelected,
+  rolling,
   highlight = false,
   onAction,
   onRematch,
@@ -84,7 +83,14 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   let prompt = '';
   let controls: React.ReactNode;
 
-  if (acting === null) {
+  if (rolling) {
+    controls = (
+      <div className={IDLE}>
+        <Dices className="h-5 w-5 shrink-0 animate-spin" />
+        {tr('Il dado rotola...', 'Rolling...')}
+      </div>
+    );
+  } else if (acting === null) {
     prompt = tr('Partita finita. Un’altra?', 'Match over. Another one?');
     controls = (
       <>

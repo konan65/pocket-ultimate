@@ -4,6 +4,8 @@ import confetti from 'canvas-confetti';
 import { Dialog } from '../components/Dialog';
 import { GameTable } from '../components/GameTable';
 import type { TeamPair } from '../components/gameText';
+import { GoalRollCloseUp } from '../components/GoalRollCloseUp';
+import { useDiceReveal } from '../diceReveal';
 import { sanitizeStateForPlayer } from '../engine/engine';
 import type { PlayerAction } from '../engine/types';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from '../teams';
@@ -40,34 +42,45 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
   const [showHint, setShowHint] = useState(false);
 
   const step = index < TUTORIAL_STEPS.length ? TUTORIAL_STEPS[index] : null;
-  const view = useMemo(() => sanitizeStateForPlayer(state, LEARNER), [state]);
+  // What is on screen stays one step behind while the die tumbles
+  const latest = useMemo(
+    () => ({ view: sanitizeStateForPlayer(state, LEARNER), index }),
+    [state, index],
+  );
+  const { shown, roll, verdict, finishRoll } = useDiceReveal(latest);
+  const { view, index: shownIndex } = shown ?? latest;
+  const shownStep = shownIndex < TUTORIAL_STEPS.length ? TUTORIAL_STEPS[shownIndex] : null;
 
   // Only valid for `stepIndex`, which must be a 'play' or 'auto' step
   const perform = (stepIndex: number) => {
     const target = TUTORIAL_STEPS[stepIndex];
     const next = applyTutorialAction(state, getStepAction(state, target), target.roll);
-    if (target.kind === 'auto') {
-      if (target.card) soundEffects.cardPlay();
-      else soundEffects.diceRoll();
-    }
-    if (next.lastResolution?.outcome === 'score') {
-      soundEffects.score();
-      void confetti({ particleCount: 90, spread: 75, origin: { y: 0.4 } });
-    }
+    if (target.kind === 'auto' && target.card) soundEffects.cardPlay();
     setState(next);
     setIndex(stepIndex + 1);
     setShowHint(false);
   };
 
   useEffect(() => {
-    if (!started || step?.kind !== 'auto') return;
+    if (roll) soundEffects.diceRoll(roll.ms, roll.goal);
+  }, [roll]);
+
+  const scored = view.scores[LEARNER] > 0;
+  useEffect(() => {
+    if (!scored) return;
+    soundEffects.score();
+    void confetti({ particleCount: 90, spread: 75, origin: { y: 0.4 } });
+  }, [scored]);
+
+  useEffect(() => {
+    if (!started || roll || step?.kind !== 'auto') return;
     const timer = window.setTimeout(() => perform(index), OPPONENT_DELAY_MS);
     return () => window.clearTimeout(timer);
     // `perform` only depends on the state of this step
-  }, [started, index]);
+  }, [started, index, roll]);
 
   const handleAction = (action: PlayerAction) => {
-    if (!step || step.kind === 'auto') return;
+    if (roll || !step || step.kind === 'auto') return;
     // A double tap on the very first card skips the "read it" step
     const target = step.kind === 'select' ? index + 1 : index;
     const expected = getStepAction(state, TUTORIAL_STEPS[target]);
@@ -77,13 +90,15 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
     else setShowHint(true);
   };
 
-  const targetUid = step && step.kind !== 'auto' ? getStepCardUid(state, step) : null;
+  const targetUid =
+    !roll && step && step.kind !== 'auto' ? getStepCardUid(state, step) : null;
 
   return (
     <>
       <GameTable
         view={view}
         teams={teams}
+        rolling={roll}
         offline={false}
         error={null}
         muted={soundEffects.muted}
@@ -102,15 +117,15 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
               <Giorgio variant="head" className="-mb-1.5 -ml-1 h-auto w-[4.5rem] shrink-0 self-end low:w-14" />
               <div className="min-w-0 flex-1 self-center">
                 <span className="mb-0.5 block text-[11px] font-bold text-amber-900">
-                  Giorgio · {Math.min(index + 1, TUTORIAL_STEPS.length)} {tr('di', 'of')} {TUTORIAL_STEPS.length}
+                  Giorgio · {Math.min(shownIndex + 1, TUTORIAL_STEPS.length)} {tr('di', 'of')} {TUTORIAL_STEPS.length}
                 </span>
-                {showHint && step?.hint ? pick(step.hint) : (step ? pick(step.text) : tr('Turnover: il disco è tuo!', 'Turnover: it’s your disc!'))}
+                {showHint && shownStep?.hint ? pick(shownStep.hint) : (shownStep ? pick(shownStep.text) : tr('Turnover: il disco è tuo!', 'Turnover: it’s your disc!'))}
               </div>
             </div>
           ),
           highlightUid: targetUid,
           highlightHint: step?.kind === 'select' ? (hasMouse ? tr('Clicca', 'Click') : tr('Tocca', 'Tap')) : hasMouse ? tr('Doppio clic', 'Double click') : tr('2 tocchi', '2 taps'),
-          highlightAction: step?.kind === 'play',
+          highlightAction: !roll && step?.kind === 'play',
           onSelect: (uid) => {
             if (step?.kind === 'select' && uid === targetUid) {
               setIndex(index + 1);
@@ -152,7 +167,17 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
         </Dialog>
       )}
 
-      {started && !step && (
+      {(roll?.goal ? roll : verdict) && (
+        <GoalRollCloseUp
+          key={(roll ?? verdict)!.event.seq}
+          roll={(roll ?? verdict)!}
+          landed={!roll}
+          team={teams[(roll ?? verdict)!.event.roller]}
+          onSkip={finishRoll}
+        />
+      )}
+
+      {started && !shownStep && (
         <Dialog title={tr('Bravo, sei pronto!', 'Well done, you’re ready!')} onDismiss={onExit}>
           <Giorgio variant="scene" className="mt-3 h-36 rounded-xl low:h-24 short:hidden" />
           <p className="mt-3 text-sm">

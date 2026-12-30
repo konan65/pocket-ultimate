@@ -13,6 +13,8 @@ import type {
   PublicPlayerView,
 } from '../engine/types';
 import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
+import type { RollReveal } from '../diceReveal';
+import { useMediaQuery } from '../useMediaQuery';
 import { CardArt } from './CardArt';
 import { Dialog } from './Dialog';
 import { Die3D } from './Die3D';
@@ -113,13 +115,16 @@ const TableCard: React.FC<{
 interface ClashPanelProps {
   view: PublicPlayerView;
   teams: TeamPair;
+  /** The die is tumbling: the result is not known yet */
+  rolling?: RollReveal | null;
   /** Tutorial only: takes the place of the last event */
   message?: React.ReactNode;
 }
 
 /** What is on the table: last event plus the two cards facing each other. */
-export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) => {
+export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, rolling = null, message }) => {
   const last = view.lastResolution;
+  const hasRoom = useMediaQuery('(min-width: 1024px) and (min-height: 501px)');
 
   if (view.phase === 'GAME_OVER' && view.winner !== null) {
     return (
@@ -168,7 +173,6 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
           {roll && last.roll === roll.value && (
             <Die3D
               value={roll.value}
-              rollSeq={roll.seq}
               size={42}
               highlight={roll.success === undefined ? 'neutral' : roll.success ? 'success' : 'fail'}
             />
@@ -206,7 +210,18 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) 
           team={teams[otherPlayer(thrower)]}
           placeholder={resolved ? tr('Nessuna difesa', 'No defense') : tr('Carta difesa', 'Defense card')}
         />
-        {resolved && (
+        {rolling && (
+          <motion.div
+            key={rolling.event.seq}
+            initial={{ x: '-50%', y: '-50%', scale: 0.6 }}
+            animate={{ x: '-50%', y: ['-50%', '-85%', '-50%', '-62%', '-50%'], scale: [0.6, 1.2, 1, 1.05, 1] }}
+            transition={{ duration: rolling.ms / 1000 }}
+            className="pointer-events-none absolute top-1/2 left-1/2 z-10 drop-shadow-2xl"
+          >
+            <Die3D value={rolling.event.value} size={hasRoom ? 104 : 58} rollMs={rolling.ms} />
+          </motion.div>
+        )}
+        {resolved && !rolling && (
           <motion.span
             key={resolved.seq}
             initial={{ scale: 1.5, opacity: 0, rotate: -14 }}

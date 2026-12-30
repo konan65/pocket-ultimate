@@ -66,11 +66,15 @@ class SoundManager {
     this.tone(520, 0.04, 'sine', 0.04, 0.01, 320);
   }
 
-  diceRoll(): void {
-    this.tone(320, 0.05, 'square', 0.035, 0, 220);
-    this.tone(410, 0.05, 'square', 0.035, 0.07, 290);
-    this.tone(270, 0.05, 'square', 0.035, 0.14, 380);
-    this.tone(460, 0.06, 'triangle', 0.045, 0.22, 340);
+  /** Bounces that get further apart until the die stops; a rising note when a goal is at stake. */
+  diceRoll(ms = 1200, goal = false): void {
+    const end = ms / 1000;
+    let gap = 0.07;
+    for (let t = 0, i = 0; t < end - 0.12; t += gap, gap *= 1.16, i += 1) {
+      this.tone(290 + ((i * 97) % 180), 0.05, 'square', 0.035, t, 210 + ((i * 53) % 90));
+    }
+    this.tone(170, 0.12, 'triangle', 0.1, end - 0.06, 80);
+    if (goal) this.tone(130, end - 0.1, 'triangle', 0.05, 0, 420);
   }
 
   success(): void {

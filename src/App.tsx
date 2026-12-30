@@ -2,12 +2,14 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
+import { useDiceReveal } from './diceReveal';
 import { getActingPlayer } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
 import { AdminPage } from './components/AdminPage';
 import { PhotoSubmitPage } from './components/PhotoSubmitPage';
 import { DiscardModal } from './components/DiscardModal';
 import { Footer } from './components/Footer';
+import { GoalRollCloseUp } from './components/GoalRollCloseUp';
 import { HotseatGate } from './components/HotseatGate';
 import { Lobby } from './components/Lobby';
 import { ConnectionLostDialog, LeaveDialog } from './components/MatchDialogs';
@@ -74,7 +76,7 @@ export const App: React.FC = () => {
 
   const {
     match,
-    view,
+    view: latestView,
     connStatus,
     connError,
     roomCode,
@@ -104,6 +106,11 @@ export const App: React.FC = () => {
     if (code && !isAdminRouteActive() && !isSubmitRouteActive()) openRoomLinkRef.current(code);
   }, []);
 
+  // Text, sounds and table wait for the die to stop
+  const latest = useMemo(() => latestView && { view: latestView }, [latestView]);
+  const { shown, roll, verdict, finishRoll } = useDiceReveal(latest);
+  const view = shown?.view ?? null;
+
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [discardsOpen, setDiscardsOpen] = useState(false);
@@ -112,7 +119,6 @@ export const App: React.FC = () => {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [muted, setMuted] = useState(false);
 
-  const lastRollSeqRef = useRef<number>(0);
   const lastClashSeqRef = useRef<number>(0);
   const lastPendingUidRef = useRef<string | null>(null);
 
@@ -137,11 +143,6 @@ export const App: React.FC = () => {
       lastPendingUidRef.current = null;
     }
 
-    if (view.lastRollEvent && view.lastRollEvent.seq !== lastRollSeqRef.current) {
-      lastRollSeqRef.current = view.lastRollEvent.seq;
-      soundEffects.diceRoll();
-    }
-
     if (view.lastClash && view.lastClash.seq !== lastClashSeqRef.current) {
       lastClashSeqRef.current = view.lastClash.seq;
       const outcome = view.lastClash.outcome;
@@ -163,6 +164,10 @@ export const App: React.FC = () => {
       }
     }
   }, [view, teams]);
+
+  useEffect(() => {
+    if (roll) soundEffects.diceRoll(roll.ms, roll.goal);
+  }, [roll]);
 
   const handleToggleMute = () => {
     const next = !muted;
@@ -299,6 +304,7 @@ export const App: React.FC = () => {
       <GameTable
         view={view}
         teams={teams}
+        rolling={roll}
         offline={offline}
         error={offline ? null : connError}
         muted={muted}
@@ -312,6 +318,16 @@ export const App: React.FC = () => {
         onOpenRules={() => setRulesOpen(true)}
         onLeave={requestLeave}
       />
+
+      {(roll?.goal ? roll : verdict) && (
+        <GoalRollCloseUp
+          key={(roll ?? verdict)!.event.seq}
+          roll={(roll ?? verdict)!}
+          landed={!roll}
+          team={teams[(roll ?? verdict)!.event.roller]}
+          onSkip={finishRoll}
+        />
+      )}
 
       {offline && !confirmLeave && (
         <ConnectionLostDialog
@@ -327,7 +343,7 @@ export const App: React.FC = () => {
         <LeaveDialog onLeave={leaveToLobby} onStay={() => setConfirmLeave(false)} />
       )}
 
-      {match.mode === 'local' && hotseatLocked && view.phase !== 'GAME_OVER' && (
+      {match.mode === 'local' && hotseatLocked && !roll && !verdict && view.phase !== 'GAME_OVER' && (
         <HotseatGate
           activeTeam={teams[me]}
           roleLabel={actingRoleLabel}
