@@ -13,7 +13,6 @@ import { RulesModal } from './components/RulesModal';
 import { useGameController } from './network/useGameController';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from './teams';
 import { Tutorial } from './tutorial/Tutorial';
-import { TutorialInvite } from './tutorial/TutorialInvite';
 import { isTutorialSeen, markTutorialSeen } from './tutorial/progress';
 import { soundEffects } from './utils/sound';
 
@@ -184,11 +183,9 @@ export const App: React.FC = () => {
     return (
       <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/45 via-slate-950 to-slate-950 text-slate-100">
         <div className="flex-1">
-          {/* Not while a room is open: the tutorial would hide the opponent arriving */}
-          {!match && (
-            <TutorialInvite seen={tutorialSeen} onStart={() => setTutorialOpen(true)} />
-          )}
           <Lobby
+            tutorialSeen={tutorialSeen}
+            onOpenTutorial={match ? null : () => setTutorialOpen(true)}
             connStatus={connStatus}
             connError={connError}
             roomCode={roomCode}

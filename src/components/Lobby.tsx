@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { ConnectionStatus, GameMode } from '../network/types';
+import { TutorialInvite } from '../tutorial/TutorialInvite';
 import {
   DEFAULT_TEAM_P1,
   DEFAULT_TEAM_P2,
@@ -35,6 +36,9 @@ interface LobbyProps {
   onJoinOnline: (roomCode: string, guestTeamId: string) => void;
   onCancelOnline: () => void;
   onOpenRules: () => void;
+  tutorialSeen: boolean;
+  /** Null while a room is open: the tutorial would hide the opponent arriving */
+  onOpenTutorial: (() => void) | null;
 }
 
 const SCORE_OPTIONS = [5, 7, 11, 15];
@@ -88,6 +92,8 @@ export const Lobby: React.FC<LobbyProps> = ({
   onJoinOnline,
   onCancelOnline,
   onOpenRules,
+  tutorialSeen,
+  onOpenTutorial,
 }) => {
   const { teams } = useTeams();
   const [mode, setMode] = useState<GameMode>('cpu');
@@ -355,14 +361,17 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
             </div>
 
+            <div className="flex w-full items-stretch gap-2 sm:w-auto">
+            {onOpenTutorial && <TutorialInvite seen={tutorialSeen} onStart={onOpenTutorial} />}
             <button
               type="button"
               onClick={onOpenRules}
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 text-xs font-bold text-slate-200 transition hover:border-amber-400/60 hover:text-white"
+              className="inline-flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs sm:flex-row sm:gap-1.5 sm:px-3.5 font-bold text-slate-200 transition hover:border-amber-400/60 hover:text-white"
             >
               <BookOpen className="h-4 w-4" />
               Regolamento
             </button>
+            </div>
           </div>
 
           {/* Mode selector */}
