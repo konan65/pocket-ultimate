@@ -12,6 +12,7 @@ import { Dialog } from './Dialog';
 import { FieldBoard } from './FieldBoard';
 import { getPlayAction, type SelectedCard, type TeamPair } from './gameText';
 import { HandDock, type HandTab } from './HandDock';
+import { MomentBanner } from './MomentBanner';
 import { Scoreboard } from './Scoreboard';
 
 /** Two taps on the same card within this time play it. */
@@ -32,6 +33,8 @@ interface GameTableProps {
   teams: TeamPair;
   /** The die is tumbling: nothing can be played until it stops */
   rolling?: RollReveal | null;
+  /** The table is hidden by something else for now */
+  covered?: boolean;
   offline: boolean;
   error: string | null;
   muted: boolean;
@@ -52,6 +55,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   view,
   teams,
   rolling = null,
+  covered = false,
   offline,
   error,
   muted,
@@ -200,16 +204,19 @@ export const GameTable: React.FC<GameTableProps> = ({
                 </span>
               )}
             </div>
-            <FieldBoard
-              fluid
-              discZone={view.discZone}
-              prevDiscZone={view.prevDiscZone}
-              attacker={view.attacker}
-              trapped={view.trapped}
-              freeThrowActive={view.freeThrowActive}
-              teams={teams}
-              targetZone={targetZone}
-            />
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <FieldBoard
+                fluid
+                discZone={view.discZone}
+                prevDiscZone={view.prevDiscZone}
+                attacker={view.attacker}
+                trapped={view.trapped}
+                freeThrowActive={view.freeThrowActive}
+                teams={teams}
+                targetZone={targetZone}
+              />
+              <MomentBanner view={view} teams={teams} covered={covered} />
+            </div>
           </section>
           <ClashPanel view={view} teams={teams} rolling={rolling} message={guide?.message} />
         </div>

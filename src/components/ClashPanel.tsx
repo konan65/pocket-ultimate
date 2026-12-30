@@ -42,10 +42,14 @@ const TableCard: React.FC<{
   deck: 'offense' | 'defense';
   team: TeamConfig;
   placeholder: string;
-}> = ({ cardId, cardUid, deck, team, placeholder }) => {
+  /** How the clash ended for this card */
+  result?: 'won' | 'lost';
+}> = ({ cardId, cardUid, deck, team, placeholder, result }) => {
   const { teams: allTeams } = useTeams();
   const [zoomed, setZoomed] = useState(false);
   const tone = deck === 'offense' ? 'border-rose-600' : 'border-blue-600';
+  const resultStyle =
+    result === 'won' ? 'ring-4 ring-emerald-400' : result === 'lost' ? 'brightness-50 grayscale' : '';
   if (!cardId) {
     return (
       <div
@@ -69,7 +73,7 @@ const TableCard: React.FC<{
       key={`${cardId}-${cardUid ?? 'none'}`}
       initial={{ y: deck === 'offense' ? 12 : -12, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} bg-white pr-1.5 text-left low:h-10 short:h-11 desk:h-full desk:flex-col desk:gap-0 desk:rounded-xl desk:pr-0 desk:text-center`}
+      className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} ${resultStyle} bg-white pr-1.5 text-left low:h-10 short:h-11 desk:h-full desk:flex-col desk:gap-0 desk:rounded-xl desk:pr-0 desk:text-center`}
     >
       <CardArt
         cardId={cardId}
@@ -154,6 +158,12 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, rolling = n
       ? getClashDifficulty(pendingOffense, pendingDefense, toRelZone(view.discZone, view.attacker))
       : null;
   const roll = view.lastRollEvent;
+  // At a glance: the card that stopped the other one shines, the stopped one goes dark
+  const stopped = resolved?.outcome === 'turnover' || resolved?.outcome === 'cancelled';
+  const trapSet = resolved?.outcome === 'complete' && resolved.defenseCard === 'sideline_trap' && view.trapped;
+  const defenseWon =
+    trapSet ||
+    (stopped && !!resolved?.defenseCard && (resolved.roll === null || resolved.dc > 0));
 
   return (
     <section className="shrink-0 space-y-1.5 desk:flex desk:min-h-0 desk:flex-col desk:gap-3 desk:space-y-0">
@@ -198,6 +208,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, rolling = n
           deck="offense"
           team={teams[thrower]}
           placeholder={tr('Carta attacco', 'Offense card')}
+          result={stopped ? 'lost' : undefined}
         />
         <TableCard
           cardId={pendingOffense ? pendingDefense : (resolved?.defenseCard ?? null)}
@@ -208,6 +219,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, rolling = n
           }
           deck="defense"
           team={teams[otherPlayer(thrower)]}
+          result={defenseWon ? 'won' : undefined}
           placeholder={resolved ? tr('Nessuna difesa', 'No defense') : tr('Carta difesa', 'Defense card')}
         />
         {rolling && (

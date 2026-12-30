@@ -99,6 +99,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
         view={view}
         teams={teams}
         rolling={roll}
+        covered={verdict !== null}
         offline={false}
         error={null}
         muted={soundEffects.muted}

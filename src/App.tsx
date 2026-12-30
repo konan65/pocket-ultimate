@@ -305,6 +305,7 @@ export const App: React.FC = () => {
         view={view}
         teams={teams}
         rolling={roll}
+        covered={verdict !== null || (match.mode === 'local' && hotseatLocked)}
         offline={offline}
         error={offline ? null : connError}
         muted={muted}

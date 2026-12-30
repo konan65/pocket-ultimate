@@ -639,7 +639,7 @@ function resolveCompletedThrow(
     offCard.typeId === 'break_backhand' || offCard.typeId === 'break_forehand';
 
   const rollNote =
-    roll !== undefined && needed !== undefined
+    roll && needed
       ? text(` (dado ${roll}, serviva ${needed} o più)`, ` (rolled ${roll}, needed ${needed} or more)`)
       : text(' (automatico)', ' (automatic)');
 
