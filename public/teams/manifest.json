@@ -10,6 +10,7 @@
       "association": "Libera Società del Frisbee",
       "divisions": ["Open"],
       "tagline": "Storica prima squadra Open di Rimini · Casa di Pocket Ultimate",
+      "logo": "./teams/cotarica-grandes/logo.png",
       "colors": {
         "primary": "#dc2626",
         "secondary": "#1e293b",

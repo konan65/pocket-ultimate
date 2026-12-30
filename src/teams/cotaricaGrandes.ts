@@ -15,8 +15,8 @@ export const cotaricaGrandesTeam: TeamConfig = {
     discBg: '#fef08a',
     discText: '#991b1b',
   },
+  logo: './teams/cotarica-grandes/logo.png',
   // Quando caricherai le foto in public/teams/cotarica-grandes/, decommenta e compila:
-  // logo: './teams/cotarica-grandes/logo.png',
   // cardArt: {
   //   backhand: ['./teams/cotarica-grandes/cards/backhand-1.jpg', './teams/cotarica-grandes/cards/backhand-2.jpg'],
   //   huck: './teams/cotarica-grandes/cards/huck.jpg',
