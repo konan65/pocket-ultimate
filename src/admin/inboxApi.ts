@@ -1,7 +1,7 @@
 import { tr } from '../i18n';
 import type { TeamConfig } from '../teams';
 
-const DEFAULT_INBOX_API_URL = '';
+const DEFAULT_INBOX_API_URL = 'https://pocket-ultimate-inbox.ivan-notar.workers.dev';
 
 export const INBOX_API_URL = (
   (import.meta.env.VITE_INBOX_API_URL as string | undefined)?.trim() ||
