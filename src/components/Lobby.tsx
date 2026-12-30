@@ -3,17 +3,10 @@ import { tr } from '../i18n';
 import {
   BookOpen,
   Bot,
-  Check,
-  Copy,
   Globe,
-  Loader2,
-  MessageCircle,
-  Send,
-  Share2,
   Users,
 } from 'lucide-react';
-import type { ConnectionStatus, GameMode } from '../network/types';
-import { getInviteLinks } from '../network/invite';
+import type { GameMode } from '../network/types';
 import { LanguageSwitch } from './LanguageSwitch';
 import { TeamSelect } from './TeamSelect';
 import { TutorialInvite } from '../tutorial/TutorialInvite';
@@ -24,34 +17,24 @@ import {
 } from '../teams';
 
 interface LobbyProps {
-  connStatus: ConnectionStatus;
   connError: string | null;
-  roomCode: string | null;
-  /** True while entering someone else's room, false while hosting */
-  isJoining: boolean;
   onStartCpu: (scoreLimit: number, teamIds: [string, string]) => void;
   onStartLocal: (scoreLimit: number, teamIds: [string, string]) => void;
   onCreateOnline: (scoreLimit: number, hostTeamId: string) => void;
-  onJoinOnline: (roomCode: string, guestTeamId: string) => void;
-  onCancelOnline: () => void;
+  onJoinOnline: (roomCode: string) => void;
   onOpenRules: () => void;
   tutorialSeen: boolean;
-  /** Null while a room is open: the tutorial would hide the opponent arriving */
-  onOpenTutorial: (() => void) | null;
+  onOpenTutorial: () => void;
 }
 
 const SCORE_OPTIONS = [5, 7, 11, 15];
 
 export const Lobby: React.FC<LobbyProps> = ({
-  connStatus,
   connError,
-  roomCode,
-  isJoining,
   onStartCpu,
   onStartLocal,
   onCreateOnline,
   onJoinOnline,
-  onCancelOnline,
   onOpenRules,
   tutorialSeen,
   onOpenTutorial,
@@ -62,7 +45,6 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [team1Id, setTeam1Id] = useState<string>(DEFAULT_TEAM_P1.id);
   const [team2Id, setTeam2Id] = useState<string>(DEFAULT_TEAM_P2.id);
   const [joinCode, setJoinCode] = useState<string>('');
-  const [copied, setCopied] = useState(false);
 
   // Fallback sicuro se una squadra selezionata è stata rimossa dal manifest
   useEffect(() => {
@@ -74,56 +56,6 @@ export const Lobby: React.FC<LobbyProps> = ({
       setTeam2Id((teams[1] ?? teams[0]).id);
     }
   }, [teams, team1Id, team2Id]);
-
-  // Support direct ?room=PU-XXXX invite links
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
-    if (roomParam) {
-      setMode('online');
-      setJoinCode(roomParam.toUpperCase());
-    }
-  }, []);
-
-  const inviteUrl = roomCode
-    ? `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomCode)}`
-    : '';
-
-  const inviteMessage = tr(
-    `Ti sfido a Pocket Ultimate! Stanza ${roomCode}`,
-    `I challenge you to Pocket Ultimate! Room ${roomCode}`,
-  );
-  const inviteLinks = getInviteLinks(inviteMessage, inviteUrl);
-
-  const copyInvite = async () => {
-    if (!inviteUrl) return;
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard fallback ignored if blocked
-    }
-  };
-
-  // The system sheet of phones, for every other app
-  const canShare = typeof navigator.share === 'function';
-  const shareInvite = async () => {
-    try {
-      await navigator.share({
-        title: 'Pocket Ultimate',
-        text: inviteMessage,
-        url: inviteUrl,
-      });
-    } catch {
-      // Share sheet closed by the user
-    }
-  };
-
-  const isWaiting =
-    mode === 'online' &&
-    roomCode !== null &&
-    (connStatus === 'connecting' || connStatus === 'waiting_guest');
 
   return (
     <div className="px-3 py-4 sm:px-4 sm:py-10">
@@ -153,7 +85,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             <div className="flex w-full items-stretch gap-2 sm:w-auto">
-              {onOpenTutorial && <TutorialInvite seen={tutorialSeen} onStart={onOpenTutorial} />}
+              <TutorialInvite seen={tutorialSeen} onStart={onOpenTutorial} />
               <div className="flex shrink-0 flex-col gap-1.5">
                 <button
                   type="button"
@@ -293,14 +225,14 @@ export const Lobby: React.FC<LobbyProps> = ({
               </button>
             )}
 
-            {mode === 'online' && !isWaiting && (
+            {mode === 'online' && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
                   <h3 className="text-sm font-extrabold text-white">
                     {tr('Crea una nuova stanza', 'Create a new room')}
                   </h3>
                   <p className="mt-1 text-xs text-slate-400">
-                    {tr('Genera un codice stanza o un link diretto da inviare al tuo avversario.', 'Get a room code or a direct link to send to your opponent.')}
+                    {tr('Poi mandi il link al tuo avversario con WhatsApp o Telegram.', 'Then send your opponent the link on WhatsApp or Telegram.')}
                   </p>
                   <button
                     type="button"
@@ -316,7 +248,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     {tr('Unisciti a una stanza', 'Join a room')}
                   </h3>
                   <p className="mt-1 text-xs text-slate-400">
-                    {tr('Inserisci il codice stanza ricevuto (es. PU-4K9M).', 'Enter the room code you received (e.g. PU-4K9M).')}
+                    {tr('Hai un codice (es. PU-4K9M)? Scrivilo qui: la squadra la scegli dopo.', 'Got a code (e.g. PU-4K9M)? Type it here: you’ll pick your team next.')}
                   </p>
                   <div className="mt-3 flex gap-2">
                     <input
@@ -333,106 +265,13 @@ export const Lobby: React.FC<LobbyProps> = ({
                     />
                     <button
                       type="button"
-                      onClick={() => onJoinOnline(joinCode, team1Id)}
+                      onClick={() => onJoinOnline(joinCode)}
                       disabled={!joinCode.trim()}
                       className="h-11 shrink-0 rounded-xl bg-sky-500 px-4 text-xs font-black text-slate-950 transition hover:bg-sky-400 disabled:opacity-40"
                     >
                       {tr('Entra', 'Join')}
                     </button>
                   </div>
-                </div>
-              </div>
-            )}
-
-            {isWaiting && isJoining && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4">
-                <span className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-300">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {tr('Entro nella stanza', 'Joining room')} {roomCode}
-                </span>
-                <button
-                  type="button"
-                  onClick={onCancelOnline}
-                  className="h-11 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700"
-                >
-                  {tr('Annulla', 'Cancel')}
-                </button>
-              </div>
-            )}
-
-            {isWaiting && !isJoining && (
-              <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-center">
-                <div className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-300">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {tr('In attesa dell’avversario nella stanza', 'Waiting for your opponent in room')} {roomCode}
-                </div>
-                <p className="mt-1 text-sm text-slate-200">
-                  {tr('Manda il link al tuo avversario:', 'Send the link to your opponent:')}
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <a
-                    href={inviteLinks.whatsapp}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#25d366] text-sm min-[360px]:gap-2 min-[360px]:text-base font-extrabold text-slate-950 transition hover:brightness-110"
-                  >
-                    <MessageCircle className="h-5 w-5" />
-                    WhatsApp
-                  </a>
-                  <a
-                    href={inviteLinks.telegram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#2aabee] text-sm min-[360px]:gap-2 min-[360px]:text-base font-extrabold text-slate-950 transition hover:brightness-110"
-                  >
-                    <Send className="h-5 w-5" />
-                    Telegram
-                  </a>
-                </div>
-                <p className="mt-2 text-xs text-slate-300">
-                  {tr(
-                    'Dopo l’invio torna qui e lascia la pagina aperta: l’avversario entra solo se ci sei.',
-                    'Then come back and keep this page open: your opponent can only join while you’re here.',
-                  )}
-                </p>
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <code className="max-w-full truncate rounded-lg bg-slate-950 px-3 py-1.5 text-xs text-slate-200">
-                    {inviteUrl}
-                  </code>
-                  {canShare && (
-                    <button
-                      type="button"
-                      onClick={shareInvite}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-amber-400/60 px-4 text-sm font-extrabold text-amber-200 hover:bg-amber-400/15"
-                    >
-                      <Share2 className="h-4 w-4" />
-                      {tr('Altre app', 'Other apps')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={copyInvite}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-amber-400/60 px-4 text-sm font-extrabold text-amber-200 hover:bg-amber-400/15"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        {tr('Copiato!', 'Copied!')}
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        {tr('Copia Link', 'Copy link')}
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onCancelOnline}
-                    className="h-11 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700"
-                  >
-                    {tr('Annulla', 'Cancel')}
-                  </button>
                 </div>
               </div>
             )}

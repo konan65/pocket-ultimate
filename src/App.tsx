@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
@@ -12,7 +12,9 @@ import { HotseatGate } from './components/HotseatGate';
 import { Lobby } from './components/Lobby';
 import { ConnectionLostDialog, LeaveDialog } from './components/MatchDialogs';
 import { GameTable } from './components/GameTable';
+import { OnlineRoom } from './components/OnlineRoom';
 import { RulesModal } from './components/RulesModal';
+import { getRoomFromUrl } from './network/invite';
 import { useGameController } from './network/useGameController';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from './teams';
 import { Tutorial } from './tutorial/Tutorial';
@@ -81,6 +83,12 @@ export const App: React.FC = () => {
     startLocalOrCpuGame,
     createOnlineRoom,
     joinOnlineRoom,
+    openRoomLink,
+    confirmGuestTeam,
+    guestArrived,
+    guestReady,
+    hostKnown,
+    joinBlocked,
     dispatchAction,
     requestRematch,
     leaveMatch,
@@ -88,6 +96,13 @@ export const App: React.FC = () => {
     reconnect,
     clearError,
   } = useGameController();
+
+  // Invite links go straight to the room, without showing the lobby first
+  const openRoomLinkRef = useRef(openRoomLink);
+  useLayoutEffect(() => {
+    const code = getRoomFromUrl();
+    if (code && !isAdminRouteActive() && !isSubmitRouteActive()) openRoomLinkRef.current(code);
+  }, []);
 
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -218,20 +233,33 @@ export const App: React.FC = () => {
     return (
       <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/45 via-slate-950 to-slate-950 text-slate-100">
         <div className="flex-1">
-          <Lobby
-            tutorialSeen={tutorialSeen}
-            onOpenTutorial={match ? null : () => setTutorialOpen(true)}
-            connStatus={connStatus}
-            connError={connError}
-            roomCode={roomCode}
-            isJoining={match?.role === 'guest'}
-            onStartCpu={(limit, teamIds) => startLocalOrCpuGame('cpu', limit, teamIds)}
-            onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
-            onCreateOnline={createOnlineRoom}
-            onJoinOnline={joinOnlineRoom}
-            onCancelOnline={leaveMatch}
-            onOpenRules={() => setRulesOpen(true)}
-          />
+          {match?.mode === 'online' && roomCode ? (
+            <OnlineRoom
+              role={match.role === 'guest' ? 'guest' : 'host'}
+              roomCode={roomCode}
+              config={match.config}
+              connStatus={connStatus}
+              error={connError}
+              guestArrived={guestArrived}
+              guestReady={guestReady}
+              hostKnown={hostKnown}
+              blocked={joinBlocked}
+              onConfirmTeam={confirmGuestTeam}
+              onLeave={leaveMatch}
+              onOpenRules={() => setRulesOpen(true)}
+            />
+          ) : (
+            <Lobby
+              tutorialSeen={tutorialSeen}
+              onOpenTutorial={() => setTutorialOpen(true)}
+              connError={connError}
+              onStartCpu={(limit, teamIds) => startLocalOrCpuGame('cpu', limit, teamIds)}
+              onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
+              onCreateOnline={createOnlineRoom}
+              onJoinOnline={joinOnlineRoom}
+              onOpenRules={() => setRulesOpen(true)}
+            />
+          )}
         </div>
         <Footer />
         {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}

@@ -19,6 +19,10 @@ export type HostToGuestMessage =
   | { type: 'LOBBY_INFO'; config: LobbyConfig }
   | { type: 'SYNC_STATE'; view: PublicPlayerView; config: LobbyConfig }
   | { type: 'REMATCH'; view: PublicPlayerView; config: LobbyConfig }
+  /** Someone else is already playing in this room */
+  | { type: 'ROOM_FULL' }
+  /** The same guest came in from another tab */
+  | { type: 'REPLACED' }
   | { type: 'ERROR'; message: string };
 
 export type GuestToHostMessage =

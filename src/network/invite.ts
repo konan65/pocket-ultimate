@@ -5,3 +5,20 @@ export function getInviteLinks(message: string, url: string): { whatsapp: string
     telegram: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(message)}`,
   };
 }
+
+export function getInviteUrl(roomCode: string): string {
+  return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomCode)}`;
+}
+
+export function getRoomFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get('room');
+}
+
+/** Keeps the room in the address bar, so that a reload comes back to it. */
+export function setRoomInUrl(roomCode: string | null): void {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('room') === roomCode) return;
+  if (roomCode) url.searchParams.set('room', roomCode);
+  else url.searchParams.delete('room');
+  window.history.replaceState(null, '', url);
+}

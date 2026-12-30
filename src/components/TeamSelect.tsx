@@ -18,7 +18,7 @@ const DIVISION_BADGE_STYLE: Record<TeamDivision, string> = {
   Mixed: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
 };
 
-const TeamAvatar: React.FC<{ team: TeamConfig }> = ({ team }) =>
+export const TeamAvatar: React.FC<{ team: TeamConfig }> = ({ team }) =>
   team.logo ? (
     <img
       src={team.logo}

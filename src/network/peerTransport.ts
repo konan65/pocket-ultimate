@@ -11,13 +11,13 @@ const GUEST_ID_KEY = 'pocket-ultimate-guest-id';
 /** Errors of the signaling server only: an already open match can go on without it. */
 const SIGNALING_ERRORS = new Set(['network', 'server-error', 'socket-error', 'socket-closed']);
 
-/** Stable id for this tab, so the host recognises the same guest coming back. */
+/** Stable id for this browser, so the host recognises the same guest coming back. */
 function getGuestId(): string {
   const fresh = Math.random().toString(36).slice(2) + Date.now().toString(36);
   try {
-    const stored = sessionStorage.getItem(GUEST_ID_KEY);
+    const stored = localStorage.getItem(GUEST_ID_KEY);
     if (stored) return stored;
-    sessionStorage.setItem(GUEST_ID_KEY, fresh);
+    localStorage.setItem(GUEST_ID_KEY, fresh);
   } catch {
     // Storage blocked: the id simply lasts for this connection
   }
@@ -61,6 +61,10 @@ function toPeerId(roomCode: string): string {
 export interface PeerTransportCallbacks {
   onStatusChange: (status: ConnectionStatus, error?: string | null) => void;
   onMessage: (message: NetworkMessage) => void;
+  /** Host only: guests in the room that are still picking their team */
+  onGuestsWaiting?: (count: number) => void;
+  /** Host only: what a guest should know before joining */
+  getLobbyInfo?: () => NetworkMessage | null;
 }
 
 export class PeerGameTransport implements GameTransport {
@@ -71,6 +75,7 @@ export class PeerGameTransport implements GameTransport {
   private _error: string | null = null;
   private callbacks: PeerTransportCallbacks;
   private guestId: string | null = null;
+  private waitingGuests = new Set<DataConnection>();
   private connectTimer: number | undefined;
   private retryTimer: number | undefined;
 
@@ -105,13 +110,14 @@ export class PeerGameTransport implements GameTransport {
     this.callbacks.onStatusChange(status, error);
   }
 
-  hostRoom(requestedCode?: string): string {
+  /** The token proves that a code used before is ours, e.g. after reloading the page. */
+  hostRoom(requestedCode?: string, token?: string): string {
     this.close();
     const code = requestedCode ? normalizeRoomCode(requestedCode) : generateRoomCode();
     this._roomCode = code;
     this.setStatus('connecting');
 
-    const peer = new Peer(toPeerId(code));
+    const peer = token ? new Peer(toPeerId(code), { token }) : new Peer(toPeerId(code));
     this.peer = peer;
 
     document.addEventListener('visibilitychange', this.onVisible);
@@ -123,18 +129,7 @@ export class PeerGameTransport implements GameTransport {
       opened = true;
     });
 
-    peer.on('connection', (conn) => {
-      const guestId = (conn.metadata as { guestId?: string } | undefined)?.guestId ?? null;
-      const previous = this.conn;
-      if (previous?.open && (guestId === null || guestId !== this.guestId)) {
-        // Only one opponent per room, unless it is the same guest coming back
-        conn.close();
-        return;
-      }
-      this.guestId = guestId;
-      this.attachConnection(conn);
-      previous?.close();
-    });
+    peer.on('connection', (conn) => this.receiveGuest(conn));
 
     peer.on('error', (err) => {
       if (this.conn?.open || (opened && SIGNALING_ERRORS.has(err.type))) return;
@@ -151,6 +146,59 @@ export class PeerGameTransport implements GameTransport {
     });
 
     return code;
+  }
+
+  /** Guests wait here while they pick a team: the first one who joins gets the seat. */
+  private receiveGuest(conn: DataConnection): void {
+    const guestId = (conn.metadata as { guestId?: string } | undefined)?.guestId ?? null;
+    const isTaken = () =>
+      this.conn !== conn && !!this.conn?.open && (guestId === null || guestId !== this.guestId);
+    const turnAway = (type: 'ROOM_FULL' | 'REPLACED', target: DataConnection) => {
+      if (target.open) target.send({ type } satisfies NetworkMessage);
+      // Leave the message the time to get there
+      window.setTimeout(() => target.close(), 500);
+    };
+    const setWaiting = (waiting: boolean) => {
+      if (waiting) this.waitingGuests.add(conn);
+      else this.waitingGuests.delete(conn);
+      this.callbacks.onGuestsWaiting?.(this.waitingGuests.size);
+    };
+
+    conn.on('open', () => {
+      if (isTaken()) {
+        turnAway('ROOM_FULL', conn);
+        return;
+      }
+      setWaiting(true);
+      const info = this.callbacks.getLobbyInfo?.();
+      if (info) conn.send(info);
+    });
+
+    conn.on('data', (data) => {
+      if (!data || typeof data !== 'object' || !('type' in data)) return;
+      const message = data as NetworkMessage;
+      if (this.conn !== conn) {
+        if (message.type !== 'JOIN' || !this.waitingGuests.has(conn)) return;
+        if (isTaken()) {
+          setWaiting(false);
+          turnAway('ROOM_FULL', conn);
+          return;
+        }
+        const previous = this.conn;
+        this.conn = conn;
+        this.guestId = guestId;
+        setWaiting(false);
+        if (previous) turnAway('REPLACED', previous);
+        this.setStatus('connected');
+      }
+      this.callbacks.onMessage(message);
+    });
+
+    conn.on('close', () => {
+      setWaiting(false);
+      if (this.conn !== conn) return;
+      this.setStatus('disconnected', tr('L’avversario si è disconnesso.', 'Your opponent disconnected.'));
+    });
   }
 
   joinRoom(rawCode: string): void {
@@ -229,6 +277,7 @@ export class PeerGameTransport implements GameTransport {
     const { conn, peer } = this;
     this.conn = null;
     this.peer = null;
+    this.waitingGuests.clear();
     conn?.close();
     peer?.destroy();
     this._status = 'idle';

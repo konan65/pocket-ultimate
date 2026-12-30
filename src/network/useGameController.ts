@@ -14,7 +14,9 @@ import type {
   PublicPlayerView,
 } from '../engine/types';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2 } from '../teams';
-import { PeerGameTransport } from './peerTransport';
+import { clearHostedRoom, loadHostedRoom, saveHostedRoom, type HostedRoom } from './hostedRoom';
+import { setRoomInUrl } from './invite';
+import { PeerGameTransport, generateRoomCode, normalizeRoomCode } from './peerTransport';
 import type {
   ConnectionStatus,
   GameMode,
@@ -27,6 +29,38 @@ export interface ActiveMatch {
   role: 'host' | 'guest' | 'solo';
   localPlayer: PlayerIndex;
   config: LobbyConfig;
+}
+
+const newId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+/** Tells apart two tabs of the same browser hosting the same room. */
+const TAB_ID = newId();
+const ROOM_CHANNEL = 'pocket-ultimate-room';
+
+const GUEST_RETRY_MS = 4_000;
+
+/** Guest: room and team of this tab, to survive a reload. */
+interface Seat {
+  code: string;
+  teamId: string;
+}
+const SEAT_KEY = 'pocket-ultimate-seat';
+
+function readSeat(): Seat | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(SEAT_KEY) ?? 'null') as Seat | null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSeat(seat: Seat | null): void {
+  try {
+    if (seat) sessionStorage.setItem(SEAT_KEY, JSON.stringify(seat));
+    else sessionStorage.removeItem(SEAT_KEY);
+  } catch {
+    // Storage blocked: after a reload the team is simply asked again
+  }
 }
 
 export function useGameController() {
@@ -45,7 +79,18 @@ export function useGameController() {
   const transportRef = useRef<PeerGameTransport | null>(null);
   const hostStateRef = useRef<GameState | null>(null);
   const matchRef = useRef<ActiveMatch | null>(null);
-  const guestTeamRef = useRef<string>(DEFAULT_TEAM_P2.id);
+  /** Null until the guest has picked a team */
+  const guestTeamRef = useRef<string | null>(null);
+  const hostTokenRef = useRef<string>('');
+
+  /** Host: an opponent opened the link and is picking a team */
+  const [guestArrived, setGuestArrived] = useState(false);
+  /** Guest: team confirmed, waiting for the table */
+  const [guestReady, setGuestReady] = useState(false);
+  /** Guest: the host has told who they are */
+  const [hostKnown, setHostKnown] = useState(false);
+  /** Guest: no point in trying again (room taken, or moved to another tab) */
+  const [joinBlocked, setJoinBlocked] = useState(false);
 
   matchRef.current = match;
 
@@ -58,6 +103,11 @@ export function useGameController() {
     setConnError(null);
     setRoomCode(null);
     setOnlineStarted(false);
+    setGuestArrived(false);
+    setGuestReady(false);
+    setHostKnown(false);
+    setJoinBlocked(false);
+    setRoomInUrl(null);
   }, []);
 
   useEffect(() => {
@@ -160,19 +210,19 @@ export function useGameController() {
     [cleanupTransport, commitHostState],
   );
 
-  const createOnlineRoom = useCallback(
-    (scoreLimit: number, hostTeamId: string) => {
+  const openHostedRoom = useCallback(
+    ({ code, token, config, state, started }: Omit<HostedRoom, 'savedAt'>) => {
       cleanupTransport();
-      const config: LobbyConfig = {
-        scoreLimit,
-        teamIds: [hostTeamId || DEFAULT_TEAM_P1.id, DEFAULT_TEAM_P2.id],
-      };
+      hostTokenRef.current = token;
 
       const transport = new PeerGameTransport({
         onStatusChange: (status, err) => {
           setConnStatus(status);
           if (err) setConnError(err);
         },
+        onGuestsWaiting: (count) => setGuestArrived(count > 0),
+        getLobbyInfo: () =>
+          matchRef.current ? { type: 'LOBBY_INFO', config: matchRef.current.config } : null,
         onMessage: (msg: NetworkMessage) => {
           if (msg.type === 'JOIN') {
             const currentMatch = matchRef.current;
@@ -212,34 +262,70 @@ export function useGameController() {
       });
 
       transportRef.current = transport;
-      const code = transport.hostRoom();
+      transport.hostRoom(code, token);
       setRoomCode(code);
+      setRoomInUrl(code);
 
-      const initial = createInitialGameState({ scoreLimit });
-      const newMatch: ActiveMatch = {
-        mode: 'online',
-        role: 'host',
-        localPlayer: 0,
-        config,
-      };
+      const newMatch: ActiveMatch = { mode: 'online', role: 'host', localPlayer: 0, config };
       setMatch(newMatch);
-      commitHostState(initial);
+      matchRef.current = newMatch;
+      commitHostState(state);
       setGuestView(null);
       setConnError(null);
+      setOnlineStarted(started);
+
+      // The same room may still be open in the tab the invite was sent from
+      if (typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel(ROOM_CHANNEL);
+        channel.postMessage({ code, tab: TAB_ID });
+        channel.close();
+      }
     },
     [cleanupTransport, commitHostState, executeHostAction, syncToGuest],
   );
 
+  const createOnlineRoom = useCallback(
+    (scoreLimit: number, hostTeamId: string) =>
+      openHostedRoom({
+        code: generateRoomCode(),
+        token: newId(),
+        config: {
+          scoreLimit,
+          teamIds: [hostTeamId || DEFAULT_TEAM_P1.id, DEFAULT_TEAM_P2.id],
+        },
+        state: createInitialGameState({ scoreLimit }),
+        started: false,
+      }),
+    [openHostedRoom],
+  );
+
+  // Keep a copy of the hosted room, to get it back after a reload
+  useEffect(() => {
+    if (match?.mode !== 'online' || match.role !== 'host' || !hostState || !roomCode) return;
+    saveHostedRoom({
+      code: roomCode,
+      token: hostTokenRef.current,
+      config: match.config,
+      state: hostState,
+      started: onlineStarted,
+    });
+  }, [match, hostState, roomCode, onlineStarted]);
+
   const joinOnlineRoom = useCallback(
-    (codeInput: string, guestTeamId: string) => {
+    (codeInput: string) => {
       cleanupTransport();
-      guestTeamRef.current = guestTeamId || DEFAULT_TEAM_P2.id;
+      guestTeamRef.current = null;
+      if (!normalizeRoomCode(codeInput)) {
+        setConnError(tr('Inserisci un codice stanza valido.', 'Enter a valid room code.'));
+        return;
+      }
 
       const transport = new PeerGameTransport({
         onStatusChange: (status, err) => {
           setConnStatus(status);
           if (err) setConnError(err);
-          if (status === 'connected') {
+          if (status === 'connected') setConnError(null);
+          if (status === 'connected' && guestTeamRef.current) {
             transport.send({ type: 'JOIN', teamId: guestTeamRef.current });
           }
         },
@@ -254,22 +340,42 @@ export function useGameController() {
               config: msg.config,
             });
             setConnError(null);
+          } else if (msg.type === 'LOBBY_INFO') {
+            setHostKnown(true);
+            setMatch((current) => current && { ...current, config: msg.config });
+          } else if (msg.type === 'ROOM_FULL' || msg.type === 'REPLACED') {
+            setJoinBlocked(true);
+            setConnError(
+              msg.type === 'ROOM_FULL'
+                ? tr('In questa stanza si sta già giocando.', 'A match is already being played in this room.')
+                : tr('La partita continua in un’altra scheda.', 'The match goes on in another tab.'),
+            );
+            transport.close();
+            setConnStatus('error');
           } else if (msg.type === 'ERROR') {
             setConnError(msg.message);
           }
         },
       });
 
+      // Same tab reloaded during the match: straight back to the table, same team
+      const seat = readSeat();
+      if (seat && seat.code === normalizeRoomCode(codeInput)) {
+        guestTeamRef.current = seat.teamId;
+        setGuestReady(true);
+      }
+
       transportRef.current = transport;
       transport.joinRoom(codeInput);
       setRoomCode(transport.roomCode);
+      setRoomInUrl(transport.roomCode);
       setMatch({
         mode: 'online',
         role: 'guest',
         localPlayer: 1,
         config: {
           scoreLimit: 7,
-          teamIds: [DEFAULT_TEAM_P1.id, guestTeamRef.current],
+          teamIds: [DEFAULT_TEAM_P1.id, DEFAULT_TEAM_P2.id],
         },
       });
       commitHostState(null);
@@ -279,17 +385,48 @@ export function useGameController() {
     [cleanupTransport, commitHostState],
   );
 
+  /** The invite link: back to our own room, or into the room of whoever sent it. */
+  const openRoomLink = useCallback(
+    (code: string) => {
+      const hosted = loadHostedRoom(normalizeRoomCode(code));
+      if (hosted) openHostedRoom(hosted);
+      else joinOnlineRoom(code);
+    },
+    [joinOnlineRoom, openHostedRoom],
+  );
+
+  /** Guest only: team picked, sit down as soon as the host is there. */
+  const confirmGuestTeam = useCallback((teamId: string) => {
+    guestTeamRef.current = teamId;
+    setGuestReady(true);
+    const transport = transportRef.current;
+    if (transport?.roomCode) saveSeat({ code: transport.roomCode, teamId });
+    if (transport?.status === 'connected') transport.send({ type: 'JOIN', teamId });
+  }, []);
+
+  // The host is often still in the chat app when the invite is opened: keep knocking
+  const isGuest = match?.role === 'guest';
+  useEffect(() => {
+    if (!isGuest || joinBlocked || (connStatus !== 'error' && connStatus !== 'disconnected')) return;
+    const timer = window.setTimeout(() => {
+      const transport = transportRef.current;
+      if (transport?.roomCode) transport.joinRoom(transport.roomCode);
+    }, GUEST_RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [isGuest, joinBlocked, connStatus]);
+
   /** Guest only: joins the same room again, keeping the table on screen meanwhile. */
   const reconnect = useCallback(() => {
     const transport = transportRef.current;
     if (matchRef.current?.role !== 'guest' || !transport?.roomCode) return;
     setConnError(null);
+    setJoinBlocked(false);
     transport.joinRoom(transport.roomCode);
   }, []);
 
   // Phones suspend background tabs and drop WebRTC: recover when the player comes back.
   useEffect(() => {
-    if (!onlineStarted) return;
+    if (!onlineStarted || joinBlocked) return;
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       const status = transportRef.current?.status;
@@ -297,7 +434,7 @@ export function useGameController() {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [onlineStarted, reconnect]);
+  }, [onlineStarted, joinBlocked, reconnect]);
 
   const dispatchAction = useCallback(
     (action: PlayerAction) => {
@@ -341,11 +478,30 @@ export function useGameController() {
   }, [commitHostState, syncToGuest]);
 
   const leaveMatch = useCallback(() => {
+    if (matchRef.current?.mode === 'online' && matchRef.current.role === 'host') clearHostedRoom();
+    saveSeat(null);
     cleanupTransport();
     setMatch(null);
     commitHostState(null);
     setGuestView(null);
     setHotseatLocked(false);
+  }, [cleanupTransport, commitHostState]);
+
+  // Our room was opened again in another tab: that one is in charge now
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(ROOM_CHANNEL);
+    channel.onmessage = ({ data }: MessageEvent<{ code: string; tab: string }>) => {
+      if (data.tab === TAB_ID || matchRef.current?.role !== 'host') return;
+      if (data.code !== transportRef.current?.roomCode) return;
+      cleanupTransport();
+      setMatch(null);
+      commitHostState(null);
+      setConnError(
+        tr('La tua stanza è aperta in un’altra scheda.', 'Your room is open in another tab.'),
+      );
+    };
+    return () => channel.close();
   }, [cleanupTransport, commitHostState]);
 
   // Compute the public view to render in the UI
@@ -371,8 +527,14 @@ export function useGameController() {
     reconnect,
     unlockHotseat: () => setHotseatLocked(false),
     startLocalOrCpuGame,
+    guestArrived,
+    guestReady,
+    hostKnown,
+    joinBlocked,
     createOnlineRoom,
     joinOnlineRoom,
+    openRoomLink,
+    confirmGuestTeam,
     dispatchAction,
     requestRematch,
     leaveMatch,
