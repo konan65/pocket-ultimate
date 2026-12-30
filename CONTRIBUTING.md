@@ -1,0 +1,30 @@
+# Contribuire a Pocket Ultimate
+
+Grazie per l'interesse nello sviluppo di **Pocket Ultimate**!
+
+## Struttura del progetto
+
+- `src/engine/` — Motore puro in TypeScript (nessuna dipendenza da React):
+  - `types.ts`: tipi di stato, carte, azioni, viste pubbliche sanitizzate.
+  - `cards.ts`: definizione delle 32 carte Attacco e 31 carte Difesa.
+  - `engine.ts`: macchina a stati completa, regole speciali (SR), pescaggio e sanitizzazione multiplayer.
+  - `bot.ts`: logica tattica della CPU.
+  - `engine.test.ts`: suite Vitest con test deterministici su tutte le regole.
+- `src/teams/` — Registro squadre (`index.ts`), squadre di default e template (`_template.ts.example`).
+- `public/teams/` — Cartelle asset per loghi e foto delle carte di ogni squadra.
+- `src/network/` — Trasporto WebRTC (`peerTransport.ts`), interfaccia astratta (`types.ts`) e controller unificato (`useGameController.ts`).
+- `src/components/` — Componenti React + Tailwind CSS.
+
+## Flusso di lavoro consigliato
+
+1. Crea un branch dedicato dalla `main` aggiornata:
+   ```bash
+   git checkout -b feat/nome-funzionalita
+   ```
+2. Apporta le modifiche e aggiungi test in `src/engine/engine.test.ts` se tocchi le regole o il bot.
+3. Verifica sempre prima di aprire una Pull Request:
+   ```bash
+   npm test
+   npm run build
+   ```
+4. Apri una Pull Request chiara descrivendo cosa è stato cambiato e come verificarlo.

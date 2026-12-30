@@ -1,0 +1,36 @@
+import type { TeamConfig } from './types';
+
+/**
+ * Copia questo file come `src/teams/miaSquadra.ts`, personalizza i campi
+ * e registra la squadra in `src/teams/index.ts`.
+ */
+export const miaSquadraTeam: TeamConfig = {
+  id: 'mia-squadra',
+  name: 'Nome Squadra',
+  shortName: 'SQD',
+  city: 'Città',
+  tagline: 'Motto o descrizione della squadra',
+  colors: {
+    primary: '#16a34a',
+    secondary: '#14532d',
+    accent: '#fde047',
+    discBg: '#ffffff',
+    discText: '#14532d',
+  },
+  // Percorsi relativi alla cartella `public/teams/mia-squadra/`
+  logo: './teams/mia-squadra/logo.png',
+  cardArt: {
+    backhand: './teams/mia-squadra/cards/backhand.jpg',
+    forehand: './teams/mia-squadra/cards/forehand.jpg',
+    hammer: './teams/mia-squadra/cards/hammer.jpg',
+    scoober: './teams/mia-squadra/cards/scoober.jpg',
+    break_backhand: './teams/mia-squadra/cards/break_backhand.jpg',
+    break_forehand: './teams/mia-squadra/cards/break_forehand.jpg',
+    blade: './teams/mia-squadra/cards/blade.jpg',
+    huck: './teams/mia-squadra/cards/huck.jpg',
+    break_huck: './teams/mia-squadra/cards/break_huck.jpg',
+    layout_d: './teams/mia-squadra/cards/layout_d.jpg',
+    sideline_trap: './teams/mia-squadra/cards/sideline_trap.jpg',
+    // Puoi anche personalizzare solo alcune carte: le altre useranno l'SVG con i colori della squadra.
+  },
+};
