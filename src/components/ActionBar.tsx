@@ -243,7 +243,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
 
   return (
     <section aria-label="Azioni" className="shrink-0 space-y-1.5">
-      <p className="flex min-h-12 low:min-h-10 items-center justify-center text-center text-xs leading-4 text-slate-200 sm:text-sm short:min-h-8">
+      <p className="flex min-h-[min(3rem+var(--extra)*0.15,5rem)] low:min-h-10 items-center justify-center text-center text-xs leading-4 text-slate-200 sm:text-sm tall:text-sm short:min-h-8">
         <span className="line-clamp-4">{prompt}</span>
       </p>
       <div className="flex gap-2">{controls}</div>

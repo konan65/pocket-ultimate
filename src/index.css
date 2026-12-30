@@ -3,6 +3,9 @@
 /* Small phones, or browser bars eating the screen */
 @custom-variant low (@media (orientation: portrait) and (max-height: 620px));
 
+/* Tall phones: room for larger text */
+@custom-variant tall (@media (orientation: portrait) and (min-height: 740px));
+
 /* Phones held sideways: very little height, plenty of width */
 @custom-variant short (@media (orientation: landscape) and (max-height: 500px));
 
@@ -12,6 +15,9 @@ button {
 
 /* One screen tall, following the browser bars and clear of notch and home indicator */
 .game-screen {
+  /* Height beyond a small phone (667px): shared out between cards on table and in hand */
+  --extra: max(0px, 100vh - 667px);
+  --extra: max(0px, 100dvh - 667px);
   height: 100vh;
   height: 100dvh;
   padding: max(0.375rem, env(safe-area-inset-top)) max(0.625rem, env(safe-area-inset-right))

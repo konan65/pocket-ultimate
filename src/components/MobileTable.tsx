@@ -115,8 +115,8 @@ export const MobileTable: React.FC<MobileTableProps> = ({
       )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 low:gap-1 short:flex-row short:gap-4">
-        <div className="flex flex-1 flex-col gap-2 low:gap-1 short:min-w-0 short:basis-1/2">
-          <section aria-label="Campo" className="flex min-h-28 flex-1 flex-col gap-1 low:min-h-24 short:min-h-24">
+        <div className="flex flex-1 flex-col justify-between gap-2 low:gap-1 short:min-w-0 short:basis-1/2">
+          <section aria-label="Campo" className="flex max-h-[calc(100vw/2.2+1.5rem)] min-h-28 flex-1 flex-col gap-1 low:min-h-24 short:max-h-none short:min-h-24">
             <div className="flex h-5 shrink-0 items-center justify-between gap-2 text-xs">
               <span className="flex min-w-0 items-center gap-1 font-bold text-emerald-200">
                 <Arrow className="h-3.5 w-3.5 shrink-0" />

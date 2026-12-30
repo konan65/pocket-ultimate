@@ -42,7 +42,7 @@ const TableCard: React.FC<{
   if (!cardId) {
     return (
       <div
-        className={`flex h-14 min-w-0 items-center justify-center rounded-lg border-2 border-dashed ${tone} px-2 text-center text-xs text-slate-300 opacity-70 low:h-10 short:h-11`}
+        className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center justify-center rounded-lg border-2 border-dashed ${tone} px-2 text-center text-xs text-slate-300 opacity-70 low:h-10 short:h-11`}
       >
         {placeholder}
       </div>
@@ -57,10 +57,10 @@ const TableCard: React.FC<{
       key={cardId}
       initial={{ y: deck === 'offense' ? 12 : -12, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      className={`flex h-14 min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} bg-white pr-1.5 low:h-10 short:h-11`}
+      className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} bg-white pr-1.5 low:h-10 short:h-11`}
     >
-      <CardArt cardId={cardId} deck={deck} team={team} bare className="h-full w-16 shrink-0" />
-      <span className="min-w-0 text-xs leading-tight font-extrabold text-slate-900 sm:text-sm">
+      <CardArt cardId={cardId} deck={deck} team={team} bare className="h-full w-2/5 shrink-0" />
+      <span className="min-w-0 text-xs leading-tight font-extrabold text-slate-900 sm:text-sm tall:text-sm">
         {name}
       </span>
     </motion.div>
@@ -107,7 +107,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams }) => {
       {last && (
         <div
           aria-live="polite"
-          className={`flex min-h-14 items-center gap-3 overflow-hidden rounded-lg px-2.5 py-1.5 low:min-h-12 low:py-0.5 short:min-h-11 short:py-0.5 ${OUTCOME_STYLE[last.outcome]}`}
+          className={`flex min-h-[min(3.5rem+var(--extra)*0.12,5rem)] items-center gap-3 overflow-hidden rounded-lg px-2.5 py-1.5 low:min-h-12 low:py-0.5 short:min-h-11 short:py-0.5 ${OUTCOME_STYLE[last.outcome]}`}
         >
           {roll && last.roll === roll.value && (
             <Die3D
@@ -118,7 +118,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams }) => {
             />
           )}
           <div className="min-w-0">
-            <p className="text-sm leading-tight font-extrabold">{withTeamNames(last.title, teams)}</p>
+            <p className="text-sm leading-tight font-extrabold tall:text-base">{withTeamNames(last.title, teams)}</p>
             <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-90">
               {clash
                 ? `SC ${clash.sc} + DC ${clash.dc} = serve ${clash.needed}+. Con 1 è Handblock.`

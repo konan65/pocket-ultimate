@@ -60,9 +60,9 @@ export const HandCard: React.FC<HandCardProps> = ({
         deck={isOffense ? 'offense' : 'defense'}
         team={team}
         bare
-        className="h-12 w-full md:h-24 low:h-9 short:h-9"
+        className="h-[min(3rem+var(--extra)*0.4,8rem)] w-full low:h-9 short:h-9"
       />
-      <span className="flex min-h-[2.6rem] w-full flex-1 items-center justify-center px-0.5 py-1 text-[10px] leading-[1.15] font-extrabold text-slate-900 md:text-sm low:min-h-[2.4rem] short:min-h-[2.2rem] short:text-[10px]">
+      <span className="flex min-h-[2.6rem] w-full flex-1 items-center justify-center px-0.5 py-1 text-[10px] leading-[1.15] font-extrabold text-slate-900 tall:text-[11px] md:text-sm low:min-h-[2.4rem] short:min-h-[2.2rem] short:text-[10px]">
         {def.name}
       </span>
       <span className={`w-full py-0.5 text-[11px] font-extrabold text-white ${band}`}>{stat}</span>
