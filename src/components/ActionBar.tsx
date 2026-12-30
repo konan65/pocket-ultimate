@@ -12,6 +12,8 @@ interface ActionBarProps {
   selected: SelectedCard | null;
   /** Plays the selected card; null when it cannot be played now */
   onPlaySelected: (() => void) | null;
+  /** Draws attention to the button (tutorial) */
+  highlight?: boolean;
   onAction: (action: PlayerAction) => void;
   onRematch: () => void;
   onLeave: () => void;
@@ -55,6 +57,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   teams,
   selected,
   onPlaySelected,
+  highlight = false,
   onAction,
   onRematch,
   onLeave,
@@ -211,7 +214,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           <p>{prompt}</p>
         )}
       </div>
-      <div className="flex gap-2">{controls}</div>
+      <div className={`flex gap-2 rounded-xl ${highlight ? '[&>button]:animate-pulse-ring' : ''}`}>{controls}</div>
     </section>
   );
 };

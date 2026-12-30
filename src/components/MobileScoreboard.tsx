@@ -9,6 +9,8 @@ interface MobileScoreboardProps {
   offline: boolean;
   onOpenDiscards: () => void;
   onOpenMenu: () => void;
+  /** Tutorial only: replaces the menu with a way out */
+  onSkip?: () => void;
 }
 
 export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
@@ -17,6 +19,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
   offline,
   onOpenDiscards,
   onOpenMenu,
+  onSkip,
 }) => {
   const renderTeam = (idx: PlayerIndex) => {
     const team = teams[idx];
@@ -74,6 +77,11 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
         </div>
         {renderTeam(1)}
       </div>
+      {onSkip ? (
+        <button type="button" onClick={onSkip} className={`${buttonClass} px-3`}>
+          Salta
+        </button>
+      ) : (
       <nav className="flex shrink-0">
         <button type="button" onClick={onOpenDiscards} aria-label="Carte già giocate" className={buttonClass}>
           <Layers className="h-5 w-5 text-amber-300" />
@@ -83,6 +91,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
           <Menu className="h-6 w-6" />
         </button>
       </nav>
+      )}
     </header>
   );
 };

@@ -14,6 +14,15 @@ import { MobileScoreboard } from './MobileScoreboard';
 /** Two taps on the same card within this time play it. */
 const DOUBLE_TAP_MS = 350;
 
+/** Tutorial mode: a message in place of the last event, and what to touch next. */
+export interface TableGuide {
+  message: React.ReactNode;
+  highlightUid: string | null;
+  highlightAction: boolean;
+  onSelect: (uid: string) => void;
+  onSkip: () => void;
+}
+
 interface MobileTableProps {
   view: PublicPlayerView;
   teams: TeamPair;
@@ -29,6 +38,7 @@ interface MobileTableProps {
   onOpenLog: () => void;
   onOpenRules: () => void;
   onLeave: () => void;
+  guide?: TableGuide;
 }
 
 /** The whole match on one screen: score, field, table, action and hand never scroll away. */
@@ -47,6 +57,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
   onOpenLog,
   onOpenRules,
   onLeave,
+  guide,
 }) => {
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [manualTab, setManualTab] = useState<HandTab | null>(null);
@@ -103,6 +114,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
       return;
     }
     setSelectedUid(selectedUid === uid ? null : uid);
+    guide?.onSelect(uid);
   };
 
   const attackerName = view.attacker === me ? 'Attacchi tu' : `Attacca ${teams[view.attacker].name}`;
@@ -127,6 +139,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
         offline={offline}
         onOpenDiscards={onOpenDiscards}
         onOpenMenu={() => setMenuOpen(true)}
+        onSkip={guide?.onSkip}
       />
 
       {error && (
@@ -174,7 +187,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
               targetZone={targetZone}
             />
           </section>
-          <ClashPanel view={view} teams={teams} />
+          <ClashPanel view={view} teams={teams} message={guide?.message} />
         </div>
 
         <div className="flex shrink-0 flex-col gap-1.5 low:gap-1 short:min-w-0 short:shrink short:basis-1/2 short:justify-end">
@@ -183,6 +196,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
             key={step}
             view={view}
             teams={teams}
+            highlight={guide?.highlightAction}
             selected={selected}
             onPlaySelected={
               selected && getPlayAction(view, selected) ? () => play(selected) : null
@@ -200,6 +214,7 @@ export const MobileTable: React.FC<MobileTableProps> = ({
               setSelectedUid(null);
             }}
             selectedUid={selectedUid}
+            highlightUid={guide?.highlightUid}
             onSelect={handleCardTap}
           />
         </div>

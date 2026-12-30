@@ -18,6 +18,8 @@ interface HandCardProps {
   /** Dimmed because the rules forbid it right now (it can still be inspected) */
   blocked?: boolean;
   selected?: boolean;
+  /** Pulses to say "touch me" (tutorial) */
+  highlighted?: boolean;
   onSelect: () => void;
 }
 
@@ -29,6 +31,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   label,
   blocked = false,
   selected = false,
+  highlighted = false,
   onSelect,
 }) => {
   const isOffense = cardId in OFFENSE_CARDS;
@@ -46,7 +49,7 @@ export const HandCard: React.FC<HandCardProps> = ({
       aria-label={`${def.name}: ${label.die ? 'dado ' : ''}${label.text}`}
       className={`flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white text-center shadow-lg transition duration-150 ${
         selected ? '-translate-y-2 border-amber-400 ring-2 ring-amber-400' : frame
-      } ${blocked && !selected ? 'opacity-40 grayscale-[65%]' : ''}`}
+      } ${highlighted ? 'animate-pulse-ring' : ''} ${blocked && !selected ? 'opacity-40 grayscale-[65%]' : ''}`}
     >
       <CardArt
         cardId={cardId}

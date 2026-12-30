@@ -14,6 +14,7 @@ interface HandDockProps {
   tab: HandTab;
   onTabChange: (tab: HandTab) => void;
   selectedUid: string | null;
+  highlightUid?: string | null;
   onSelect: (target: SelectedCard) => void;
 }
 
@@ -29,6 +30,7 @@ export const HandDock: React.FC<HandDockProps> = ({
   tab,
   onTabChange,
   selectedUid,
+  highlightUid = null,
   onSelect,
 }) => {
   const myTurnWith: HandTab | null =
@@ -76,6 +78,7 @@ export const HandDock: React.FC<HandDockProps> = ({
             team={team}
             label={getCardLabel(view, item)}
             blocked={myTurnWith === tab && !allowedUids.has(item.card.uid)}
+            highlighted={item.card.uid === highlightUid}
             selected={item.card.uid === selectedUid}
             onSelect={() => onSelect(item)}
           />

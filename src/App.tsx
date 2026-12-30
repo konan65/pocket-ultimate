@@ -24,6 +24,9 @@ import { TurnBanner } from './components/TurnBanner';
 import { useGameController } from './network/useGameController';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from './teams';
 import { useMediaQuery } from './useMediaQuery';
+import { Tutorial } from './tutorial/Tutorial';
+import { TutorialInvite } from './tutorial/TutorialInvite';
+import { isTutorialSeen, markTutorialSeen } from './tutorial/progress';
 import { soundEffects } from './utils/sound';
 
 function isAdminRouteActive(): boolean {
@@ -78,6 +81,8 @@ export const App: React.FC = () => {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [discardsOpen, setDiscardsOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialSeen, setTutorialSeen] = useState(isTutorialSeen);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [muted, setMuted] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 1024px) and (min-height: 501px)');
@@ -148,6 +153,12 @@ export const App: React.FC = () => {
     soundEffects.setMuted(next);
   };
 
+  const closeTutorial = () => {
+    markTutorialSeen();
+    setTutorialSeen(true);
+    setTutorialOpen(false);
+  };
+
   const leaveToLobby = () => {
     setConfirmLeave(false);
     leaveMatch();
@@ -170,10 +181,29 @@ export const App: React.FC = () => {
     view !== null &&
     (match.mode !== 'online' || onlineStarted);
 
+  if (tutorialOpen) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100">
+        <Tutorial
+          isDesktop={isDesktop}
+          onExit={closeTutorial}
+          onPlayCpu={() => {
+            closeTutorial();
+            startLocalOrCpuGame('cpu', 5, [teams[0].id, teams[1].id]);
+          }}
+        />
+      </div>
+    );
+  }
+
   if (!inActiveTable || !match || !view) {
     return (
       <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/45 via-slate-950 to-slate-950 text-slate-100">
         <div className="flex-1">
+          {/* Not while a room is open: the tutorial would hide the opponent arriving */}
+          {!match && (
+            <TutorialInvite seen={tutorialSeen} onStart={() => setTutorialOpen(true)} />
+          )}
           <Lobby
             connStatus={connStatus}
             connError={connError}

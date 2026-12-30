@@ -87,10 +87,12 @@ const TableCard: React.FC<{
 interface ClashPanelProps {
   view: PublicPlayerView;
   teams: TeamPair;
+  /** Tutorial only: takes the place of the last event */
+  message?: React.ReactNode;
 }
 
 /** What is on the table: last event plus the two cards facing each other. */
-export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams }) => {
+export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, message }) => {
   const last = view.lastResolution;
 
   if (view.phase === 'GAME_OVER' && view.winner !== null) {
@@ -121,7 +123,15 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams }) => {
 
   return (
     <section className="shrink-0 space-y-1.5">
-      {last && (
+      {message && (
+        <p
+          aria-live="polite"
+          className="min-h-20 rounded-lg bg-amber-300 px-3 py-1.5 text-sm leading-[1.15rem] font-semibold text-slate-950"
+        >
+          {message}
+        </p>
+      )}
+      {!message && last && (
         <div
           aria-live="polite"
           className={`flex min-h-[min(3.5rem+var(--extra)*0.12,5rem)] items-center gap-3 overflow-hidden rounded-lg px-2.5 py-1.5 low:min-h-12 low:py-0.5 short:min-h-11 short:py-0.5 ${OUTCOME_STYLE[last.outcome]}`}
