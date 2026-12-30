@@ -40,8 +40,8 @@ export const Die3D: React.FC<Die3DProps> = ({
   const target = FACE_TARGET_ROTATION[value] ?? FACE_TARGET_ROTATION[1];
   const half = size / 2;
   const seconds = rollMs / 1000;
-  // More time, more spins: the speed at the start stays the same
-  const spins = Math.max(2, Math.round(seconds * 2));
+  // More time, more spins, but slow enough to follow the faces
+  const spins = Math.max(2, Math.round(seconds * 1.4));
 
   const ringClass =
     highlight === 'success'

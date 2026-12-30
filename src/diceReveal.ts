@@ -3,8 +3,8 @@ import { getTargetRelZone, toRelZone } from './engine/engine';
 import type { LastRollEvent, PublicPlayerView } from './engine/types';
 
 /** How long the die tumbles before the result is shown. */
-const ROLL_MS = 1200;
-const GOAL_ROLL_MS = 1800;
+const ROLL_MS = 1900;
+const GOAL_ROLL_MS = 3000;
 /** The verdict of the close-up fades out over the match, which is already going on. */
 const VERDICT_MS = 1000;
 
