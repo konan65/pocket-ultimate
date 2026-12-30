@@ -51,6 +51,7 @@ export {
   buildManifestObject,
   normalizeCardArtEntries,
   parseTeamsManifest,
+  resolveTeamsAtCommit,
   serializeTeamsManifest,
 } from './manifest';
 export type { TeamsManifest } from './manifest';

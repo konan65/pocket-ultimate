@@ -1,13 +1,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { TEAMS, resolveTeamFromList } from './index';
-import { parseTeamsManifest } from './manifest';
+import { parseTeamsManifest, resolveTeamsAtCommit } from './manifest';
 import type { TeamConfig } from './types';
+
+const DEFAULT_GH_OWNER = 'konan65';
+const DEFAULT_GH_REPO = 'pocket-ultimate';
 
 interface TeamsContextValue {
   teams: TeamConfig[];
   loading: boolean;
   getTeamById: (id: string) => TeamConfig;
   refreshTeams: () => Promise<void>;
+  applyImmediateTeams: (
+    nextTeams: TeamConfig[],
+    commitSha?: string,
+    owner?: string,
+    repo?: string,
+  ) => void;
 }
 
 const TeamsContext = createContext<TeamsContextValue>({
@@ -15,6 +24,7 @@ const TeamsContext = createContext<TeamsContextValue>({
   loading: false,
   getTeamById: (id: string) => resolveTeamFromList(id, TEAMS),
   refreshTeams: async () => {},
+  applyImmediateTeams: () => {},
 });
 
 export const TeamsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -23,7 +33,9 @@ export const TeamsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const refreshTeams = useCallback(async () => {
     try {
-      const res = await fetch('./teams/manifest.json', { cache: 'no-cache' });
+      const res = await fetch(`./teams/manifest.json?v=${Date.now()}`, {
+        cache: 'no-store',
+      });
       if (!res.ok) return;
       const json: unknown = await res.json();
       const parsed = parseTeamsManifest(json);
@@ -37,6 +49,22 @@ export const TeamsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
+  const applyImmediateTeams = useCallback(
+    (
+      nextTeams: TeamConfig[],
+      commitSha?: string,
+      owner: string = DEFAULT_GH_OWNER,
+      repo: string = DEFAULT_GH_REPO,
+    ) => {
+      if (nextTeams.length === 0) return;
+      const resolved = commitSha
+        ? resolveTeamsAtCommit(nextTeams, owner, repo, commitSha)
+        : nextTeams;
+      setTeams(resolved);
+    },
+    [],
+  );
+
   useEffect(() => {
     void refreshTeams();
   }, [refreshTeams]);
@@ -47,8 +75,8 @@ export const TeamsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const value = useMemo(
-    () => ({ teams, loading, getTeamById, refreshTeams }),
-    [teams, loading, getTeamById, refreshTeams],
+    () => ({ teams, loading, getTeamById, refreshTeams, applyImmediateTeams }),
+    [teams, loading, getTeamById, refreshTeams, applyImmediateTeams],
   );
 
   return <TeamsContext.Provider value={value}>{children}</TeamsContext.Provider>;

@@ -3,6 +3,7 @@ import rawManifest from '../../public/teams/manifest.json';
 import {
   normalizeCardArtEntries,
   parseTeamsManifest,
+  resolveTeamsAtCommit,
   serializeTeamsManifest,
 } from './manifest';
 
@@ -92,5 +93,32 @@ describe('teams manifest parser & serializer', () => {
         playerName: 'Fanto',
       },
     ]);
+  });
+
+  it('rewrites ./teams/... paths to immutable raw commit URLs and leaves external/default URLs untouched', () => {
+    const parsed = parseTeamsManifest(rawManifest)!;
+    parsed[0].logo = './teams/cotarica-grandes/logo-1.png';
+    parsed[0].cardArt = {
+      huck: [
+        { src: './teams/cotarica-grandes/cards/huck-1.jpg', playerName: 'Giò' },
+        { src: 'https://cdn.example.com/ext.jpg' },
+        { src: './cards/default/huck.jpg' },
+      ],
+    };
+
+    const resolved = resolveTeamsAtCommit(parsed, 'konan65', 'pocket-ultimate', 'abc1234');
+    expect(resolved[0].logo).toBe(
+      'https://raw.githubusercontent.com/konan65/pocket-ultimate/abc1234/public/teams/cotarica-grandes/logo-1.png',
+    );
+    expect(normalizeCardArtEntries(resolved[0].cardArt?.huck)).toEqual([
+      {
+        src: 'https://raw.githubusercontent.com/konan65/pocket-ultimate/abc1234/public/teams/cotarica-grandes/cards/huck-1.jpg',
+        playerName: 'Giò',
+      },
+      { src: 'https://cdn.example.com/ext.jpg' },
+      { src: './cards/default/huck.jpg' },
+    ]);
+    // Original not mutated
+    expect(parsed[0].logo).toBe('./teams/cotarica-grandes/logo-1.png');
   });
 });

@@ -23,6 +23,8 @@ import {
   Swords,
   Trash2,
   Upload,
+  X,
+  ZoomIn,
 } from 'lucide-react';
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
 import type { CardTypeId } from '../engine/types';
@@ -74,6 +76,15 @@ interface UploadModalTarget {
   deck: 'offense' | 'defense';
 }
 
+interface LightboxState {
+  src: string;
+  fallbackSrc?: string;
+  title: string;
+  subtitle?: string;
+  playerName?: string;
+  isLogo?: boolean;
+}
+
 const ALL_CARDS = [
   ...ALL_OFFENSE_CARD_LIST.map((c) => ({ ...c, deck: 'offense' as const })),
   ...ALL_DEFENSE_CARD_LIST.map((c) => ({ ...c, deck: 'defense' as const })),
@@ -99,13 +110,13 @@ function cloneTeams(teams: TeamConfig[]): TeamConfig[] {
 }
 
 function getDefaultBranch(branches: string[], fallback: string): string {
-  if (branches.includes('feat/lsdf-teams')) return 'feat/lsdf-teams';
   if (branches.includes(fallback)) return fallback;
+  if (branches.includes('main')) return 'main';
   return branches[0] ?? 'main';
 }
 
 export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
-  const { refreshTeams } = useTeams();
+  const { applyImmediateTeams } = useTeams();
 
   // Auth state (token stays ONLY in sessionStorage)
   const [tokenInput, setTokenInput] = useState('');
@@ -117,7 +128,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [session, setSession] = useState<AdminAuthSession | null>(null);
 
   // Branch & working state
-  const [branch, setBranch] = useState('feat/lsdf-teams');
+  const [branch, setBranch] = useState('main');
   const [manifestExists, setManifestExists] = useState(true);
   const [loadingManifest, setLoadingManifest] = useState(false);
   const [baseSnapshot, setBaseSnapshot] = useState('[]');
@@ -132,7 +143,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [photoFilter, setPhotoFilter] = useState<'all' | 'with' | 'without'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [uploadTarget, setUploadTarget] = useState<UploadModalTarget | null>(null);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [newTeamOpen, setNewTeamOpen] = useState(false);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [commitMessage, setCommitMessage] = useState('');
   const [saving, setSaving] = useState(false);
@@ -305,7 +326,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       setPendingDeletes([]);
       setCommitMessage('');
       setLastCommit({ sha: result.commitSha, url: result.commitUrl, branch });
-      void refreshTeams();
+      if (branch === (session?.defaultBranch || 'main')) {
+        applyImmediateTeams(workingTeams, result.commitSha, GITHUB_OWNER, GITHUB_REPO);
+      }
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Errore durante il commit su GitHub.');
     } finally {
@@ -814,9 +837,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
             <span>
               Commit pubblicato su <code>{lastCommit.branch}</code> ({lastCommit.sha.slice(0, 7)})!
-              {lastCommit.branch === 'main'
-                ? ' GitHub Pages si aggiornerà in ~40 secondi.'
-                : ' Modifiche salvate sul branch di sviluppo.'}
+              {lastCommit.branch === (session?.defaultBranch || 'main')
+                ? ' Le modifiche sono già visibili subito in questa sessione di gioco (e GitHub Pages si aggiornerà in ~40 secondi).'
+                : ` Salvato sul branch di sviluppo ${lastCommit.branch}: per pubblicare sul sito live seleziona "${session?.defaultBranch || 'main'}".`}
             </span>
           </div>
           <a
@@ -833,13 +856,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
 
       {/* Sticky Save Bar */}
       {isDirty && (
-        <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-400/80 bg-slate-900/95 px-4 py-3 shadow-2xl backdrop-blur">
-          <div className="text-xs font-bold text-amber-200">
-            Modifiche pronte:{' '}
-            <span className="text-white">
+        <div className="sticky bottom-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-400 bg-slate-900/95 px-4 py-3 shadow-2xl shadow-amber-500/20 backdrop-blur">
+          <div className="space-y-0.5 text-xs">
+            <div className="font-black text-amber-300">
+              Modifiche non ancora salvate! Premi &ldquo;Salva su GitHub&rdquo; per renderle visibili nel gioco
+            </div>
+            <div className="font-semibold text-slate-300">
               {uploadsList.length} foto/loghi nuovi · {pendingDeletes.length} eliminazioni
               {manifestChanged || !manifestExists ? ' · manifest.json aggiornato' : ''}
-            </span>
+            </div>
+            {branch !== (session?.defaultBranch || 'main') && (
+              <div className="font-bold text-amber-200">
+                Attenzione: stai salvando sul branch <code>{branch}</code> (non aggiorna il sito live: seleziona <code>{session?.defaultBranch || 'main'}</code> per pubblicare).
+              </div>
+            )}
           </div>
           <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-none">
             <input
@@ -972,11 +1002,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
                 <div className="flex items-center gap-3">
                   {selectedTeam.logo ? (
-                    <img
-                      src={resolvePreviewUrl(selectedTeam.logo)}
-                      alt={selectedTeam.name}
-                      className="h-11 w-11 rounded-xl bg-white/95 object-contain p-1 shadow"
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightbox({
+                          src: resolvePreviewUrl(selectedTeam.logo!),
+                          fallbackSrc: selectedTeam.logo,
+                          title: `Logo ${selectedTeam.name}`,
+                          subtitle: selectedTeam.association,
+                          isLogo: true,
+                        })
+                      }
+                      title="Clicca per ingrandire il logo"
+                      className="group relative h-11 w-11 shrink-0 cursor-zoom-in overflow-hidden rounded-xl bg-white/95 p-1 shadow ring-1 ring-white/20 transition hover:ring-amber-400"
+                    >
+                      <img
+                        src={resolvePreviewUrl(selectedTeam.logo)}
+                        alt={selectedTeam.name}
+                        className="h-full w-full object-contain"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center bg-slate-950/50 opacity-0 transition group-hover:opacity-100">
+                        <ZoomIn className="h-4 w-4 text-white" />
+                      </span>
+                    </button>
                   ) : (
                     <div
                       className="flex h-11 w-11 items-center justify-center rounded-xl text-xs font-black text-white shadow"
@@ -1084,17 +1132,35 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                               key={card.id}
                               className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70"
                             >
-                              <div className="relative aspect-[4/3] bg-slate-900">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLightbox({
+                                    src: resolvePreviewUrl(resolved.src),
+                                    fallbackSrc: resolved.defaultSrc,
+                                    title: card.name,
+                                    subtitle: resolved.isCustom
+                                      ? `Origine: ${resolved.badgeLabel}`
+                                      : 'Foto default',
+                                    playerName: resolved.playerName,
+                                  })
+                                }
+                                title="Clicca per ingrandire"
+                                className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden bg-slate-900"
+                              >
                                 <img
                                   src={resolvePreviewUrl(resolved.src)}
                                   alt={card.name}
                                   onError={(e) => {
                                     e.currentTarget.src = resolved.defaultSrc;
                                   }}
-                                  className={`h-full w-full object-cover object-[50%_20%] ${
+                                  className={`h-full w-full object-cover object-[50%_20%] transition group-hover:scale-105 ${
                                     resolved.isCustom ? '' : 'opacity-45 grayscale'
                                   }`}
                                 />
+                                <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-950/75 text-white opacity-0 transition group-hover:opacity-100">
+                                  <ZoomIn className="h-3.5 w-3.5" />
+                                </span>
                                 <span
                                   className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 text-[9px] font-black text-white"
                                   style={{ backgroundColor: resolved.badgeColor }}
@@ -1106,7 +1172,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                     {resolved.playerName}
                                   </span>
                                 )}
-                              </div>
+                              </button>
                               <div className="px-2.5 py-2 text-xs font-bold text-white">
                                 {card.name}
                               </div>
@@ -1224,11 +1290,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
 
                               {entries.length === 0 ? (
                                 <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-800 bg-slate-900/60 p-2">
-                                  <img
-                                    src={`./cards/default/${card.id}.jpg`}
-                                    alt={card.name}
-                                    className="h-14 w-[74px] shrink-0 rounded-lg object-cover opacity-50 grayscale"
-                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setLightbox({
+                                        src: `./cards/default/${card.id}.jpg`,
+                                        title: card.name,
+                                        subtitle: 'Foto predefinita del gioco',
+                                      })
+                                    }
+                                    title="Clicca per ingrandire"
+                                    className="group relative h-16 w-[86px] shrink-0 cursor-zoom-in overflow-hidden rounded-lg bg-slate-950"
+                                  >
+                                    <img
+                                      src={`./cards/default/${card.id}.jpg`}
+                                      alt={card.name}
+                                      className="h-full w-full object-cover object-[50%_20%] opacity-60 grayscale transition group-hover:opacity-90 group-hover:grayscale-0"
+                                    />
+                                    <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
+                                      <ZoomIn className="h-4 w-4 text-white" />
+                                    </span>
+                                  </button>
                                   <div className="text-[11px] text-slate-400">
                                     <div className="font-bold text-slate-300">
                                       Foto default
@@ -1242,28 +1324,45 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                     const staged = Object.values(pendingUploads).find(
                                       (u) => u.publicPath === entry.src,
                                     );
+                                    const previewSrc = resolvePreviewUrl(entry.src);
                                     return (
                                       <div
                                         key={`${entry.src}-${idx}`}
                                         className="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-900/80 p-2"
                                       >
-                                        <div className="relative h-16 w-[85px] shrink-0 overflow-hidden rounded-lg bg-slate-950">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setLightbox({
+                                              src: previewSrc,
+                                              fallbackSrc: staged ? undefined : entry.src,
+                                              title: card.name,
+                                              subtitle: `${selectedTeam.name}${staged ? ' · Da salvare su GitHub' : ''}`,
+                                              playerName: entry.playerName,
+                                            })
+                                          }
+                                          title="Clicca per ingrandire"
+                                          className="group relative h-20 w-[106px] shrink-0 cursor-zoom-in overflow-hidden rounded-lg bg-slate-950 ring-1 ring-slate-700 transition hover:ring-amber-400"
+                                        >
                                           <img
-                                            src={resolvePreviewUrl(entry.src)}
+                                            src={previewSrc}
                                             alt={entry.playerName ?? card.name}
                                             onError={(e) => {
                                               if (!staged && e.currentTarget.src !== entry.src) {
                                                 e.currentTarget.src = entry.src;
                                               }
                                             }}
-                                            className="h-full w-full object-cover object-[50%_20%]"
+                                            className="h-full w-full object-cover object-[50%_20%] transition group-hover:scale-105"
                                           />
+                                          <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
+                                            <ZoomIn className="h-5 w-5 text-white drop-shadow" />
+                                          </span>
                                           {staged && (
                                             <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 py-0.5 text-[8px] font-black text-slate-950 uppercase">
                                               Nuova
                                             </span>
                                           )}
-                                        </div>
+                                        </button>
 
                                         <div className="min-w-0 flex-1 space-y-1">
                                           <input
@@ -1316,16 +1415,48 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
               {activeTab === 'details' && (
                 <div className="space-y-5">
                   {/* Logo editor */}
+                  {(() => {
+                    const stagedLogo = selectedTeam.logo
+                      ? Object.values(pendingUploads).find(
+                          (u) => u.publicPath === selectedTeam.logo,
+                        )
+                      : undefined;
+                    return (
                   <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                     {selectedTeam.logo ? (
-                      <img
-                        src={resolvePreviewUrl(selectedTeam.logo)}
-                        alt={selectedTeam.name}
-                        className="h-20 w-20 rounded-2xl bg-white/95 object-contain p-1.5 shadow"
-                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightbox({
+                            src: resolvePreviewUrl(selectedTeam.logo!),
+                            fallbackSrc: stagedLogo ? undefined : selectedTeam.logo,
+                            title: `Logo ${selectedTeam.name}`,
+                            subtitle: stagedLogo
+                              ? 'Nuovo logo · Da salvare su GitHub'
+                              : selectedTeam.association,
+                            isLogo: true,
+                          })
+                        }
+                        title="Clicca per ingrandire il logo"
+                        className="group relative h-24 w-24 shrink-0 cursor-zoom-in overflow-hidden rounded-2xl bg-white/95 p-1.5 shadow ring-1 ring-white/20 transition hover:ring-amber-400"
+                      >
+                        <img
+                          src={resolvePreviewUrl(selectedTeam.logo)}
+                          alt={selectedTeam.name}
+                          className="h-full w-full object-contain"
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center bg-slate-950/50 opacity-0 transition group-hover:opacity-100">
+                          <ZoomIn className="h-5 w-5 text-white" />
+                        </span>
+                        {stagedLogo && (
+                          <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 py-0.5 text-[8px] font-black text-slate-950 uppercase">
+                            Da salvare
+                          </span>
+                        )}
+                      </button>
                     ) : (
                       <div
-                        className="flex h-20 w-20 items-center justify-center rounded-2xl text-sm font-black text-white shadow"
+                        className="flex h-24 w-24 items-center justify-center rounded-2xl text-sm font-black text-white shadow"
                         style={{
                           background: `linear-gradient(135deg, ${selectedTeam.colors.primary}, ${selectedTeam.colors.secondary})`,
                         }}
@@ -1334,7 +1465,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                       </div>
                     )}
                     <div className="space-y-2">
-                      <div className="text-sm font-extrabold text-white">Logo Squadra</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-extrabold text-white">Logo Squadra</span>
+                        {stagedLogo && (
+                          <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-300 ring-1 ring-amber-400/40">
+                            Da salvare su GitHub
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-400">
                         Ridimensionato automaticamente dentro 256×256 PNG con trasparenza.
                       </p>
@@ -1375,6 +1513,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                       />
                     </div>
                   </div>
+                    );
+                  })()}
 
                   {/* Fields */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1580,6 +1720,69 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
           onCreate={handleCreateTeam}
           onClose={() => setNewTeamOpen(false)}
         />
+      )}
+
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-sm"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className={`relative w-full overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl ${
+              lightbox.isLogo ? 'max-w-md' : 'max-w-2xl'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLightbox(null)}
+              aria-label="Chiudi anteprima"
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/80 text-white shadow ring-1 ring-white/20 hover:bg-slate-800"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {lightbox.isLogo ? (
+              <div className="flex items-center justify-center bg-white p-8">
+                <img
+                  src={lightbox.src}
+                  alt={lightbox.title}
+                  onError={(e) => {
+                    if (lightbox.fallbackSrc && e.currentTarget.src !== lightbox.fallbackSrc) {
+                      e.currentTarget.src = lightbox.fallbackSrc;
+                    }
+                  }}
+                  className="h-64 w-64 object-contain"
+                />
+              </div>
+            ) : (
+              <div className="relative aspect-[4/3] w-full bg-slate-950">
+                <img
+                  src={lightbox.src}
+                  alt={lightbox.title}
+                  onError={(e) => {
+                    if (lightbox.fallbackSrc && e.currentTarget.src !== lightbox.fallbackSrc) {
+                      e.currentTarget.src = lightbox.fallbackSrc;
+                    }
+                  }}
+                  className="h-full w-full object-cover object-[50%_20%]"
+                />
+                {lightbox.playerName && (
+                  <span className="absolute bottom-3 left-3 rounded-lg bg-slate-950/85 px-3 py-1 text-sm font-black tracking-wide text-white uppercase shadow-lg ring-1 ring-white/25">
+                    {lightbox.playerName}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="border-t border-slate-800 px-5 py-3.5 text-center">
+              <div className="text-base font-black text-white">{lightbox.title}</div>
+              {lightbox.subtitle && (
+                <div className="mt-0.5 text-xs text-slate-400">{lightbox.subtitle}</div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
