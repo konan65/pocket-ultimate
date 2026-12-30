@@ -72,6 +72,7 @@ export const HandDock: React.FC<HandDockProps> = ({
           <HandCard
             key={item.card.uid}
             cardId={item.card.typeId}
+            cardUid={item.card.uid}
             team={team}
             label={getCardLabel(view, item)}
             blocked={myTurnWith === tab && !allowedUids.has(item.card.uid)}

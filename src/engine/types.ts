@@ -139,6 +139,8 @@ export interface LastClash {
   defender: PlayerIndex;
   offenseCard: OffenseCardId;
   defenseCard: DefenseCardId | null;
+  offenseUid?: string;
+  defenseUid?: string | null;
   sc: number;
   dc: number;
   needed: number | null;

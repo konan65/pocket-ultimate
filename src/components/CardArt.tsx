@@ -1,68 +1,77 @@
 import React, { useEffect, useState } from 'react';
 import type { CardTypeId } from '../engine/types';
-import type { TeamConfig } from '../teams';
+import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 
 interface CardArtProps {
   cardId: CardTypeId;
+  cardUid?: string;
   deck: 'offense' | 'defense';
   team: TeamConfig;
   className?: string;
-  /** No frame and no team tag, for the small mobile cards */
-  bare?: boolean;
+  showBadges?: boolean;
 }
 
-type ArtStage = 'team' | 'default' | 'svg';
+type ArtStage = 'custom' | 'default' | 'svg';
 
 export const CardArt: React.FC<CardArtProps> = ({
   cardId,
+  cardUid,
   deck,
   team,
   className = '',
-  bare = false,
+  showBadges = true,
 }) => {
-  const frame = bare ? '' : 'rounded-lg border border-slate-300';
-  const teamCustomSrc = team.cardArt?.[cardId];
-  const defaultPhotoSrc = `./cards/default/${cardId}.jpg`;
+  const { teams: allTeams } = useTeams();
+  const resolved = resolveCardArt(team, cardId, cardUid, allTeams);
 
   const [stage, setStage] = useState<ArtStage>(
-    teamCustomSrc ? 'team' : 'default',
+    resolved.isCustom ? 'custom' : 'default',
   );
 
   useEffect(() => {
-    setStage(teamCustomSrc ? 'team' : 'default');
-  }, [cardId, team.id, teamCustomSrc]);
+    setStage(resolved.isCustom ? 'custom' : 'default');
+  }, [cardId, cardUid, team.id, resolved.isCustom]);
 
   const activeSrc =
-    stage === 'team'
-      ? teamCustomSrc
+    stage === 'custom'
+      ? resolved.src
       : stage === 'default'
-        ? defaultPhotoSrc
+        ? resolved.defaultSrc
         : null;
 
   if (activeSrc) {
     return (
       <div
-        className={`relative overflow-hidden bg-slate-200 ${frame} ${className}`}
+        className={`relative overflow-hidden bg-slate-200 ${className}`}
       >
         <img
           src={activeSrc}
           alt=""
           loading="lazy"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover object-[50%_20%]"
           onError={() => {
-            if (stage === 'team') setStage('default');
+            if (stage === 'custom') setStage('default');
             else setStage('svg');
           }}
         />
-        {!bare && (
-        <span
-          className="absolute bottom-1 right-1 rounded px-1.5 py-0.5 text-[8px] font-black tracking-wider text-white uppercase shadow"
-          style={{
-            backgroundColor: `${team.colors.primary}e6`,
-          }}
-        >
-          {team.shortName}
-        </span>
+        {showBadges && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1">
+            {resolved.playerName ? (
+              <span className="max-w-[70%] truncate rounded-md bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-white uppercase shadow-md ring-1 ring-white/20">
+                {resolved.playerName}
+              </span>
+            ) : (
+              <span />
+            )}
+            <span
+              className="shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black tracking-wider text-white uppercase shadow"
+              style={{
+                backgroundColor: `${resolved.badgeColor}eb`,
+              }}
+            >
+              {resolved.badgeLabel}
+            </span>
+          </div>
         )}
       </div>
     );
@@ -70,22 +79,22 @@ export const CardArt: React.FC<CardArtProps> = ({
 
   return (
     <div
-      className={`relative overflow-hidden ${frame} ${className}`}
+      className={`relative overflow-hidden ${className}`}
       style={{
         background: `linear-gradient(145deg, ${team.colors.secondary} 0%, ${team.colors.primary}55 100%)`,
       }}
     >
       <FallbackCardSvg cardId={cardId} deck={deck} team={team} />
-      {!bare && (
-      <span
-        className="absolute bottom-1 right-1 rounded px-1.5 py-0.5 text-[8px] font-black tracking-wider uppercase shadow"
-        style={{
-          backgroundColor: `${team.colors.secondary}e6`,
-          color: team.colors.accent,
-        }}
-      >
-        {team.shortName}
-      </span>
+      {showBadges && (
+        <span
+          className="absolute bottom-1.5 right-1.5 rounded-md px-1.5 py-0.5 text-[8px] font-black tracking-wider uppercase shadow"
+          style={{
+            backgroundColor: `${team.colors.secondary}e6`,
+            color: team.colors.accent,
+          }}
+        >
+          {resolved.badgeLabel}
+        </span>
       )}
     </div>
   );

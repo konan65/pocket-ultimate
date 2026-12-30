@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Lock, ShieldCheck } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
@@ -20,9 +20,19 @@ export const Footer: React.FC = () => {
           <strong className="text-slate-200">Palladino Production</strong>.
         </p>
 
-        <p className="text-[10px] text-slate-500">
-          Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] text-slate-500 sm:justify-between">
+          <p>
+            Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.
+          </p>
+          <a
+            href="#/admin"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-slate-500 transition hover:bg-slate-900 hover:text-amber-300"
+            title="Gestione squadre e foto (solo amministratori GitHub)"
+          >
+            <Lock className="h-3 w-3" />
+            Admin
+          </a>
+        </div>
       </div>
     </footer>
   );

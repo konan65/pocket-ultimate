@@ -124,4 +124,32 @@ describe('Partite complete tra due CPU', () => {
       }
     }
   });
+
+  it('conserva offenseUid e defenseUid in lastClash dopo la risoluzione', () => {
+    const rng = seededRng(42);
+    let state = createInitialGameState({ scoreLimit: 5, startingAttacker: 0, rng });
+    state = applyAction(state, { type: 'ROLL_PULL', player: 1 }, () => 0.5);
+    const offCard = state.hands[0].offense[0];
+    state = applyAction(
+      state,
+      { type: 'PLAY_OFFENSE_CARD', player: 0, cardUid: offCard.uid },
+      rng,
+    );
+    const defCard = state.hands[1].defense[0];
+    state = applyAction(
+      state,
+      { type: 'PLAY_DEFENSE_CARD', player: 1, cardUid: defCard.uid },
+      rng,
+    );
+    if (state.phase === 'OFFENSE_ROLL') {
+      state = applyAction(
+        state,
+        { type: 'ROLL_OFFENSE_THROW', player: 0 },
+        () => 0.99,
+      );
+    }
+    expect(state.lastClash).not.toBeNull();
+    expect(state.lastClash?.offenseUid).toBe(offCard.uid);
+    expect(state.lastClash?.defenseUid).toBe(defCard.uid);
+  });
 });

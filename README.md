@@ -12,9 +12,17 @@ Webapp multiplayer del celebre gioco di carte sull'Ultimate Frisbee **Pocket Ult
   - **Online P2P (WebRTC / PeerJS):** crea una stanza (`PU-XXXX`), condividi il codice o il link `?room=...` e gioca da browser senza bisogno di backend.
   - **Contro CPU:** sfida l'intelligenza artificiale tattica in locale.
   - **Locale 2P (Hotseat):** sfida sullo stesso dispositivo con schermata di protezione delle carte tra un turno e l'altro.
-- **Sistema Squadre & Grafiche Personalizzabili:**
-  - 2 squadre di default (**Cotarica Rimini** e **Paganello Stars**) con illustrazioni SVG a tema.
-  - Architettura modulare per aggiungere facilmente nuove squadre con loghi e foto reali per ciascuna carta.
+- **Squadre ASD Libera Società del Frisbee (LSDF) & Foto Personalizzabili:**
+  - 7 squadre ufficiali LSDF selezionabili:
+    - **Cotarica Grandes** (`Open`)
+    - **Gremlins** (`Open`, `Mixed`)
+    - **Tequila Boom Boom** (`Women`)
+    - **Tequila Boom Lady** (`Women`)
+    - **Cota King** (`Open`)
+    - **Cotequila** (`Mixed`)
+    - **Bronx In Love** (`Mixed`)
+  - **LSDF Mix:** squadra speciale che pesca automaticamente le foto personalizzate dalle altre 7 squadre dell'ASD.
+  - Ogni squadra supporta foto dedicate (anche multiple per la stessa carta) in `public/teams/<team-id>/cards/`.
 
 ---
 

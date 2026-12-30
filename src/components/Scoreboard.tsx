@@ -75,7 +75,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
             <img
               src={team.logo}
               alt={team.name}
-              className="h-10 w-10 shrink-0 rounded-xl object-cover shadow"
+              className="h-10 w-10 shrink-0 rounded-xl bg-white/95 object-contain p-1 shadow"
             />
           ) : (
             <div

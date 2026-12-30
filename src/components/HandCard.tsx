@@ -12,6 +12,7 @@ import type { CardLabel } from './gameText';
 
 interface HandCardProps {
   cardId: CardTypeId;
+  cardUid?: string;
   team: TeamConfig;
   label: CardLabel;
   /** Dimmed because the rules forbid it right now (it can still be inspected) */
@@ -23,6 +24,7 @@ interface HandCardProps {
 /** Pocket version of GameCard: one fifth of the row, so a full hand fits any phone. */
 export const HandCard: React.FC<HandCardProps> = ({
   cardId,
+  cardUid,
   team,
   label,
   blocked = false,
@@ -48,9 +50,10 @@ export const HandCard: React.FC<HandCardProps> = ({
     >
       <CardArt
         cardId={cardId}
+        cardUid={cardUid}
         deck={isOffense ? 'offense' : 'defense'}
         team={team}
-        bare
+        showBadges={false}
         className="h-[min(3rem+var(--extra)*0.4,8rem)] w-full low:h-9 short:h-9"
       />
       <span className="flex min-h-[2.6rem] w-full flex-1 items-center justify-center px-0.5 py-1 text-[10px] leading-[1.15] font-extrabold text-slate-900 tall:text-[11px] md:text-sm low:min-h-[2.4rem] short:min-h-[2.2rem] short:text-[10px]">

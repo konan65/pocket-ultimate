@@ -11,7 +11,7 @@ import type {
   OffenseCardId,
   PublicPlayerView,
 } from '../engine/types';
-import type { TeamConfig } from '../teams';
+import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 import { CardArt } from './CardArt';
 import { Die3D } from './Die3D';
 import { withTeamNames, type TeamPair } from './gameText';
@@ -34,10 +34,12 @@ const STAMP_STYLE: Record<LastClash['outcome'], string> = {
 
 const TableCard: React.FC<{
   cardId: CardTypeId | null;
+  cardUid?: string;
   deck: 'offense' | 'defense';
   team: TeamConfig;
   placeholder: string;
-}> = ({ cardId, deck, team, placeholder }) => {
+}> = ({ cardId, cardUid, deck, team, placeholder }) => {
+  const { teams: allTeams } = useTeams();
   const tone = deck === 'offense' ? 'border-rose-600' : 'border-blue-600';
   if (!cardId) {
     return (
@@ -52,17 +54,32 @@ const TableCard: React.FC<{
     deck === 'offense'
       ? OFFENSE_CARDS[cardId as OffenseCardId].name
       : DEFENSE_CARDS[cardId as DefenseCardId].name;
+  const art = resolveCardArt(team, cardId, cardUid, allTeams);
   return (
     <motion.div
-      key={cardId}
+      key={`${cardId}-${cardUid ?? 'none'}`}
       initial={{ y: deck === 'offense' ? 12 : -12, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} bg-white pr-1.5 low:h-10 short:h-11`}
     >
-      <CardArt cardId={cardId} deck={deck} team={team} bare className="h-full w-2/5 shrink-0" />
-      <span className="min-w-0 text-xs leading-tight font-extrabold text-slate-900 sm:text-sm tall:text-sm">
-        {name}
-      </span>
+      <CardArt
+        cardId={cardId}
+        cardUid={cardUid}
+        deck={deck}
+        team={team}
+        showBadges={false}
+        className="h-full w-2/5 shrink-0"
+      />
+      <div className="min-w-0">
+        {art.playerName && (
+          <div className="truncate text-[10px] leading-none font-black tracking-wide text-amber-600 uppercase">
+            {art.playerName}
+          </div>
+        )}
+        <span className="block text-xs leading-tight font-extrabold text-slate-900 sm:text-sm tall:text-sm">
+          {name}
+        </span>
+      </div>
     </motion.div>
   );
 };
@@ -131,12 +148,18 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams }) => {
       <div className="relative grid grid-cols-2 gap-1.5">
         <TableCard
           cardId={pendingOffense ?? resolved?.offenseCard ?? null}
+          cardUid={view.pendingOffenseCard?.uid ?? resolved?.offenseUid}
           deck="offense"
           team={teams[thrower]}
           placeholder="Carta attacco"
         />
         <TableCard
           cardId={pendingOffense ? pendingDefense : (resolved?.defenseCard ?? null)}
+          cardUid={
+            view.pendingOffenseCard
+              ? view.pendingDefenseCard?.uid
+              : (resolved?.defenseUid ?? undefined)
+          }
           deck="defense"
           team={teams[otherPlayer(thrower)]}
           placeholder={resolved ? 'Nessuna difesa' : 'Carta difesa'}

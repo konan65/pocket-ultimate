@@ -24,7 +24,11 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
       <div className={`flex min-w-0 items-center gap-2 ${idx === 1 ? 'flex-row-reverse' : ''}`}>
         <div className={`shrink-0 rounded-lg ${view.attacker === idx ? 'ring-2 ring-amber-400' : ''}`}>
           {team.logo ? (
-            <img src={team.logo} alt="" className="h-9 w-9 rounded-lg object-cover" />
+            <img
+              src={team.logo}
+              alt=""
+              className="h-9 w-9 rounded-lg bg-white/95 object-contain p-0.5"
+            />
           ) : (
             <div
               aria-hidden

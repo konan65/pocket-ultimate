@@ -1,21 +1,57 @@
-import { cotaricaTeam } from './cotarica';
-import { paganelloStarsTeam } from './paganelloStars';
+import { bronxInLoveTeam } from './bronxInLove';
+import { cotaKingTeam } from './cotaKing';
+import { cotaricaGrandesTeam } from './cotaricaGrandes';
+import { cotequilaTeam } from './cotequila';
+import { gremlinsTeam } from './gremlins';
+import { lsdfMixTeam } from './lsdfMix';
+import { tequilaBoomBoomTeam } from './tequilaBoomBoom';
+import { tequilaBoomLadyTeam } from './tequilaBoomLady';
 import type { TeamConfig } from './types';
 
 /**
- * Registro ufficiale delle squadre selezionabili nella webapp.
- * Per aggiungere una nuova squadra:
- * 1. Crea un file `src/teams/nomeSquadra.ts` copiando `_template.ts.example`
- * 2. Metti le eventuali foto in `public/teams/<team-id>/`
- * 3. Importa e aggiungi la squadra all'array `TEAMS` qui sotto.
+ * Le 7 squadre ufficiali della Libera Società del Frisbee (LSDF).
  */
-export const TEAMS: TeamConfig[] = [cotaricaTeam, paganelloStarsTeam];
+export const LSDF_TEAMS: TeamConfig[] = [
+  cotaricaGrandesTeam,
+  gremlinsTeam,
+  tequilaBoomBoomTeam,
+  tequilaBoomLadyTeam,
+  cotaKingTeam,
+  cotequilaTeam,
+  bronxInLoveTeam,
+];
 
-export const DEFAULT_TEAM_P1 = cotaricaTeam;
-export const DEFAULT_TEAM_P2 = paganelloStarsTeam;
+/**
+ * Registro completo selezionabile nella webapp:
+ * le 7 squadre LSDF + la squadra speciale LSDF Mix che pesca le foto dalle altre.
+ */
+export const TEAMS: TeamConfig[] = [...LSDF_TEAMS, lsdfMixTeam];
 
-export function getTeamById(id: string): TeamConfig {
-  return TEAMS.find((team) => team.id === id) ?? TEAMS[0];
+export const DEFAULT_TEAM_P1 = cotaricaGrandesTeam;
+export const DEFAULT_TEAM_P2 = tequilaBoomBoomTeam;
+
+const LEGACY_TEAM_ALIASES: Record<string, string> = {
+  cotarica: 'cotarica-grandes',
+  'paganello-stars': 'tequila-boom-boom',
+};
+
+export function resolveTeamFromList(id: string, list: TeamConfig[]): TeamConfig {
+  const resolvedId = LEGACY_TEAM_ALIASES[id] ?? id;
+  return list.find((team) => team.id === resolvedId) ?? list[0] ?? TEAMS[0];
 }
 
-export type { TeamConfig, TeamColors } from './types';
+export function getTeamById(id: string): TeamConfig {
+  return resolveTeamFromList(id, TEAMS);
+}
+
+export type { TeamConfig, TeamColors, TeamDivision, CardPhotoEntry, CardArtSpec } from './types';
+export { resolveCardArt, countTeamCustomCards } from './resolver';
+export type { ResolvedCardArt } from './resolver';
+export {
+  buildManifestObject,
+  normalizeCardArtEntries,
+  parseTeamsManifest,
+  serializeTeamsManifest,
+} from './manifest';
+export type { TeamsManifest } from './manifest';
+export { TeamsProvider, useTeams } from './TeamsContext';

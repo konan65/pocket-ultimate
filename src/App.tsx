@@ -8,6 +8,7 @@ import {
   toRelZone,
 } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
+import { AdminPage } from './components/AdminPage';
 import { ClashArena } from './components/ClashArena';
 import { DiscardModal } from './components/DiscardModal';
 import { FieldBoard } from './components/FieldBoard';
@@ -21,11 +22,40 @@ import { RulesModal } from './components/RulesModal';
 import { Scoreboard } from './components/Scoreboard';
 import { TurnBanner } from './components/TurnBanner';
 import { useGameController } from './network/useGameController';
-import { getTeamById } from './teams';
+import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from './teams';
 import { useMediaQuery } from './useMediaQuery';
 import { soundEffects } from './utils/sound';
 
+function isAdminRouteActive(): boolean {
+  const hash = window.location.hash.toLowerCase();
+  if (hash === '#/admin' || hash === '#admin' || hash.startsWith('#/admin/')) {
+    return true;
+  }
+  const params = new URLSearchParams(window.location.search);
+  return params.get('admin') === '1';
+}
+
 export const App: React.FC = () => {
+  const [adminMode, setAdminMode] = useState<boolean>(() => isAdminRouteActive());
+
+  useEffect(() => {
+    const onHashChange = () => setAdminMode(isAdminRouteActive());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const exitAdmin = () => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('admin') === '1') {
+      url.searchParams.delete('admin');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
+    if (window.location.hash) {
+      window.location.hash = '';
+    }
+    setAdminMode(false);
+  };
+
   const {
     match,
     view,
@@ -57,13 +87,15 @@ export const App: React.FC = () => {
   const lastClashSeqRef = useRef<number>(0);
   const lastPendingUidRef = useRef<string | null>(null);
 
+  const { getTeamById } = useTeams();
+
   const teams = useMemo(() => {
-    if (!match) return [getTeamById('cotarica'), getTeamById('paganello-stars')] as const;
+    if (!match) return [DEFAULT_TEAM_P1, DEFAULT_TEAM_P2] as const;
     return [
       getTeamById(match.config.teamIds[0]),
       getTeamById(match.config.teamIds[1]),
     ] as const;
-  }, [match]);
+  }, [match, getTeamById]);
 
   // Auto-focus the hand tab that matches the player's current role
   const myRoleIsOffense = view ? view.attacker === view.myIndex : true;
@@ -120,6 +152,17 @@ export const App: React.FC = () => {
     setConfirmLeave(false);
     leaveMatch();
   };
+
+  if (adminMode) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-slate-100">
+        <div className="flex-1">
+          <AdminPage onExit={exitAdmin} />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   // Online matches reach the table once both players are in, and stay there if one drops
   const inActiveTable =
@@ -328,6 +371,7 @@ export const App: React.FC = () => {
                   <GameCard
                     key={card.uid}
                     cardId={card.typeId}
+                    cardUid={card.uid}
                     team={teams[me]}
                     currentRelZone={relZone}
                     playable={canPlay}
@@ -357,6 +401,7 @@ export const App: React.FC = () => {
                   <GameCard
                     key={card.uid}
                     cardId={card.typeId}
+                    cardUid={card.uid}
                     team={teams[me]}
                     playable={canPlay}
                     disabled={isMyDefensePlay && !canPlay}
@@ -426,6 +471,7 @@ export const App: React.FC = () => {
           defenseDiscard={view.defenseDiscard}
           offenseDeckCount={view.offenseDeckCount}
           defenseDeckCount={view.defenseDeckCount}
+          teams={[teams[0], teams[1]]}
           onClose={() => setDiscardsOpen(false)}
         />
       )}

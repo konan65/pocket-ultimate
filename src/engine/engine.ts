@@ -389,6 +389,8 @@ function handleScore(
   rng: Rng,
   roll?: number,
   needed?: number,
+  offCardUid?: string,
+  defCardUid?: string | null,
 ): GameState {
   const newScores: [number, number] = [...inputState.scores] as [number, number];
   newScores[scoringPlayer] += 1;
@@ -401,6 +403,8 @@ function handleScore(
     defender: otherPlayer(scoringPlayer),
     offenseCard: offCardId,
     defenseCard: defCardId,
+    offenseUid: offCardUid,
+    defenseUid: defCardUid ?? null,
     sc,
     dc,
     needed: needed ?? null,
@@ -516,6 +520,8 @@ function handleTurnover(
   roll?: number,
   needed?: number,
   badge = 'TURNOVER!',
+  offCardUid?: string,
+  defCardUid?: string | null,
 ): GameState {
   const newAttacker = inputState.defender;
   const newDefender = inputState.attacker;
@@ -533,6 +539,8 @@ function handleTurnover(
       defender: inputState.defender,
       offenseCard: offCardId,
       defenseCard: defCardId ?? null,
+      offenseUid: offCardUid,
+      defenseUid: defCardUid ?? null,
       sc,
       dc,
       needed: needed ?? null,
@@ -614,6 +622,8 @@ function resolveCompletedThrow(
       rng,
       roll,
       needed,
+      offCard.uid,
+      defCard?.uid ?? null,
     );
   }
 
@@ -648,6 +658,8 @@ function resolveCompletedThrow(
     defender: state.defender,
     offenseCard: offCard.typeId,
     defenseCard: defCard?.typeId ?? null,
+    offenseUid: offCard.uid,
+    defenseUid: defCard?.uid ?? null,
     sc,
     dc,
     needed: needed ?? null,
@@ -1024,6 +1036,8 @@ export function applyAction(
           defender: state.defender,
           offenseCard: offCard.typeId,
           defenseCard: defCard.typeId,
+          offenseUid: offCard.uid,
+          defenseUid: defCard.uid,
           sc,
           dc,
           needed: null,
@@ -1071,6 +1085,8 @@ export function applyAction(
           undefined,
           undefined,
           'LAYOUT D!',
+          offCard.uid,
+          defCard.uid,
         );
       }
 
@@ -1095,6 +1111,8 @@ export function applyAction(
           undefined,
           undefined,
           'STALL-OUT!',
+          offCard.uid,
+          defCard.uid,
         );
       }
 
@@ -1108,6 +1126,8 @@ export function applyAction(
           defender: state.defender,
           offenseCard: offCard.typeId,
           defenseCard: defCard.typeId,
+          offenseUid: offCard.uid,
+          defenseUid: defCard.uid,
           sc,
           dc,
           needed: null,
@@ -1248,6 +1268,8 @@ export function applyAction(
           roll,
           needed,
           'HANDBLOCK!',
+          offCard.uid,
+          defCard?.uid ?? null,
         );
       }
 
@@ -1264,6 +1286,8 @@ export function applyAction(
         roll,
         needed,
         'INCOMPLETO!',
+        offCard.uid,
+        defCard?.uid ?? null,
       );
     }
   }
