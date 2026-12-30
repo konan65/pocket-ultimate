@@ -2,26 +2,20 @@ import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Bot,
-  Camera,
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Globe,
   Loader2,
   Share2,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import type { ConnectionStatus, GameMode } from '../network/types';
+import { TeamSelect } from './TeamSelect';
 import { TutorialInvite } from '../tutorial/TutorialInvite';
 import {
   DEFAULT_TEAM_P1,
   DEFAULT_TEAM_P2,
-  countTeamCustomCards,
   useTeams,
-  type TeamConfig,
-  type TeamDivision,
 } from '../teams';
 
 interface LobbyProps {
@@ -42,45 +36,6 @@ interface LobbyProps {
 }
 
 const SCORE_OPTIONS = [5, 7, 11, 15];
-const DIVISION_FILTERS: Array<'Tutte' | TeamDivision> = [
-  'Tutte',
-  'Open',
-  'Women',
-  'Mixed',
-];
-
-const DIVISION_BADGE_STYLE: Record<TeamDivision, string> = {
-  Open: 'bg-sky-500/20 text-sky-200 border-sky-400/40',
-  Women: 'bg-pink-500/20 text-pink-200 border-pink-400/40',
-  Mixed: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
-};
-
-const TeamAvatar: React.FC<{ team: TeamConfig; size?: 'sm' | 'md' }> = ({
-  team,
-  size = 'md',
-}) => {
-  const dim = size === 'sm' ? 'h-9 w-9' : 'h-10 w-10';
-  if (team.logo) {
-    return (
-      <img
-        src={team.logo}
-        alt={team.name}
-        className={`${dim} shrink-0 rounded-lg bg-white/95 object-contain p-0.5 shadow`}
-      />
-    );
-  }
-  return (
-    <div
-      className={`flex ${dim} shrink-0 items-center justify-center rounded-lg text-[11px] font-black text-white shadow`}
-      style={{
-        background: `linear-gradient(135deg, ${team.colors.primary}, ${team.colors.secondary})`,
-      }}
-    >
-      {team.shortName}
-    </div>
-  );
-};
-
 export const Lobby: React.FC<LobbyProps> = ({
   connStatus,
   connError,
@@ -100,8 +55,6 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [scoreLimit, setScoreLimit] = useState<number>(7);
   const [team1Id, setTeam1Id] = useState<string>(DEFAULT_TEAM_P1.id);
   const [team2Id, setTeam2Id] = useState<string>(DEFAULT_TEAM_P2.id);
-  const [divisionFilter, setDivisionFilter] = useState<'Tutte' | TeamDivision>('Tutte');
-  const [expandedPicker, setExpandedPicker] = useState<'team1' | 'team2' | null>(null);
   const [joinCode, setJoinCode] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
@@ -153,180 +106,6 @@ export const Lobby: React.FC<LobbyProps> = ({
     } catch {
       // Share sheet closed by the user
     }
-  };
-
-  const renderDivisionPills = () => (
-    <div className="flex flex-wrap gap-1.5">
-      {DIVISION_FILTERS.map((div) => (
-        <button
-          key={div}
-          type="button"
-          onClick={() => setDivisionFilter(div)}
-          className={`min-h-8 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
-            divisionFilter === div
-              ? 'bg-amber-400 text-slate-950'
-              : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
-          }`}
-        >
-          {div}
-        </button>
-      ))}
-    </div>
-  );
-
-  const renderTeamBadges = (team: TeamConfig) => (
-    <div className="mt-1 flex flex-wrap items-center gap-1">
-      {team.isMixTeam ? (
-        <span className="rounded border border-cyan-400/40 bg-cyan-500/20 px-1.5 py-0.5 text-[9px] font-bold text-cyan-200">
-          Mix foto LSDF
-        </span>
-      ) : (
-        team.divisions.map((div) => (
-          <span
-            key={div}
-            className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${DIVISION_BADGE_STYLE[div]}`}
-          >
-            {div}
-          </span>
-        ))
-      )}
-    </div>
-  );
-
-  const renderTeamButton = (
-    team: TeamConfig,
-    selectedId: string,
-    onSelect: (id: string) => void,
-  ) => {
-    const active = team.id === selectedId;
-    const customCount = countTeamCustomCards(team, teams);
-    return (
-      <button
-        key={team.id}
-        type="button"
-        onClick={() => onSelect(team.id)}
-        className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border p-2 text-left transition sm:p-2.5 ${
-          active
-            ? 'border-amber-400 bg-slate-800 ring-1 ring-amber-400/50'
-            : team.isMixTeam
-              ? 'border-cyan-500/35 bg-cyan-950/25 hover:border-cyan-400/60'
-              : 'border-slate-800 bg-slate-900/70 hover:border-slate-700'
-        }`}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <TeamAvatar team={team} size="sm" />
-          <div className="min-w-0">
-            <div className="flex items-start gap-1">
-              <span className="text-xs leading-tight font-extrabold text-white">
-                {team.name}
-              </span>
-              {team.isMixTeam && (
-                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-amber-300" />
-              )}
-            </div>
-            {renderTeamBadges(team)}
-          </div>
-        </div>
-
-        <span
-          className="hidden shrink-0 items-center gap-1 rounded-md bg-slate-950/75 px-1.5 py-0.5 text-[9px] font-bold text-slate-300 sm:inline-flex"
-          title="Foto squadra personalizzate configurate"
-        >
-          <Camera className="h-2.5 w-2.5 text-amber-300" />
-          {customCount > 0 ? `${customCount}/23` : 'Base'}
-        </span>
-      </button>
-    );
-  };
-
-  const renderTeamPicker = (
-    pickerKey: 'team1' | 'team2',
-    label: string,
-    selectedId: string,
-    onChange: (id: string) => void,
-  ) => {
-    const selectedTeam = teams.find((t) => t.id === selectedId) ?? teams[0];
-    const isExpanded = expandedPicker === pickerKey;
-    const visibleTeams = teams.filter(
-      (team) =>
-        divisionFilter === 'Tutte' ||
-        team.isMixTeam ||
-        team.divisions.includes(divisionFilter),
-    );
-    const selectedCount = selectedTeam ? countTeamCustomCards(selectedTeam, teams) : 0;
-
-    return (
-      <div className="space-y-1.5">
-        <label className="text-xs font-bold tracking-wider text-slate-400 uppercase">
-          {label}
-        </label>
-
-        {/* Mobile (< 640px): compact summary row + collapsible 2-column grid so Start stays reachable */}
-        <div className="space-y-2 sm:hidden">
-          {selectedTeam && (
-            <button
-              type="button"
-              aria-expanded={isExpanded}
-              onClick={() => setExpandedPicker(isExpanded ? null : pickerKey)}
-              className={`flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl border p-2.5 text-left transition ${
-                isExpanded
-                  ? 'border-amber-400 bg-slate-800 ring-1 ring-amber-400/50'
-                  : 'border-slate-700 bg-slate-950/75 hover:border-slate-600'
-              }`}
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <TeamAvatar team={selectedTeam} />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm leading-tight font-extrabold text-white">
-                      {selectedTeam.name}
-                    </span>
-                    {selectedTeam.isMixTeam && (
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    )}
-                  </div>
-                  {renderTeamBadges(selectedTeam)}
-                </div>
-              </div>
-
-              <div className="flex shrink-0 flex-col items-end gap-0.5 text-slate-300">
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-300">
-                  {isExpanded ? 'Chiudi' : 'Cambia'}
-                  {isExpanded ? (
-                    <ChevronUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" />
-                  )}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[9px] font-bold text-slate-400">
-                  <Camera className="h-2.5 w-2.5 text-amber-300" />
-                  {selectedCount > 0 ? `${selectedCount}/23` : 'Base'}
-                </span>
-              </div>
-            </button>
-          )}
-
-          {isExpanded && (
-            <div className="space-y-2 rounded-2xl border border-slate-800 bg-slate-950/60 p-2.5">
-              {renderDivisionPills()}
-              <div className="grid grid-cols-2 gap-1.5">
-                {visibleTeams.map((team) =>
-                  renderTeamButton(team, selectedId, (id) => {
-                    onChange(id);
-                    setExpandedPicker(null);
-                  }),
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Tablet & Desktop (>= 640px): full 2-column grid */}
-        <div className="hidden grid-cols-2 gap-2 sm:grid">
-          {visibleTeams.map((team) => renderTeamButton(team, selectedId, onChange))}
-        </div>
-      </div>
-    );
   };
 
   const isWaiting =
@@ -401,42 +180,34 @@ export const Lobby: React.FC<LobbyProps> = ({
             })}
           </div>
 
-          {/* Division quick filter (desktop/tablet; on mobile it sits inside the expanded picker) */}
-          <div className="mt-5 hidden flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/50 px-3.5 py-2.5 sm:flex">
-            <span className="text-xs font-bold text-slate-300">
-              Filtra squadre LSDF per divisione:
-            </span>
-            {renderDivisionPills()}
-          </div>
-
           {/* Settings */}
           <div className="mt-4 space-y-4 sm:space-y-5">
-            {renderTeamPicker(
-              'team1',
-              mode === 'online' ? 'La tua Squadra LSDF' : 'Squadra 1 (Tu)',
-              team1Id,
-              setTeam1Id,
-            )}
-
-            {mode !== 'online' &&
-              renderTeamPicker(
-                'team2',
-                mode === 'cpu' ? 'Squadra 2 (CPU)' : 'Squadra 2',
-                team2Id,
-                setTeam2Id,
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TeamSelect
+                label={mode === 'online' ? 'La tua squadra LSDF' : 'Squadra 1 (tu)'}
+                selectedId={team1Id}
+                onChange={setTeam1Id}
+              />
+              {mode !== 'online' && (
+                <TeamSelect
+                  label={mode === 'cpu' ? 'Squadra 2 (CPU)' : 'Squadra 2'}
+                  selectedId={team2Id}
+                  onChange={setTeam2Id}
+                />
               )}
+            </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold tracking-wider text-slate-400 uppercase">
-                Limite Punteggio (Game to)
-              </label>
-              <div className="flex flex-wrap gap-2">
+              <span className="block text-xs font-bold text-slate-300">
+                Si vince a
+              </span>
+              <div className="grid grid-cols-4 gap-2">
                 {SCORE_OPTIONS.map((pts) => (
                   <button
                     key={pts}
                     type="button"
                     onClick={() => setScoreLimit(pts)}
-                    className={`h-11 rounded-xl border px-4 text-xs font-extrabold transition ${
+                    className={`h-11 rounded-xl border px-1 text-xs font-extrabold transition ${
                       scoreLimit === pts
                         ? 'border-amber-400 bg-amber-400 text-slate-950'
                         : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'

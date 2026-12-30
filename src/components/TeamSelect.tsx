@@ -1,0 +1,224 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Camera, Check, ChevronDown, Sparkles } from 'lucide-react';
+import {
+  countTeamCustomCards,
+  useTeams,
+  type TeamConfig,
+  type TeamDivision,
+} from '../teams';
+
+type DivisionFilter = 'Tutte' | TeamDivision;
+
+const DIVISION_FILTERS: DivisionFilter[] = ['Tutte', 'Open', 'Women', 'Mixed'];
+
+const DIVISION_BADGE_STYLE: Record<TeamDivision, string> = {
+  Open: 'bg-sky-500/20 text-sky-200 border-sky-400/40',
+  Women: 'bg-pink-500/20 text-pink-200 border-pink-400/40',
+  Mixed: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
+};
+
+const TeamAvatar: React.FC<{ team: TeamConfig }> = ({ team }) =>
+  team.logo ? (
+    <img
+      src={team.logo}
+      alt=""
+      className="h-10 w-10 shrink-0 rounded-lg bg-white/95 object-contain p-0.5 shadow"
+    />
+  ) : (
+    <div
+      aria-hidden
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[11px] font-black text-white shadow"
+      style={{
+        background: `linear-gradient(135deg, ${team.colors.primary}, ${team.colors.secondary})`,
+      }}
+    >
+      {team.shortName}
+    </div>
+  );
+
+/** Logo, name, divisions and number of team photos: same row in the field and in the menu. */
+const TeamRow: React.FC<{ team: TeamConfig }> = ({ team }) => {
+  const { teams } = useTeams();
+  const customCount = countTeamCustomCards(team, teams);
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2.5">
+      <TeamAvatar team={team} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 text-sm leading-tight font-extrabold text-white">
+          {team.name}
+          {team.isMixTeam && <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-bold">
+          {team.isMixTeam ? (
+            <span className="rounded border border-cyan-400/40 bg-cyan-500/20 px-1.5 py-0.5 text-cyan-200">
+              Mix foto LSDF
+            </span>
+          ) : (
+            team.divisions.map((div) => (
+              <span key={div} className={`rounded border px-1.5 py-0.5 ${DIVISION_BADGE_STYLE[div]}`}>
+                {div}
+              </span>
+            ))
+          )}
+          {customCount > 0 && (
+            <span
+              className="inline-flex items-center gap-1 px-1 text-slate-300"
+              title="Carte con foto della squadra"
+            >
+              <Camera className="h-3 w-3 text-amber-300" />
+              {customCount}/23
+            </span>
+          )}
+        </span>
+      </span>
+    </span>
+  );
+};
+
+interface TeamSelectProps {
+  label: string;
+  selectedId: string;
+  onChange: (id: string) => void;
+}
+
+/** Drop-down menu to pick a team, usable with touch, mouse and keyboard. */
+export const TeamSelect: React.FC<TeamSelectProps> = ({ label, selectedId, onChange }) => {
+  const { teams } = useTeams();
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<DivisionFilter>('Tutte');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const labelId = useId();
+
+  const selected = teams.find((t) => t.id === selectedId) ?? teams[0];
+  const visibleTeams = teams.filter(
+    (team) => filter === 'Tutte' || team.isMixTeam || team.divisions.includes(filter),
+  );
+
+  const getOptions = () =>
+    Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
+
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    // Bring the whole menu on screen, then start from the current team
+    panelRef.current?.scrollIntoView({ block: 'nearest' });
+    const options = getOptions();
+    (options.find((o) => o.ariaSelected === 'true') ?? options[0])?.focus({ preventScroll: true });
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const options = getOptions();
+    const current = options.indexOf(document.activeElement as HTMLElement);
+    const next =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? options.length - 1
+          : (current + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+    options[next]?.focus();
+  };
+
+  if (!selected) return null;
+
+  return (
+    <div ref={rootRef} className="relative space-y-1.5">
+      <span id={labelId} className="block text-xs font-bold text-slate-300">
+        {label}
+      </span>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label}: ${selected.name}`}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(e) => {
+          if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className={`flex w-full items-center gap-2.5 rounded-xl border bg-slate-950/75 p-2.5 text-left transition ${
+          open ? 'border-amber-400' : 'border-slate-600 hover:border-slate-400'
+        }`}
+      >
+        <TeamRow team={selected} />
+        <ChevronDown
+          className={`h-5 w-5 shrink-0 text-amber-300 transition ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {open && (
+        <div
+          ref={panelRef}
+          onKeyDown={handleKeyDown}
+          className="absolute inset-x-0 top-full z-30 mt-1.5 scroll-my-3 overflow-hidden rounded-xl border border-slate-600 bg-slate-900 shadow-2xl"
+        >
+          <div role="group" className="flex gap-1.5 border-b border-slate-700 p-2" aria-label="Filtra per divisione">
+            {DIVISION_FILTERS.map((div) => (
+              <button
+                key={div}
+                type="button"
+                aria-pressed={filter === div}
+                onClick={() => setFilter(div)}
+                className={`h-9 flex-1 rounded-lg text-xs font-bold transition ${
+                  filter === div
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`}
+              >
+                {div}
+              </button>
+            ))}
+          </div>
+          <div
+            role="listbox"
+            aria-labelledby={labelId}
+            className="max-h-[min(20rem,55dvh)] overflow-y-auto overscroll-contain p-1.5"
+          >
+            {visibleTeams.map((team) => {
+              const active = team.id === selected.id;
+              return (
+                <button
+                  key={team.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    onChange(team.id);
+                    close();
+                  }}
+                  className={`flex w-full items-center gap-2 rounded-lg p-2 text-left transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400 ${
+                    active ? 'bg-slate-800' : 'hover:bg-slate-800/70'
+                  }`}
+                >
+                  <TeamRow team={team} />
+                  {active && <Check className="h-5 w-5 shrink-0 text-amber-300" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
