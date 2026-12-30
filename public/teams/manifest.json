@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T17:00:00.000Z",
+  "updatedAt": "2026-12-30T17:30:19.403Z",
   "teams": [
     {
       "id": "cotarica-grandes",
@@ -8,16 +8,18 @@
       "shortName": "COTA",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Open"],
+      "divisions": [
+        "Open"
+      ],
       "tagline": "Storica prima squadra Open di Rimini · Casa di Pocket Ultimate",
-      "logo": "./teams/cotarica-grandes/logo.png",
       "colors": {
         "primary": "#dc2626",
-        "secondary": "#1e293b",
+        "secondary": "#ffffff",
         "accent": "#fbbf24",
-        "discBg": "#fef08a",
+        "discBg": "#fafafa",
         "discText": "#991b1b"
-      }
+      },
+      "logo": "./teams/cotarica-grandes/logo-1798651804611.png"
     },
     {
       "id": "gremlins",
@@ -25,7 +27,10 @@
       "shortName": "GREM",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Open", "Mixed"],
+      "divisions": [
+        "Open",
+        "Mixed"
+      ],
       "tagline": "Energia, corsa e gioco di squadra tra Open e Mixed",
       "colors": {
         "primary": "#16a34a",
@@ -41,7 +46,9 @@
       "shortName": "TBB",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Women"],
+      "divisions": [
+        "Women"
+      ],
       "tagline": "Squadra Women di punta della Riviera Romagnola",
       "colors": {
         "primary": "#db2777",
@@ -57,7 +64,9 @@
       "shortName": "TBL",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Women"],
+      "divisions": [
+        "Women"
+      ],
       "tagline": "Divisione Women LSDF · Grinta e tecnica sulla sabbia e sull’erba",
       "colors": {
         "primary": "#7c3aed",
@@ -73,7 +82,9 @@
       "shortName": "KING",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Open"],
+      "divisions": [
+        "Open"
+      ],
       "tagline": "Divisione Open LSDF · Gioco fisico, huck e difesa aggressiva",
       "colors": {
         "primary": "#d97706",
@@ -89,7 +100,9 @@
       "shortName": "CTQ",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Mixed"],
+      "divisions": [
+        "Mixed"
+      ],
       "tagline": "Unione di Cotarica e Tequila nella divisione Mixed LSDF",
       "colors": {
         "primary": "#ea580c",
@@ -105,7 +118,9 @@
       "shortName": "BRONX",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Mixed"],
+      "divisions": [
+        "Mixed"
+      ],
       "tagline": "Spirit, creatività e spettacolo nella divisione Mixed LSDF",
       "colors": {
         "primary": "#2563eb",
@@ -121,7 +136,11 @@
       "shortName": "LSDF",
       "city": "Rimini",
       "association": "Libera Società del Frisbee",
-      "divisions": ["Open", "Women", "Mixed"],
+      "divisions": [
+        "Open",
+        "Women",
+        "Mixed"
+      ],
       "tagline": "Selezione All-Star LSDF: pesca le foto da tutte le squadre dell’ASD",
       "colors": {
         "primary": "#0891b2",
