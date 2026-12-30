@@ -2,7 +2,7 @@ import React from 'react';
 import { Layers, Shield, Swords, X } from 'lucide-react';
 import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
 import type { DefenseCardInstance, OffenseCardInstance } from '../engine/types';
-import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, TEAMS, resolveCardArt, type TeamConfig } from '../teams';
+import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, resolveCardArt, useTeams, type TeamConfig } from '../teams';
 
 interface DiscardModalProps {
   offenseDiscard: OffenseCardInstance[];
@@ -21,6 +21,7 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
   teams = [DEFAULT_TEAM_P1, DEFAULT_TEAM_P2],
   onClose,
 }) => {
+  const { teams: allTeams } = useTeams();
   const reversedOff = [...offenseDiscard].reverse();
   const reversedDef = [...defenseDiscard].reverse();
 
@@ -66,7 +67,7 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
               <ul className="space-y-1.5">
                 {reversedOff.map((card, i) => {
                   const def = OFFENSE_CARDS[card.typeId];
-                  const art = resolveCardArt(teams[0], card.typeId, card.uid, TEAMS);
+                  const art = resolveCardArt(teams[0], card.typeId, card.uid, allTeams);
                   return (
                     <li
                       key={`${card.uid}-${i}`}
@@ -112,7 +113,7 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
               <ul className="space-y-1.5">
                 {reversedDef.map((card, i) => {
                   const def = DEFENSE_CARDS[card.typeId];
-                  const art = resolveCardArt(teams[1], card.typeId, card.uid, TEAMS);
+                  const art = resolveCardArt(teams[1], card.typeId, card.uid, allTeams);
                   return (
                     <li
                       key={`${card.uid}-${i}`}

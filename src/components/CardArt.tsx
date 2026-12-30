@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { CardTypeId } from '../engine/types';
-import { TEAMS, resolveCardArt, type TeamConfig } from '../teams';
+import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 
 interface CardArtProps {
   cardId: CardTypeId;
@@ -21,7 +21,8 @@ export const CardArt: React.FC<CardArtProps> = ({
   className = '',
   showBadges = true,
 }) => {
-  const resolved = resolveCardArt(team, cardId, cardUid, TEAMS);
+  const { teams: allTeams } = useTeams();
+  const resolved = resolveCardArt(team, cardId, cardUid, allTeams);
 
   const [stage, setStage] = useState<ArtStage>(
     resolved.isCustom ? 'custom' : 'default',

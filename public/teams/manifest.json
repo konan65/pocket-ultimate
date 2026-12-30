@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-30T17:00:00.000Z",
+  "teams": [
+    {
+      "id": "cotarica-grandes",
+      "name": "Cotarica Grandes",
+      "shortName": "COTA",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Open"],
+      "tagline": "Storica prima squadra Open di Rimini · Casa di Pocket Ultimate",
+      "colors": {
+        "primary": "#dc2626",
+        "secondary": "#1e293b",
+        "accent": "#fbbf24",
+        "discBg": "#fef08a",
+        "discText": "#991b1b"
+      }
+    },
+    {
+      "id": "gremlins",
+      "name": "Gremlins",
+      "shortName": "GREM",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Open", "Mixed"],
+      "tagline": "Energia, corsa e gioco di squadra tra Open e Mixed",
+      "colors": {
+        "primary": "#16a34a",
+        "secondary": "#14532d",
+        "accent": "#bef264",
+        "discBg": "#ecfccb",
+        "discText": "#14532d"
+      }
+    },
+    {
+      "id": "tequila-boom-boom",
+      "name": "Tequila Boom Boom",
+      "shortName": "TBB",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Women"],
+      "tagline": "Squadra Women di punta della Riviera Romagnola",
+      "colors": {
+        "primary": "#db2777",
+        "secondary": "#4a044e",
+        "accent": "#fde047",
+        "discBg": "#fdf2f8",
+        "discText": "#831843"
+      }
+    },
+    {
+      "id": "tequila-boom-lady",
+      "name": "Tequila Boom Lady",
+      "shortName": "TBL",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Women"],
+      "tagline": "Divisione Women LSDF · Grinta e tecnica sulla sabbia e sull’erba",
+      "colors": {
+        "primary": "#7c3aed",
+        "secondary": "#2e1065",
+        "accent": "#f472b6",
+        "discBg": "#f5f3ff",
+        "discText": "#4c1d95"
+      }
+    },
+    {
+      "id": "cota-king",
+      "name": "Cota King",
+      "shortName": "KING",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Open"],
+      "tagline": "Divisione Open LSDF · Gioco fisico, huck e difesa aggressiva",
+      "colors": {
+        "primary": "#d97706",
+        "secondary": "#18181b",
+        "accent": "#fef08a",
+        "discBg": "#fffbeb",
+        "discText": "#92400e"
+      }
+    },
+    {
+      "id": "cotequila",
+      "name": "Cotequila",
+      "shortName": "CTQ",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Mixed"],
+      "tagline": "Unione di Cotarica e Tequila nella divisione Mixed LSDF",
+      "colors": {
+        "primary": "#ea580c",
+        "secondary": "#450a0a",
+        "accent": "#2dd4bf",
+        "discBg": "#fff7ed",
+        "discText": "#9a3412"
+      }
+    },
+    {
+      "id": "bronx-in-love",
+      "name": "Bronx In Love",
+      "shortName": "BRONX",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Mixed"],
+      "tagline": "Spirit, creatività e spettacolo nella divisione Mixed LSDF",
+      "colors": {
+        "primary": "#2563eb",
+        "secondary": "#0f172a",
+        "accent": "#fb7185",
+        "discBg": "#eff6ff",
+        "discText": "#1e40af"
+      }
+    },
+    {
+      "id": "lsdf-mix",
+      "name": "LSDF Mix",
+      "shortName": "LSDF",
+      "city": "Rimini",
+      "association": "Libera Società del Frisbee",
+      "divisions": ["Open", "Women", "Mixed"],
+      "tagline": "Selezione All-Star LSDF: pesca le foto da tutte le squadre dell’ASD",
+      "colors": {
+        "primary": "#0891b2",
+        "secondary": "#0f172a",
+        "accent": "#fbbf24",
+        "discBg": "#ecfeff",
+        "discText": "#155e75"
+      },
+      "logo": "./teams/lsdf-mix/logo.png",
+      "isMixTeam": true,
+      "mixFromTeamIds": [
+        "cotarica-grandes",
+        "gremlins",
+        "tequila-boom-boom",
+        "tequila-boom-lady",
+        "cota-king",
+        "cotequila",
+        "bronx-in-love"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
 import type { CardTypeId } from '../engine/types';
-import type { CardArtSpec, CardPhotoEntry, TeamConfig } from './types';
+import { normalizeCardArtEntries } from './manifest';
+import type { TeamConfig } from './types';
 
 export interface ResolvedCardArt {
   src: string;
@@ -23,20 +24,6 @@ function stableHash(input: string): number {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
-}
-
-function normalizeArtList(value: CardArtSpec | undefined): CardPhotoEntry[] {
-  if (!value) return [];
-  const list = Array.isArray(value) ? value : [value];
-  const entries: CardPhotoEntry[] = [];
-  for (const item of list) {
-    if (typeof item === 'string') {
-      if (item.trim()) entries.push({ src: item });
-    } else if (item && item.src.trim()) {
-      entries.push({ src: item.src, playerName: item.playerName?.trim() || undefined });
-    }
-  }
-  return entries;
 }
 
 /**
@@ -66,7 +53,7 @@ export function resolveCardArt(
     for (const sourceId of team.mixFromTeamIds) {
       const sourceTeam = allTeams.find((t) => t.id === sourceId);
       if (!sourceTeam || sourceTeam.isMixTeam) continue;
-      for (const entry of normalizeArtList(sourceTeam.cardArt?.[cardId])) {
+      for (const entry of normalizeCardArtEntries(sourceTeam.cardArt?.[cardId])) {
         candidates.push({
           src: entry.src,
           playerName: entry.playerName,
@@ -97,7 +84,7 @@ export function resolveCardArt(
     };
   }
 
-  const customList = normalizeArtList(team.cardArt?.[cardId]);
+  const customList = normalizeCardArtEntries(team.cardArt?.[cardId]);
   if (customList.length > 0) {
     const picked = customList[stableHash(`${team.id}:${seed}`) % customList.length];
     return {
@@ -131,12 +118,12 @@ export function countTeamCustomCards(
     return ALL_CARD_IDS.filter((cardId) =>
       team.mixFromTeamIds!.some((sourceId) => {
         const srcTeam = allTeams.find((t) => t.id === sourceId);
-        return srcTeam ? normalizeArtList(srcTeam.cardArt?.[cardId]).length > 0 : false;
+        return srcTeam ? normalizeCardArtEntries(srcTeam.cardArt?.[cardId]).length > 0 : false;
       }),
     ).length;
   }
 
   return ALL_CARD_IDS.filter(
-    (cardId) => normalizeArtList(team.cardArt?.[cardId]).length > 0,
+    (cardId) => normalizeCardArtEntries(team.cardArt?.[cardId]).length > 0,
   ).length;
 }

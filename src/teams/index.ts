@@ -35,11 +35,23 @@ const LEGACY_TEAM_ALIASES: Record<string, string> = {
   'paganello-stars': 'tequila-boom-boom',
 };
 
-export function getTeamById(id: string): TeamConfig {
+export function resolveTeamFromList(id: string, list: TeamConfig[]): TeamConfig {
   const resolvedId = LEGACY_TEAM_ALIASES[id] ?? id;
-  return TEAMS.find((team) => team.id === resolvedId) ?? TEAMS[0];
+  return list.find((team) => team.id === resolvedId) ?? list[0] ?? TEAMS[0];
 }
 
-export type { TeamConfig, TeamColors, TeamDivision } from './types';
+export function getTeamById(id: string): TeamConfig {
+  return resolveTeamFromList(id, TEAMS);
+}
+
+export type { TeamConfig, TeamColors, TeamDivision, CardPhotoEntry, CardArtSpec } from './types';
 export { resolveCardArt, countTeamCustomCards } from './resolver';
 export type { ResolvedCardArt } from './resolver';
+export {
+  buildManifestObject,
+  normalizeCardArtEntries,
+  parseTeamsManifest,
+  serializeTeamsManifest,
+} from './manifest';
+export type { TeamsManifest } from './manifest';
+export { TeamsProvider, useTeams } from './TeamsContext';

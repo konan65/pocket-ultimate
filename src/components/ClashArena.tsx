@@ -18,7 +18,7 @@ import type {
   PlayerAction,
   PublicPlayerView,
 } from '../engine/types';
-import { TEAMS, resolveCardArt, type TeamConfig } from '../teams';
+import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 import { DiceRoller } from './DiceRoller';
 import { Die3D } from './Die3D';
 import { GameCard } from './GameCard';
@@ -49,6 +49,7 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
   onRematch,
   onBackToLobby,
 }) => {
+  const { teams: allTeams } = useTeams();
   const [zoomed, setZoomed] = useState<ZoomedCardState | null>(null);
 
   useEffect(() => {
@@ -74,10 +75,10 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
       ? view.defenseDiscard[view.defenseDiscard.length - 1]
       : null;
   const lastOffArt = lastOffDiscard
-    ? resolveCardArt(teams[view.attacker], lastOffDiscard.typeId, lastOffDiscard.uid, TEAMS)
+    ? resolveCardArt(teams[view.attacker], lastOffDiscard.typeId, lastOffDiscard.uid, allTeams)
     : null;
   const lastDefArt = lastDefDiscard
-    ? resolveCardArt(teams[view.defender], lastDefDiscard.typeId, lastDefDiscard.uid, TEAMS)
+    ? resolveCardArt(teams[view.defender], lastDefDiscard.typeId, lastDefDiscard.uid, allTeams)
     : null;
 
   const showingPending = view.pendingOffenseCard !== null;
@@ -109,10 +110,10 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
       : view.defender;
 
   const offTableArt = displayOffCardId
-    ? resolveCardArt(teams[displayAttacker], displayOffCardId, displayOffUid, TEAMS)
+    ? resolveCardArt(teams[displayAttacker], displayOffCardId, displayOffUid, allTeams)
     : null;
   const defTableArt = displayDefCardId
-    ? resolveCardArt(teams[displayDefender], displayDefCardId, displayDefUid, TEAMS)
+    ? resolveCardArt(teams[displayDefender], displayDefCardId, displayDefUid, allTeams)
     : null;
 
   const stampStyles: Record<string, string> = {
@@ -668,7 +669,7 @@ export const ClashArena: React.FC<ClashArenaProps> = ({
                 <X className="h-5 w-5" />
               </button>
               {(() => {
-                const art = resolveCardArt(zoomed.team, zoomed.cardId, zoomed.cardUid, TEAMS);
+                const art = resolveCardArt(zoomed.team, zoomed.cardId, zoomed.cardUid, allTeams);
                 const def =
                   zoomed.deck === 'offense'
                     ? OFFENSE_CARDS[zoomed.cardId as OffenseCardId]

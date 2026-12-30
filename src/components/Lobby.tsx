@@ -14,8 +14,8 @@ import type { ConnectionStatus, GameMode } from '../network/types';
 import {
   DEFAULT_TEAM_P1,
   DEFAULT_TEAM_P2,
-  TEAMS,
   countTeamCustomCards,
+  useTeams,
   type TeamConfig,
   type TeamDivision,
 } from '../teams';
@@ -57,6 +57,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   onCancelOnline,
   onOpenRules,
 }) => {
+  const { teams } = useTeams();
   const [mode, setMode] = useState<GameMode>('cpu');
   const [scoreLimit, setScoreLimit] = useState<number>(7);
   const [team1Id, setTeam1Id] = useState<string>(DEFAULT_TEAM_P1.id);
@@ -64,6 +65,17 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [divisionFilter, setDivisionFilter] = useState<'Tutte' | TeamDivision>('Tutte');
   const [joinCode, setJoinCode] = useState<string>('');
   const [copied, setCopied] = useState(false);
+
+  // Fallback sicuro se una squadra selezionata è stata rimossa dal manifest
+  useEffect(() => {
+    if (teams.length === 0) return;
+    if (!teams.some((t) => t.id === team1Id)) {
+      setTeam1Id(teams[0].id);
+    }
+    if (!teams.some((t) => t.id === team2Id)) {
+      setTeam2Id((teams[1] ?? teams[0]).id);
+    }
+  }, [teams, team1Id, team2Id]);
 
   // Support direct ?room=PU-XXXX invite links
   useEffect(() => {
@@ -95,7 +107,7 @@ export const Lobby: React.FC<LobbyProps> = ({
     selectedId: string,
     onChange: (id: string) => void,
   ) => {
-    const visibleTeams = TEAMS.filter(
+    const visibleTeams = teams.filter(
       (team) =>
         divisionFilter === 'Tutte' ||
         team.isMixTeam ||
@@ -110,7 +122,7 @@ export const Lobby: React.FC<LobbyProps> = ({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {visibleTeams.map((team: TeamConfig) => {
             const active = team.id === selectedId;
-            const customCount = countTeamCustomCards(team, TEAMS);
+            const customCount = countTeamCustomCards(team, teams);
             return (
               <button
                 key={team.id}
