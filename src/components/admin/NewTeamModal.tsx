@@ -6,6 +6,7 @@ import type { TeamColors, TeamConfig, TeamDivision } from '../../teams';
 
 interface NewTeamModalProps {
   existingIds: string[];
+  initialName?: string;
   onCreate: (team: TeamConfig, logoUpload?: ProcessedImage) => void;
   onClose: () => void;
 }
@@ -67,11 +68,12 @@ const COLOR_PRESETS: Array<{ label: string; colors: TeamColors }> = [
 
 export const NewTeamModal: React.FC<NewTeamModalProps> = ({
   existingIds,
+  initialName = '',
   onCreate,
   onClose,
 }) => {
   const logoInputRef = useRef<HTMLInputElement | null>(null);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [idTouched, setIdTouched] = useState(false);
   const [customId, setCustomId] = useState('');
   const [shortName, setShortName] = useState('');

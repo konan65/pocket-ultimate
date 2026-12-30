@@ -1,0 +1,12 @@
+name = "pocket-ultimate-inbox"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[[r2_buckets]]
+binding = "INBOX_BUCKET"
+bucket_name = "pocket-ultimate-inbox"
+
+[vars]
+GITHUB_OWNER = "konan65"
+GITHUB_REPO = "pocket-ultimate"
+ALLOWED_ORIGINS = "https://konan65.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"

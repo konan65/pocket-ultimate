@@ -10,6 +10,7 @@ import {
   EyeOff,
   GitBranch,
   ImagePlus,
+  Inbox,
   KeyRound,
   Loader2,
   LogOut,
@@ -43,6 +44,7 @@ import {
   type StagedUpload,
 } from '../admin/githubApi';
 import { formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
+import { deleteInboxSubmissionsBatch } from '../admin/inboxApi';
 import {
   countTeamCustomCards,
   normalizeCardArtEntries,
@@ -52,6 +54,7 @@ import {
   type TeamConfig,
   type TeamDivision,
 } from '../teams';
+import { InboxPanel, type ApprovedSubmissionPayload } from './admin/InboxPanel';
 import { NewTeamModal } from './admin/NewTeamModal';
 import { PhotoUploadModal } from './admin/PhotoUploadModal';
 
@@ -145,6 +148,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [uploadTarget, setUploadTarget] = useState<UploadModalTarget | null>(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [newTeamOpen, setNewTeamOpen] = useState(false);
+  const [newTeamInitialName, setNewTeamInitialName] = useState('');
+  const [adminSection, setAdminSection] = useState<'teams' | 'inbox'>('teams');
+  const [approvedSubmissionIds, setApprovedSubmissionIds] = useState<string[]>([]);
+  const [inboxPendingCount, setInboxPendingCount] = useState<number>(0);
 
   useEffect(() => {
     if (!lightbox) return;
@@ -301,6 +308,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     }
     setPendingUploads({});
     setPendingDeletes([]);
+    setApprovedSubmissionIds([]);
     setDeleteConfirmId(null);
     setCommitMessage('');
     setStatusError(null);
@@ -320,14 +328,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         uploads: uploadsList.map((u) => ({ repoPath: u.repoPath, base64: u.base64 })),
         deleteRepoPaths: pendingDeletes,
       });
+      const idsToClean = [...approvedSubmissionIds];
       setBaseSnapshot(JSON.stringify(workingTeams));
       setManifestExists(true);
       setPendingUploads({});
       setPendingDeletes([]);
+      setApprovedSubmissionIds([]);
       setCommitMessage('');
       setLastCommit({ sha: result.commitSha, url: result.commitUrl, branch });
       if (branch === (session?.defaultBranch || 'main')) {
         applyImmediateTeams(workingTeams, result.commitSha, GITHUB_OWNER, GITHUB_REPO);
+      }
+      if (idsToClean.length > 0) {
+        void deleteInboxSubmissionsBatch(activeToken, idsToClean).catch(() => {
+          // Non bloccare il salvataggio GitHub se la pulizia coda R2 fallisce temporaneamente
+        });
       }
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Errore durante il commit su GitHub.');
@@ -397,6 +412,45 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     });
 
     setUploadTarget(null);
+  };
+
+  const handleApproveInboxSubmission = (payload: ApprovedSubmissionPayload) => {
+    const repoPath = buildCardPhotoRepoPath(
+      payload.teamId,
+      payload.cardId,
+      payload.playerName || undefined,
+    );
+    const publicPath = repoPathToPublicPath(repoPath);
+
+    setPendingUploads((prev) => ({
+      ...prev,
+      [repoPath]: {
+        repoPath,
+        publicPath,
+        base64: payload.base64,
+        dataUrl: payload.dataUrl,
+        sizeBytes: payload.sizeBytes,
+      },
+    }));
+
+    const newEntry: CardPhotoEntry = payload.playerName
+      ? { src: publicPath, playerName: payload.playerName }
+      : { src: publicPath };
+
+    updateTeam(payload.teamId, (team) => {
+      const existing = normalizeCardArtEntries(team.cardArt?.[payload.cardId]);
+      return {
+        ...team,
+        cardArt: {
+          ...(team.cardArt ?? {}),
+          [payload.cardId]: [...existing, newEntry],
+        },
+      };
+    });
+
+    setApprovedSubmissionIds((prev) =>
+      prev.includes(payload.submissionId) ? prev : [...prev, payload.submissionId],
+    );
   };
 
   const handleUpdatePhotoPlayerName = (
@@ -753,6 +807,38 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Section switcher */}
+          <div className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-950 p-1">
+            <button
+              type="button"
+              onClick={() => setAdminSection('teams')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                adminSection === 'teams'
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Squadre & Foto
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection('inbox')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                adminSection === 'inbox'
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Inbox className="h-3.5 w-3.5" />
+              Foto inviate
+              {inboxPendingCount > 0 && (
+                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] leading-none font-black text-white">
+                  {inboxPendingCount}
+                </span>
+              )}
+            </button>
+          </div>
+
           {/* Branch Selector */}
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5">
             <GitBranch className="h-3.5 w-3.5 text-amber-300" />
@@ -910,7 +996,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       )}
 
       {/* Main Layout */}
-      {loadingManifest ? (
+      {adminSection === 'inbox' ? (
+        <InboxPanel
+          githubToken={activeToken}
+          teams={workingTeams}
+          approvedIds={approvedSubmissionIds}
+          onApprove={handleApproveInboxSubmission}
+          onCreateTeamFromName={(name) => {
+            setNewTeamInitialName(name);
+            setNewTeamOpen(true);
+          }}
+          onZoom={(payload) => setLightbox(payload)}
+          onCountChange={setInboxPendingCount}
+        />
+      ) : loadingManifest ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 py-16 text-sm text-slate-300">
           <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
           Caricamento squadre da <code>{branch}</code>...
@@ -925,7 +1024,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
               </h2>
               <button
                 type="button"
-                onClick={() => setNewTeamOpen(true)}
+                onClick={() => {
+                  setNewTeamInitialName('');
+                  setNewTeamOpen(true);
+                }}
                 className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-300"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -1717,8 +1819,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       {newTeamOpen && (
         <NewTeamModal
           existingIds={workingTeams.map((t) => t.id)}
+          initialName={newTeamInitialName}
           onCreate={handleCreateTeam}
-          onClose={() => setNewTeamOpen(false)}
+          onClose={() => {
+            setNewTeamOpen(false);
+            setNewTeamInitialName('');
+          }}
         />
       )}
 

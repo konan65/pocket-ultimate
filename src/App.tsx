@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { getActingPlayer } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
 import { AdminPage } from './components/AdminPage';
+import { PhotoSubmitPage } from './components/PhotoSubmitPage';
 import { DiscardModal } from './components/DiscardModal';
 import { Footer } from './components/Footer';
 import { HotseatGate } from './components/HotseatGate';
@@ -25,11 +26,25 @@ function isAdminRouteActive(): boolean {
   return params.get('admin') === '1';
 }
 
+function isSubmitRouteActive(): boolean {
+  const hash = window.location.hash.toLowerCase();
+  const baseHash = hash.split('?')[0];
+  if (baseHash === '#/invia-foto' || baseHash === '#invia-foto') {
+    return true;
+  }
+  const params = new URLSearchParams(window.location.search);
+  return params.get('submit') === '1';
+}
+
 export const App: React.FC = () => {
   const [adminMode, setAdminMode] = useState<boolean>(() => isAdminRouteActive());
+  const [submitMode, setSubmitMode] = useState<boolean>(() => isSubmitRouteActive());
 
   useEffect(() => {
-    const onHashChange = () => setAdminMode(isAdminRouteActive());
+    const onHashChange = () => {
+      setAdminMode(isAdminRouteActive());
+      setSubmitMode(isSubmitRouteActive());
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -40,10 +55,15 @@ export const App: React.FC = () => {
       url.searchParams.delete('admin');
       window.history.replaceState(null, '', url.pathname + url.search);
     }
+    if (url.searchParams.get('submit') === '1') {
+      url.searchParams.delete('submit');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
     if (window.location.hash) {
       window.location.hash = '';
     }
     setAdminMode(false);
+    setSubmitMode(false);
   };
 
   const {
@@ -153,6 +173,17 @@ export const App: React.FC = () => {
       <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-slate-100">
         <div className="flex-1">
           <AdminPage onExit={exitAdmin} />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (submitMode) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
+        <div className="flex-1">
+          <PhotoSubmitPage onExit={exitAdmin} />
         </div>
         <Footer />
       </div>
