@@ -1,13 +1,44 @@
+import {
+  buildOtpAuthUri,
+  constantTimeEqualStr,
+  generateBase32Secret,
+  verifyTotpCode,
+} from './totp';
+
 export interface Env {
   INBOX_BUCKET: R2Bucket;
   GITHUB_OWNER: string;
   GITHUB_REPO: string;
   ALLOWED_ORIGINS: string;
+  GITHUB_TOKEN?: string;
+  ADMIN_PASSWORD?: string;
 }
 
 interface InboxConfig {
   inviteCode: string;
   updatedAt: string;
+}
+
+interface AuthState {
+  sessionSecret: string;
+  sessionVersion: number;
+  totpSecret: string;
+  totpEnabled: boolean;
+  updatedAt: string;
+}
+
+interface RateLimitEntry {
+  fails: number;
+  resetAt: number;
+}
+
+type RateLimitMap = Record<string, RateLimitEntry>;
+
+interface SignedTokenPayload {
+  kind: 'admin_session' | 'setup_2fa';
+  ver: number;
+  iat: number;
+  exp: number;
 }
 
 interface SubmissionMetadata {
@@ -19,11 +50,25 @@ interface SubmissionMetadata {
   createdAt: string;
 }
 
+type AdminAuthResult =
+  | { ok: true; mode: 'session' | 'pat'; githubToken: string }
+  | { ok: false };
+
 const CONFIG_KEY = '_meta/config.json';
+const AUTH_STATE_KEY = '_meta/auth.json';
+const RATELIMIT_KEY = '_meta/ratelimit.json';
 const SUBMISSIONS_PREFIX = 'submissions/';
 const MAX_PENDING_SUBMISSIONS = 200;
 const MAX_IMAGE_BYTES = 500 * 1024;
 const TOKEN_CACHE_TTL_MS = 60_000;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 giorni
+const SETUP_2FA_TTL_MS = 10 * 60 * 1000; // 10 minuti
+const RATELIMIT_MAX_FAILS = 5;
+const RATELIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minuti
+const GITHUB_API_BASE = 'https://api.github.com';
+const GITHUB_API_VERSION = '2022-11-28';
+const MANIFEST_REPO_PATH = 'public/teams/manifest.json';
+const ALLOWED_TEAM_PREFIX = 'public/teams/';
 
 const tokenCache = new Map<string, { allowed: boolean; expiresAt: number }>();
 
@@ -58,40 +103,107 @@ function jsonResponse(
   });
 }
 
-function generateInviteCode(): string {
-  const bytes = new Uint8Array(4);
+function randomHex(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `lsdf-${hex}`;
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function generateInviteCode(): string {
+  return `lsdf-${randomHex(4)}`;
 }
 
 function generateSubmissionId(): string {
-  const bytes = new Uint8Array(4);
-  crypto.getRandomValues(bytes);
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${Date.now()}-${hex}`;
+  return `${Date.now()}-${randomHex(4)}`;
 }
 
 function isValidSubmissionId(id: string): boolean {
   return /^[0-9a-zA-Z_-]+$/.test(id) && id.length <= 64;
 }
 
-function constantTimeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const bufA = enc.encode(a);
-  const bufB = enc.encode(b);
-  if (bufA.length !== bufB.length) {
-    let dummy = 0;
-    for (let i = 0; i < bufA.length; i += 1) {
-      dummy |= bufA[i] ^ (bufB[i % Math.max(1, bufB.length)] ?? 0);
+function base64UrlEncode(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlDecode(input: string): Uint8Array | null {
+  try {
+    const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (padded.length % 4)) % 4;
+    const binary = atob(padded + '='.repeat(padLen));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
     }
-    return dummy === 0 && false;
+    return bytes;
+  } catch {
+    return null;
   }
-  let diff = 0;
-  for (let i = 0; i < bufA.length; i += 1) {
-    diff |= bufA[i] ^ bufB[i];
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function hmacSign(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
+  return base64UrlEncode(new Uint8Array(sig));
+}
+
+async function createSignedToken(
+  secret: string,
+  kind: SignedTokenPayload['kind'],
+  version: number,
+  ttlMs: number,
+): Promise<{ token: string; expiresAt: string }> {
+  const iat = Date.now();
+  const exp = iat + ttlMs;
+  const payload: SignedTokenPayload = { kind, ver: version, iat, exp };
+  const encodedPayload = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
+  const signature = await hmacSign(secret, encodedPayload);
+  return {
+    token: `${encodedPayload}.${signature}`,
+    expiresAt: new Date(exp).toISOString(),
+  };
+}
+
+async function verifySignedToken(
+  secret: string,
+  token: string,
+  expectedKind: SignedTokenPayload['kind'],
+  expectedVersion?: number,
+): Promise<SignedTokenPayload | null> {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, signature] = parts;
+  if (!encodedPayload || !signature) return null;
+
+  const expectedSig = await hmacSign(secret, encodedPayload);
+  if (!constantTimeEqualStr(signature, expectedSig)) return null;
+
+  const rawBytes = base64UrlDecode(encodedPayload);
+  if (!rawBytes) return null;
+
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(rawBytes)) as SignedTokenPayload;
+    if (payload.kind !== expectedKind) return null;
+    if (typeof payload.exp !== 'number' || Date.now() >= payload.exp) return null;
+    if (expectedVersion !== undefined && payload.ver !== expectedVersion) return null;
+    return payload;
+  } catch {
+    return null;
   }
-  return diff === 0;
 }
 
 async function getOrCreateInviteCode(bucket: R2Bucket): Promise<string> {
@@ -129,18 +241,112 @@ async function rotateInviteCode(bucket: R2Bucket): Promise<string> {
   return inviteCode;
 }
 
-async function sha256Hex(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+async function getOrCreateAuthState(bucket: R2Bucket): Promise<AuthState> {
+  const obj = await bucket.get(AUTH_STATE_KEY);
+  if (obj) {
+    try {
+      const parsed = (await obj.json()) as Partial<AuthState>;
+      if (
+        typeof parsed.sessionSecret === 'string' &&
+        parsed.sessionSecret.length >= 32 &&
+        typeof parsed.totpSecret === 'string' &&
+        parsed.totpSecret.length >= 16 &&
+        typeof parsed.sessionVersion === 'number'
+      ) {
+        return {
+          sessionSecret: parsed.sessionSecret,
+          sessionVersion: parsed.sessionVersion,
+          totpSecret: parsed.totpSecret,
+          totpEnabled: parsed.totpEnabled === true,
+          updatedAt: parsed.updatedAt || new Date().toISOString(),
+        };
+      }
+    } catch {
+      // Rigenera sotto se corrotto
+    }
+  }
+
+  const state: AuthState = {
+    sessionSecret: randomHex(32),
+    sessionVersion: 1,
+    totpSecret: generateBase32Secret(20),
+    totpEnabled: false,
+    updatedAt: new Date().toISOString(),
+  };
+  await saveAuthState(bucket, state);
+  return state;
 }
 
-async function requireGitHubAdmin(request: Request, env: Env): Promise<boolean> {
-  const auth = request.headers.get('Authorization') ?? '';
-  const match = /^Bearer\s+(.+)$/i.exec(auth);
-  if (!match) return false;
-  const token = match[1].trim();
-  if (!token) return false;
+async function saveAuthState(bucket: R2Bucket, state: AuthState): Promise<void> {
+  state.updatedAt = new Date().toISOString();
+  await bucket.put(AUTH_STATE_KEY, JSON.stringify(state), {
+    httpMetadata: { contentType: 'application/json' },
+  });
+}
 
+async function readRateLimits(bucket: R2Bucket): Promise<RateLimitMap> {
+  const obj = await bucket.get(RATELIMIT_KEY);
+  if (!obj) return {};
+  try {
+    const raw = (await obj.json()) as unknown;
+    return typeof raw === 'object' && raw !== null ? (raw as RateLimitMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function checkRateLimit(
+  bucket: R2Bucket,
+  ipHash: string,
+): Promise<{ blocked: boolean; retryMinutes: number }> {
+  const now = Date.now();
+  const map = await readRateLimits(bucket);
+  const entry = map[ipHash];
+  if (!entry || entry.resetAt <= now) {
+    return { blocked: false, retryMinutes: 0 };
+  }
+  if (entry.fails >= RATELIMIT_MAX_FAILS) {
+    return {
+      blocked: true,
+      retryMinutes: Math.max(1, Math.ceil((entry.resetAt - now) / 60_000)),
+    };
+  }
+  return { blocked: false, retryMinutes: 0 };
+}
+
+async function recordAuthFailure(bucket: R2Bucket, ipHash: string): Promise<void> {
+  const now = Date.now();
+  const map = await readRateLimits(bucket);
+  // Pulizia voci scadute
+  for (const [k, v] of Object.entries(map)) {
+    if (v.resetAt <= now) delete map[k];
+  }
+  const existing = map[ipHash];
+  if (!existing || existing.resetAt <= now) {
+    map[ipHash] = { fails: 1, resetAt: now + RATELIMIT_WINDOW_MS };
+  } else {
+    map[ipHash] = { fails: existing.fails + 1, resetAt: existing.resetAt };
+  }
+  await bucket.put(RATELIMIT_KEY, JSON.stringify(map), {
+    httpMetadata: { contentType: 'application/json' },
+  });
+}
+
+async function clearAuthFailure(bucket: R2Bucket, ipHash: string): Promise<void> {
+  const map = await readRateLimits(bucket);
+  if (!map[ipHash]) return;
+  delete map[ipHash];
+  await bucket.put(RATELIMIT_KEY, JSON.stringify(map), {
+    httpMetadata: { contentType: 'application/json' },
+  });
+}
+
+async function verifyPassword(provided: string, expected: string): Promise<boolean> {
+  const [hashA, hashB] = await Promise.all([sha256Hex(provided), sha256Hex(expected)]);
+  return constantTimeEqualStr(hashA, hashB);
+}
+
+async function verifyGitHubPatPush(token: string, env: Env): Promise<boolean> {
   const cacheKey = await sha256Hex(token);
   const now = Date.now();
   const cached = tokenCache.get(cacheKey);
@@ -151,12 +357,12 @@ async function requireGitHubAdmin(request: Request, env: Env): Promise<boolean> 
   let allowed = false;
   try {
     const ghRes = await fetch(
-      `https://api.github.com/repos/${encodeURIComponent(env.GITHUB_OWNER)}/${encodeURIComponent(env.GITHUB_REPO)}`,
+      `${GITHUB_API_BASE}/repos/${encodeURIComponent(env.GITHUB_OWNER)}/${encodeURIComponent(env.GITHUB_REPO)}`,
       {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28',
+          'X-GitHub-Api-Version': GITHUB_API_VERSION,
           'User-Agent': 'pocket-ultimate-inbox-worker',
         },
       },
@@ -176,6 +382,76 @@ async function requireGitHubAdmin(request: Request, env: Env): Promise<boolean> 
     }
   }
   return allowed;
+}
+
+async function requireAdmin(request: Request, env: Env): Promise<AdminAuthResult> {
+  const authHeader = request.headers.get('Authorization') ?? '';
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader);
+  if (!match) return { ok: false };
+  const token = match[1].trim();
+  if (!token) return { ok: false };
+
+  // 1. Prova prima come session token firmato (Password + 2FA)
+  if (token.includes('.') && env.GITHUB_TOKEN) {
+    const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+    const payload = await verifySignedToken(
+      state.sessionSecret,
+      token,
+      'admin_session',
+      state.sessionVersion,
+    );
+    if (payload) {
+      return { ok: true, mode: 'session', githubToken: env.GITHUB_TOKEN };
+    }
+  }
+
+  // 2. Fallback: verifica come GitHub PAT con permesso push sulla repo
+  const patAllowed = await verifyGitHubPatPush(token, env);
+  if (patAllowed) {
+    return { ok: true, mode: 'pat', githubToken: token };
+  }
+
+  return { ok: false };
+}
+
+function encodeBranchRef(branch: string): string {
+  return branch
+    .split('/')
+    .map((part) => encodeURIComponent(part))
+    .join('/');
+}
+
+async function ghJson<T>(
+  path: string,
+  githubToken: string,
+  init?: RequestInit,
+): Promise<{ ok: true; data: T } | { ok: false; status: number; message: string }> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${githubToken}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': GITHUB_API_VERSION,
+    'User-Agent': 'pocket-ultimate-inbox-worker',
+  };
+  if (init?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(`${GITHUB_API_BASE}${path}`, {
+    ...init,
+    headers,
+  });
+  if (!res.ok) {
+    let message = `Errore GitHub (${res.status}).`;
+    try {
+      const errBody = (await res.json()) as { message?: string };
+      if (typeof errBody?.message === 'string' && errBody.message.trim()) {
+        message = errBody.message;
+      }
+    } catch {
+      // ignore
+    }
+    return { ok: false, status: res.status, message };
+  }
+  return { ok: true, data: (await res.json()) as T };
 }
 
 function decodeBase64ToBytes(raw: string): Uint8Array | null {
@@ -261,7 +537,188 @@ export default {
         return jsonResponse({ ok: true }, 200, cors);
       }
 
-      // Public upload endpoint protected by invite code
+      // ── Auth endpoints (Password + 2FA TOTP) ────────────────────────────────
+      if (request.method === 'GET' && path === '/auth/status') {
+        const passwordAuthConfigured = Boolean(env.ADMIN_PASSWORD && env.GITHUB_TOKEN);
+        const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+        return jsonResponse(
+          {
+            passwordAuthConfigured,
+            totpEnabled: state.totpEnabled,
+          },
+          200,
+          cors,
+        );
+      }
+
+      if (request.method === 'POST' && path === '/auth/login') {
+        if (!env.ADMIN_PASSWORD || !env.GITHUB_TOKEN) {
+          return jsonResponse(
+            {
+              error:
+                'Login con password non ancora configurato sul Worker (imposta ADMIN_PASSWORD e GITHUB_TOKEN con wrangler secret put).',
+            },
+            503,
+            cors,
+          );
+        }
+
+        const ipHash = await sha256Hex(request.headers.get('cf-connecting-ip') ?? 'unknown');
+        const rl = await checkRateLimit(env.INBOX_BUCKET, ipHash);
+        if (rl.blocked) {
+          return jsonResponse(
+            {
+              error: `Troppi tentativi falliti. Riprova tra ${rl.retryMinutes} ${rl.retryMinutes === 1 ? 'minuto' : 'minuti'}.`,
+            },
+            429,
+            cors,
+          );
+        }
+
+        let body: { password?: unknown; totpCode?: unknown };
+        try {
+          body = (await request.json()) as { password?: unknown; totpCode?: unknown };
+        } catch {
+          return jsonResponse({ error: 'Richiesta JSON non valida.' }, 400, cors);
+        }
+
+        const password = typeof body.password === 'string' ? body.password : '';
+        if (!password) {
+          return jsonResponse({ error: 'Inserisci la password admin.' }, 400, cors);
+        }
+
+        const okPassword = await verifyPassword(password, env.ADMIN_PASSWORD);
+        if (!okPassword) {
+          await recordAuthFailure(env.INBOX_BUCKET, ipHash);
+          return jsonResponse({ error: 'Password non valida.' }, 401, cors);
+        }
+
+        const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+
+        // Prima configurazione 2FA: restituisce QR URI + chiave manuale con token temporaneo
+        if (!state.totpEnabled) {
+          const setup = await createSignedToken(
+            state.sessionSecret,
+            'setup_2fa',
+            state.sessionVersion,
+            SETUP_2FA_TTL_MS,
+          );
+          return jsonResponse(
+            {
+              status: 'setup_2fa',
+              setupToken: setup.token,
+              otpauthUrl: buildOtpAuthUri(state.totpSecret, 'Admin', 'Pocket Ultimate'),
+              manualSecret: state.totpSecret,
+            },
+            200,
+            cors,
+          );
+        }
+
+        const totpCode = typeof body.totpCode === 'string' ? body.totpCode.trim() : '';
+        if (!totpCode) {
+          return jsonResponse({ status: 'needs_2fa' }, 200, cors);
+        }
+
+        const okTotp = await verifyTotpCode(state.totpSecret, totpCode);
+        if (!okTotp) {
+          await recordAuthFailure(env.INBOX_BUCKET, ipHash);
+          return jsonResponse({ error: 'Codice 2FA non valido o scaduto.' }, 401, cors);
+        }
+
+        await clearAuthFailure(env.INBOX_BUCKET, ipHash);
+        const session = await createSignedToken(
+          state.sessionSecret,
+          'admin_session',
+          state.sessionVersion,
+          SESSION_TTL_MS,
+        );
+        return jsonResponse(
+          {
+            status: 'ok',
+            sessionToken: session.token,
+            expiresAt: session.expiresAt,
+          },
+          200,
+          cors,
+        );
+      }
+
+      if (request.method === 'POST' && path === '/auth/setup-2fa') {
+        if (!env.ADMIN_PASSWORD || !env.GITHUB_TOKEN) {
+          return jsonResponse({ error: 'Auth non configurata sul Worker.' }, 503, cors);
+        }
+
+        const ipHash = await sha256Hex(request.headers.get('cf-connecting-ip') ?? 'unknown');
+        const rl = await checkRateLimit(env.INBOX_BUCKET, ipHash);
+        if (rl.blocked) {
+          return jsonResponse(
+            { error: `Troppi tentativi falliti. Riprova tra ${rl.retryMinutes} minuti.` },
+            429,
+            cors,
+          );
+        }
+
+        let body: { setupToken?: unknown; totpCode?: unknown };
+        try {
+          body = (await request.json()) as { setupToken?: unknown; totpCode?: unknown };
+        } catch {
+          return jsonResponse({ error: 'Richiesta JSON non valida.' }, 400, cors);
+        }
+
+        const setupToken = typeof body.setupToken === 'string' ? body.setupToken.trim() : '';
+        const totpCode = typeof body.totpCode === 'string' ? body.totpCode.trim() : '';
+        if (!setupToken || !totpCode) {
+          return jsonResponse({ error: 'Inserisci il codice a 6 cifre dall’app Authenticator.' }, 400, cors);
+        }
+
+        const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+        const verifiedSetup = await verifySignedToken(
+          state.sessionSecret,
+          setupToken,
+          'setup_2fa',
+          state.sessionVersion,
+        );
+        if (!verifiedSetup) {
+          return jsonResponse(
+            { error: 'Sessione di configurazione scaduta. Inserisci di nuovo la password.' },
+            401,
+            cors,
+          );
+        }
+
+        const okTotp = await verifyTotpCode(state.totpSecret, totpCode);
+        if (!okTotp) {
+          await recordAuthFailure(env.INBOX_BUCKET, ipHash);
+          return jsonResponse(
+            { error: 'Codice non valido. Controlla che l’ora del telefono sia automatica e riprova.' },
+            401,
+            cors,
+          );
+        }
+
+        state.totpEnabled = true;
+        await saveAuthState(env.INBOX_BUCKET, state);
+        await clearAuthFailure(env.INBOX_BUCKET, ipHash);
+
+        const session = await createSignedToken(
+          state.sessionSecret,
+          'admin_session',
+          state.sessionVersion,
+          SESSION_TTL_MS,
+        );
+        return jsonResponse(
+          {
+            status: 'ok',
+            sessionToken: session.token,
+            expiresAt: session.expiresAt,
+          },
+          200,
+          cors,
+        );
+      }
+
+      // ── Public player upload endpoint ───────────────────────────────────────
       if (request.method === 'POST' && path === '/submissions') {
         const providedKey = (
           request.headers.get('X-Invite-Key') ??
@@ -269,7 +726,7 @@ export default {
           ''
         ).trim();
         const activeKey = await getOrCreateInviteCode(env.INBOX_BUCKET);
-        if (!providedKey || !constantTimeEqual(providedKey, activeKey)) {
+        if (!providedKey || !constantTimeEqualStr(providedKey, activeKey)) {
           return jsonResponse(
             { error: 'Link o codice invito non valido. Chiedi il link aggiornato all’admin.' },
             403,
@@ -341,17 +798,287 @@ export default {
         return jsonResponse({ id, createdAt }, 201, cors);
       }
 
-      // All /admin/* endpoints require a GitHub token with push access on konan65/pocket-ultimate
+      // ── Protected /admin/* endpoints (Session 2FA OR GitHub PAT) ───────────
       if (path.startsWith('/admin/')) {
-        const isAdmin = await requireGitHubAdmin(request, env);
-        if (!isAdmin) {
+        const auth = await requireAdmin(request, env);
+        if (!auth.ok) {
           return jsonResponse(
-            { error: 'Non autorizzato: serve un token GitHub con permessi di scrittura sulla repo.' },
+            { error: 'Non autorizzato o sessione scaduta. Effettua di nuovo l’accesso.' },
             401,
             cors,
           );
         }
 
+        if (request.method === 'POST' && path === '/admin/logout-all') {
+          const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+          state.sessionVersion += 1;
+          await saveAuthState(env.INBOX_BUCKET, state);
+          return jsonResponse({ ok: true }, 200, cors);
+        }
+
+        // GitHub Proxy: session info & branches
+        if (request.method === 'GET' && path === '/admin/github/session') {
+          const [userRes, repoRes, branchesRes] = await Promise.all([
+            ghJson<{ login: string; avatar_url: string; name?: string | null }>(
+              '/user',
+              auth.githubToken,
+            ),
+            ghJson<{ default_branch: string; permissions?: { push?: boolean } }>(
+              `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`,
+              auth.githubToken,
+            ),
+            ghJson<Array<{ name: string }>>(
+              `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/branches?per_page=100`,
+              auth.githubToken,
+            ),
+          ]);
+          if (!userRes.ok) return jsonResponse({ error: userRes.message }, userRes.status, cors);
+          if (!repoRes.ok) return jsonResponse({ error: repoRes.message }, repoRes.status, cors);
+          if (!branchesRes.ok) {
+            return jsonResponse({ error: branchesRes.message }, branchesRes.status, cors);
+          }
+          if (!repoRes.data.permissions?.push) {
+            return jsonResponse(
+              { error: 'Il token GitHub del Worker non ha permessi Contents: Read & Write.' },
+              403,
+              cors,
+            );
+          }
+          const branches = branchesRes.data.map((b) => b.name);
+          const defaultBranch = repoRes.data.default_branch || 'main';
+          if (!branches.includes(defaultBranch)) branches.unshift(defaultBranch);
+          return jsonResponse(
+            {
+              login: userRes.data.login,
+              avatarUrl: userRes.data.avatar_url,
+              name: userRes.data.name?.trim() || userRes.data.login,
+              branches,
+              defaultBranch,
+            },
+            200,
+            cors,
+          );
+        }
+
+        // GitHub Proxy: read manifest.json for a branch
+        if (request.method === 'GET' && path === '/admin/github/manifest') {
+          const branch = (url.searchParams.get('branch') ?? 'main').trim() || 'main';
+          const fileRes = await ghJson<{ content?: string }>(
+            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/${MANIFEST_REPO_PATH}?ref=${encodeURIComponent(branch)}`,
+            auth.githubToken,
+          );
+          if (!fileRes.ok) {
+            if (fileRes.status === 404) {
+              return jsonResponse({ existsOnBranch: false }, 200, cors);
+            }
+            return jsonResponse({ error: fileRes.message }, fileRes.status, cors);
+          }
+          return jsonResponse(
+            { existsOnBranch: true, contentBase64: fileRes.data.content ?? '' },
+            200,
+            cors,
+          );
+        }
+
+        // GitHub Proxy: single atomic commit via Git Data API
+        if (request.method === 'POST' && path === '/admin/github/commit') {
+          let body: {
+            branch?: unknown;
+            message?: unknown;
+            manifestJson?: unknown;
+            uploads?: unknown;
+            deleteRepoPaths?: unknown;
+          };
+          try {
+            body = (await request.json()) as typeof body;
+          } catch {
+            return jsonResponse({ error: 'Richiesta JSON non valida.' }, 400, cors);
+          }
+
+          const branch = typeof body.branch === 'string' && body.branch.trim()
+            ? body.branch.trim()
+            : 'main';
+          const message =
+            typeof body.message === 'string' && body.message.trim()
+              ? body.message.trim()
+              : 'chore(teams): aggiornamento squadre e foto da Admin';
+          const manifestJson = typeof body.manifestJson === 'string' ? body.manifestJson : '';
+          if (!manifestJson) {
+            return jsonResponse({ error: 'Manifest mancante.' }, 400, cors);
+          }
+
+          const rawUploads = Array.isArray(body.uploads) ? body.uploads : [];
+          const safeUploads = rawUploads
+            .filter(
+              (u): u is { repoPath: string; base64: string } =>
+                typeof u === 'object' &&
+                u !== null &&
+                typeof (u as { repoPath?: unknown }).repoPath === 'string' &&
+                typeof (u as { base64?: unknown }).base64 === 'string',
+            )
+            .map((u) => ({
+              repoPath: u.repoPath.replace(/^\/+/, ''),
+              base64: u.base64,
+            }))
+            .filter(
+              (u) => u.repoPath.startsWith(ALLOWED_TEAM_PREFIX) && !u.repoPath.includes('..'),
+            );
+
+          const rawDeletes = Array.isArray(body.deleteRepoPaths) ? body.deleteRepoPaths : [];
+          const safeDeleteCandidates = Array.from(
+            new Set(
+              rawDeletes
+                .filter((p): p is string => typeof p === 'string')
+                .map((p) => p.replace(/^\/+/, ''))
+                .filter(
+                  (p) =>
+                    p.startsWith(ALLOWED_TEAM_PREFIX) &&
+                    !p.includes('..') &&
+                    p !== MANIFEST_REPO_PATH,
+                ),
+            ),
+          );
+
+          const refPath = encodeBranchRef(branch);
+          const refRes = await ghJson<{ object: { sha: string } }>(
+            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/ref/heads/${refPath}`,
+            auth.githubToken,
+          );
+          if (!refRes.ok) return jsonResponse({ error: refRes.message }, refRes.status, cors);
+          const baseCommitSha = refRes.data.object.sha;
+
+          const commitBaseRes = await ghJson<{ tree: { sha: string } }>(
+            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/commits/${baseCommitSha}`,
+            auth.githubToken,
+          );
+          if (!commitBaseRes.ok) {
+            return jsonResponse({ error: commitBaseRes.message }, commitBaseRes.status, cors);
+          }
+          const baseTreeSha = commitBaseRes.data.tree.sha;
+
+          let validDeletes: string[] = [];
+          if (safeDeleteCandidates.length > 0) {
+            const fullTreeRes = await ghJson<{
+              tree?: Array<{ path?: string; type?: string }>;
+            }>(
+              `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/trees/${baseTreeSha}?recursive=1`,
+              auth.githubToken,
+            );
+            if (!fullTreeRes.ok) {
+              return jsonResponse({ error: fullTreeRes.message }, fullTreeRes.status, cors);
+            }
+            const existingPaths = new Set(
+              (fullTreeRes.data.tree ?? [])
+                .filter((entry) => entry.type === 'blob' && typeof entry.path === 'string')
+                .map((entry) => entry.path as string),
+            );
+            validDeletes = safeDeleteCandidates.filter((p) => existingPaths.has(p));
+          }
+
+          const uploadedPathSet = new Set(safeUploads.map((u) => u.repoPath));
+          const blobInputs: Array<{ path: string; content: string; encoding: 'utf-8' | 'base64' }> = [
+            ...safeUploads.map((u) => ({
+              path: u.repoPath,
+              content: u.base64,
+              encoding: 'base64' as const,
+            })),
+            {
+              path: MANIFEST_REPO_PATH,
+              content: manifestJson,
+              encoding: 'utf-8' as const,
+            },
+          ];
+
+          const createdBlobs: Array<{ path: string; sha: string }> = [];
+          for (let i = 0; i < blobInputs.length; i += 4) {
+            const slice = blobInputs.slice(i, i + 4);
+            const batch = await Promise.all(
+              slice.map(async (item) => {
+                const bRes = await ghJson<{ sha: string }>(
+                  `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/blobs`,
+                  auth.githubToken,
+                  {
+                    method: 'POST',
+                    body: JSON.stringify({ content: item.content, encoding: item.encoding }),
+                  },
+                );
+                if (!bRes.ok) throw new Error(bRes.message);
+                return { path: item.path, sha: bRes.data.sha };
+              }),
+            );
+            createdBlobs.push(...batch);
+          }
+
+          const treeEntries = [
+            ...createdBlobs.map((b) => ({
+              path: b.path,
+              mode: '100644' as const,
+              type: 'blob' as const,
+              sha: b.sha,
+            })),
+            ...validDeletes
+              .filter((p) => !uploadedPathSet.has(p))
+              .map((p) => ({
+                path: p,
+                mode: '100644' as const,
+                type: 'blob' as const,
+                sha: null,
+              })),
+          ];
+
+          const newTreeRes = await ghJson<{ sha: string }>(
+            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/trees`,
+            auth.githubToken,
+            {
+              method: 'POST',
+              body: JSON.stringify({ base_tree: baseTreeSha, tree: treeEntries }),
+            },
+          );
+          if (!newTreeRes.ok) {
+            return jsonResponse({ error: newTreeRes.message }, newTreeRes.status, cors);
+          }
+
+          const newCommitRes = await ghJson<{ sha: string; html_url?: string }>(
+            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/commits`,
+            auth.githubToken,
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                message,
+                tree: newTreeRes.data.sha,
+                parents: [baseCommitSha],
+              }),
+            },
+          );
+          if (!newCommitRes.ok) {
+            return jsonResponse({ error: newCommitRes.message }, newCommitRes.status, cors);
+          }
+
+          const patchRes = await ghJson<{ object: { sha: string } }>(
+            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/refs/heads/${refPath}`,
+            auth.githubToken,
+            {
+              method: 'PATCH',
+              body: JSON.stringify({ sha: newCommitRes.data.sha }),
+            },
+          );
+          if (!patchRes.ok) {
+            return jsonResponse({ error: patchRes.message }, patchRes.status, cors);
+          }
+
+          return jsonResponse(
+            {
+              commitSha: newCommitRes.data.sha,
+              commitUrl:
+                newCommitRes.data.html_url ||
+                `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/commit/${newCommitRes.data.sha}`,
+            },
+            200,
+            cors,
+          );
+        }
+
+        // Inbox moderation endpoints
         if (request.method === 'GET' && path === '/admin/submissions') {
           const [inviteCode, submissions] = await Promise.all([
             getOrCreateInviteCode(env.INBOX_BUCKET),

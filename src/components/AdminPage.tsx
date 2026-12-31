@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   ArrowLeft,
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
@@ -13,6 +16,7 @@ import {
   Inbox,
   KeyRound,
   Loader2,
+  Lock,
   LogOut,
   Plus,
   RefreshCw,
@@ -20,6 +24,7 @@ import {
   Search,
   Settings2,
   Shield,
+  ShieldCheck,
   Sparkles,
   Swords,
   Trash2,
@@ -29,6 +34,19 @@ import {
 } from 'lucide-react';
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST, getCardName } from '../engine/cards';
 import type { CardTypeId } from '../engine/types';
+import {
+  clearSavedAdminSession,
+  commitProxyAdminChanges,
+  completeAdmin2FASetup,
+  fetchAuthStatus,
+  fetchProxyBranchManifest,
+  loadSavedAdminSession,
+  loginAdminPassword,
+  logoutAllAdminDevices,
+  saveAdminSession,
+  verifyProxyAdminSession,
+  type AuthStatusResponse,
+} from '../admin/authApi';
 import {
   GITHUB_OWNER,
   GITHUB_REPO,
@@ -121,7 +139,21 @@ function getDefaultBranch(branches: string[], fallback: string): string {
 export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const { applyImmediateTeams } = useTeams();
 
-  // Auth state (token stays ONLY in sessionStorage)
+  // Auth state: primary Password+2FA session (30d in localStorage) + legacy PAT fallback (sessionStorage)
+  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
+  const [authMode, setAuthMode] = useState<'session' | 'pat'>('session');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [totpInput, setTotpInput] = useState('');
+  const [needs2faStep, setNeeds2faStep] = useState(false);
+  const [setup2fa, setSetup2fa] = useState<{
+    setupToken: string;
+    otpauthUrl: string;
+    manualSecret: string;
+  } | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [secretCopied, setSecretCopied] = useState(false);
+  const [showPatFallback, setShowPatFallback] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [showToken, setShowToken] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -129,6 +161,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeToken, setActiveToken] = useState<string | null>(null);
   const [session, setSession] = useState<AdminAuthSession | null>(null);
+
+  useEffect(() => {
+    if (!setup2fa?.otpauthUrl) {
+      setQrDataUrl('');
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(setup2fa.otpauthUrl, { width: 240, margin: 2 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setup2fa]);
 
   // Branch & working state
   const [branch, setBranch] = useState('main');
@@ -172,32 +222,54 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [cartoonizingKey, setCartoonizingKey] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadBranch = useCallback(async (token: string, targetBranch: string) => {
-    setLoadingManifest(true);
-    setStatusError(null);
-    try {
-      const { teams, existsOnBranch } = await fetchBranchManifest(token, targetBranch);
-      const cloned = cloneTeams(teams);
-      setWorkingTeams(cloned);
-      setBaseSnapshot(JSON.stringify(cloned));
-      setManifestExists(existsOnBranch);
-      setPendingUploads({});
-      setPendingDeletes([]);
-      setDeleteConfirmId(null);
-      setCommitMessage('');
-      setSelectedTeamId((prev) =>
-        cloned.some((t) => t.id === prev) ? prev : (cloned[0]?.id ?? ''),
-      );
-    } catch (err) {
-      setStatusError(
-        err instanceof Error ? err.message : 'Impossibile leggere il manifest dal branch.',
-      );
-    } finally {
-      setLoadingManifest(false);
-    }
-  }, []);
+  const loadBranch = useCallback(
+    async (token: string, targetBranch: string, mode: 'session' | 'pat' = authMode) => {
+      setLoadingManifest(true);
+      setStatusError(null);
+      try {
+        const { teams, existsOnBranch } =
+          mode === 'session'
+            ? await fetchProxyBranchManifest(token, targetBranch)
+            : await fetchBranchManifest(token, targetBranch);
+        const cloned = cloneTeams(teams);
+        setWorkingTeams(cloned);
+        setBaseSnapshot(JSON.stringify(cloned));
+        setManifestExists(existsOnBranch);
+        setPendingUploads({});
+        setPendingDeletes([]);
+        setDeleteConfirmId(null);
+        setCommitMessage('');
+        setSelectedTeamId((prev) =>
+          cloned.some((t) => t.id === prev) ? prev : (cloned[0]?.id ?? ''),
+        );
+      } catch (err) {
+        setStatusError(
+          err instanceof Error ? err.message : 'Impossibile leggere il manifest dal branch.',
+        );
+      } finally {
+        setLoadingManifest(false);
+      }
+    },
+    [authMode],
+  );
 
-  const performLogin = useCallback(
+  const enterAuthenticatedSession = useCallback(
+    async (token: string, mode: 'session' | 'pat', verified: AdminAuthSession) => {
+      setAuthMode(mode);
+      setActiveToken(token);
+      setSession(verified);
+      setSetup2fa(null);
+      setNeeds2faStep(false);
+      setTotpInput('');
+      setPasswordInput('');
+      const preferred = getDefaultBranch(verified.branches, verified.defaultBranch);
+      setBranch(preferred);
+      await loadBranch(token, preferred, mode);
+    },
+    [loadBranch],
+  );
+
+  const performPatLogin = useCallback(
     async (rawToken: string, persist: boolean) => {
       setAuthLoading(true);
       setAuthError(null);
@@ -207,11 +279,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         if (persist) {
           window.sessionStorage.setItem(TOKEN_STORAGE_KEY, clean);
         }
-        setActiveToken(clean);
-        setSession(verified);
-        const preferred = getDefaultBranch(verified.branches, verified.defaultBranch);
-        setBranch(preferred);
-        await loadBranch(clean, preferred);
+        await enterAuthenticatedSession(clean, 'pat', verified);
       } catch (err) {
         window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
         setActiveToken(null);
@@ -221,27 +289,130 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         setAuthLoading(false);
       }
     },
-    [loadBranch],
+    [enterAuthenticatedSession],
   );
 
-  // Auto-login if token is already in sessionStorage for this tab
-  useEffect(() => {
-    const saved = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
-    if (saved) {
-      void performLogin(saved, false);
+  const performSessionResume = useCallback(
+    async (sessionToken: string) => {
+      setAuthLoading(true);
+      setAuthError(null);
+      try {
+        const verified = await verifyProxyAdminSession(sessionToken);
+        await enterAuthenticatedSession(sessionToken, 'session', verified);
+      } catch {
+        clearSavedAdminSession();
+        setActiveToken(null);
+        setSession(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [enterAuthenticatedSession],
+  );
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const res = await loginAdminPassword({
+        password: passwordInput,
+        totpCode: totpInput.trim() || undefined,
+      });
+      if (res.status === 'setup_2fa') {
+        setSetup2fa({
+          setupToken: res.setupToken,
+          otpauthUrl: res.otpauthUrl,
+          manualSecret: res.manualSecret,
+        });
+        setTotpInput('');
+        return;
+      }
+      if (res.status === 'needs_2fa') {
+        setNeeds2faStep(true);
+        return;
+      }
+      saveAdminSession(res.sessionToken, res.expiresAt);
+      const verified = await verifyProxyAdminSession(res.sessionToken);
+      await enterAuthenticatedSession(res.sessionToken, 'session', verified);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Accesso fallito.');
+    } finally {
+      setAuthLoading(false);
     }
-  }, [performLogin]);
+  };
+
+  const handleSetup2faSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!setup2fa) return;
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const res = await completeAdmin2FASetup({
+        setupToken: setup2fa.setupToken,
+        totpCode: totpInput.trim(),
+      });
+      saveAdminSession(res.sessionToken, res.expiresAt);
+      setAuthStatus((prev) => (prev ? { ...prev, totpEnabled: true } : prev));
+      const verified = await verifyProxyAdminSession(res.sessionToken);
+      await enterAuthenticatedSession(res.sessionToken, 'session', verified);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Attivazione 2FA fallita.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  // Load auth status + resume existing 30-day session (or fallback PAT in sessionStorage)
+  useEffect(() => {
+    void fetchAuthStatus()
+      .then((status) => setAuthStatus(status))
+      .catch(() => setAuthStatus({ passwordAuthConfigured: false, totpEnabled: false }));
+
+    const savedSession = loadSavedAdminSession();
+    if (savedSession) {
+      void performSessionResume(savedSession.token);
+      return;
+    }
+    const savedPat = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    if (savedPat) {
+      void performPatLogin(savedPat, false);
+    }
+  }, [performPatLogin, performSessionResume]);
 
   const handleLogout = () => {
+    clearSavedAdminSession();
     window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     setActiveToken(null);
     setSession(null);
     setTokenInput('');
+    setPasswordInput('');
+    setTotpInput('');
+    setSetup2fa(null);
+    setNeeds2faStep(false);
     setWorkingTeams([]);
     setPendingUploads({});
     setPendingDeletes([]);
+    setApprovedSubmissionIds([]);
     setLastCommit(null);
     setStatusError(null);
+  };
+
+  const handleLogoutAllDevices = async () => {
+    if (!activeToken || authMode !== 'session') return;
+    if (
+      !window.confirm(
+        'Disconnettere tutti i dispositivi attualmente collegati al pannello Admin?',
+      )
+    ) {
+      return;
+    }
+    try {
+      await logoutAllAdminDevices(activeToken);
+      handleLogout();
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Errore disconnessione dispositivi.');
+    }
   };
 
   const uploadsList = useMemo(() => Object.values(pendingUploads), [pendingUploads]);
@@ -321,14 +492,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     setStatusError(null);
     setLastCommit(null);
     try {
-      const result = await commitAdminChanges({
-        token: activeToken,
-        branch,
-        message: commitMessage.trim() || autoCommitMessage,
-        teams: workingTeams,
-        uploads: uploadsList.map((u) => ({ repoPath: u.repoPath, base64: u.base64 })),
-        deleteRepoPaths: pendingDeletes,
-      });
+      const result =
+        authMode === 'session'
+          ? await commitProxyAdminChanges({
+              sessionToken: activeToken,
+              branch,
+              message: commitMessage.trim() || autoCommitMessage,
+              teams: workingTeams,
+              uploads: uploadsList.map((u) => ({ repoPath: u.repoPath, base64: u.base64 })),
+              deleteRepoPaths: pendingDeletes,
+            })
+          : await commitAdminChanges({
+              token: activeToken,
+              branch,
+              message: commitMessage.trim() || autoCommitMessage,
+              teams: workingTeams,
+              uploads: uploadsList.map((u) => ({ repoPath: u.repoPath, base64: u.base64 })),
+              deleteRepoPaths: pendingDeletes,
+            });
       const idsToClean = [...approvedSubmissionIds];
       setBaseSnapshot(JSON.stringify(workingTeams));
       setManifestExists(true);
@@ -704,18 +885,38 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
 
   // ── Login View ─────────────────────────────────────────────────────────────
   if (!session || !activeToken) {
+    const passwordReady = authStatus?.passwordAuthConfigured === true;
+    const totpAlreadyEnabled = authStatus?.totpEnabled === true;
+
+    const copyManualSecret = async () => {
+      if (!setup2fa?.manualSecret) return;
+      try {
+        await navigator.clipboard.writeText(setup2fa.manualSecret);
+        setSecretCopied(true);
+        window.setTimeout(() => setSecretCopied(false), 1800);
+      } catch {
+        // ignore
+      }
+    };
+
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col justify-center px-4 py-10 sm:py-16">
         <div className="rounded-3xl border border-amber-400/30 bg-slate-900/95 p-6 shadow-2xl sm:p-8">
           <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
-                <KeyRound className="h-6 w-6" />
+                {passwordReady ? (
+                  <Lock className="h-6 w-6" />
+                ) : (
+                  <KeyRound className="h-6 w-6" />
+                )}
               </div>
               <div>
                 <h1 className="text-xl font-black text-white">Admin Squadre & Foto</h1>
                 <p className="text-xs text-slate-400">
-                  {GITHUB_OWNER}/{GITHUB_REPO} · GitHub API (+ 2FA account)
+                  {passwordReady
+                    ? 'Accesso protetto con Password + 2FA Authenticator'
+                    : `${GITHUB_OWNER}/${GITHUB_REPO} · GitHub API (+ 2FA account)`}
                 </p>
               </div>
             </div>
@@ -729,108 +930,330 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             </button>
           </div>
 
-          <form
-            className="mt-5 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void performLogin(tokenInput, true);
-            }}
-          >
-            <div>
-              <label className="mb-1.5 block text-xs font-bold tracking-wider text-slate-300 uppercase">
-                GitHub Fine-Grained Personal Access Token
-              </label>
-              <div className="relative">
+          {/* Prima configurazione 2FA (QR Code) */}
+          {setup2fa ? (
+            <form className="mt-5 space-y-4" onSubmit={(e) => void handleSetup2faSubmit(e)}>
+              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-center">
+                <div className="inline-flex items-center gap-1.5 text-sm font-black text-emerald-300">
+                  <ShieldCheck className="h-4 w-4" />
+                  Configura l’app Authenticator (una sola volta)
+                </div>
+                <p className="mt-1 text-xs text-slate-300">
+                  Inquadra il QR code con <strong>Google Authenticator</strong>,{' '}
+                  <strong>Microsoft Authenticator</strong> o <strong>Apple Password</strong>.
+                </p>
+
+                {qrDataUrl && (
+                  <div className="mx-auto mt-3 inline-block rounded-2xl bg-white p-2.5 shadow-lg">
+                    <img
+                      src={qrDataUrl}
+                      alt="QR Code 2FA Pocket Ultimate"
+                      className="h-48 w-48"
+                    />
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <code className="rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-bold tracking-wider text-amber-300">
+                    {setup2fa.manualSecret}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void copyManualSecret()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-700"
+                  >
+                    {secretCopied ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-400" />
+                        Copiato
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copia chiave
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold tracking-wider text-slate-300 uppercase">
+                  Codice a 6 cifre dall’app
+                </label>
                 <input
-                  type={showToken ? 'text' : 'password'}
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="github_pat_..."
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-3.5 pr-11 text-sm font-mono text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={totpInput}
+                  onChange={(e) => setTotpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-center text-2xl font-black tracking-[0.4em] text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none"
                 />
+              </div>
+
+              {authError && (
+                <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
+                  {authError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading || totpInput.length !== 6}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-black text-slate-950 transition hover:bg-emerald-400 disabled:opacity-40"
+              >
+                {authLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Attivazione 2FA...
+                  </>
+                ) : (
+                  'Attiva 2FA e accedi'
+                )}
+              </button>
+            </form>
+          ) : passwordReady ? (
+            <>
+              {/* Login principale Password + 2FA */}
+              <form className="mt-5 space-y-4" onSubmit={(e) => void handlePasswordSubmit(e)}>
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold tracking-wider text-slate-300 uppercase">
+                    Password Admin
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="Inserisci la password"
+                      autoComplete="current-password"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-3.5 pr-11 text-base text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-white"
+                      aria-label="Mostra o nascondi password"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {(totpAlreadyEnabled || needs2faStep) && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold tracking-wider text-slate-300 uppercase">
+                      Codice 2FA (6 cifre dall’app Authenticator)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={totpInput}
+                      onChange={(e) =>
+                        setTotpInput(e.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
+                      placeholder="123456"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-center text-2xl font-black tracking-[0.4em] text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                {authError && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
+                    {authError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={
+                    authLoading ||
+                    !passwordInput ||
+                    ((totpAlreadyEnabled || needs2faStep) && totpInput.length !== 6)
+                  }
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:opacity-40"
+                >
+                  {authLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Verifica in corso...
+                    </>
+                  ) : (
+                    'Accedi'
+                  )}
+                </button>
+                <p className="text-center text-[11px] text-slate-400">
+                  Resti collegato per <strong>30 giorni</strong> su questo dispositivo (revocabile in qualsiasi momento).
+                </p>
+              </form>
+
+              {/* Fallback discreto con token GitHub */}
+              <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950/60">
                 <button
                   type="button"
-                  onClick={() => setShowToken((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-white"
-                  aria-label="Mostra o nascondi token"
+                  onClick={() => setShowPatFallback((v) => !v)}
+                  className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-slate-400 hover:text-slate-200"
                 >
-                  {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  <span>Accesso alternativo con token GitHub</span>
+                  {showPatFallback ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
                 </button>
-              </div>
-              <p className="mt-1.5 text-[11px] text-slate-400">
-                Il token resta solo in memoria temporanea di questa scheda (<code>sessionStorage</code>) e viene eliminato quando chiudi la scheda o premi &ldquo;Esci&rdquo;.
-              </p>
-            </div>
-
-            {authError && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
-                {authError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={authLoading || !tokenInput.trim()}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:opacity-40"
-            >
-              {authLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Verifica permessi su GitHub...
-                </>
-              ) : (
-                'Accedi con GitHub'
-              )}
-            </button>
-          </form>
-
-          {/* Guide */}
-          <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950/60">
-            <button
-              type="button"
-              onClick={() => setGuideOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-extrabold text-slate-200"
-            >
-              <span>Come creare un token sicuro (solo questa repo)?</span>
-              {guideOpen ? (
-                <ChevronUp className="h-4 w-4 text-slate-400" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-slate-400" />
-              )}
-            </button>
-            {guideOpen && (
-              <ol className="list-decimal space-y-2 border-t border-slate-800 px-8 py-3.5 text-xs leading-relaxed text-slate-300">
-                <li>
-                  Assicurati di avere la <strong>2FA attiva</strong> sul tuo account GitHub.
-                </li>
-                <li>
-                  Apri{' '}
-                  <a
-                    href="https://github.com/settings/personal-access-tokens/new"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-amber-300 underline"
+                {showPatFallback && (
+                  <form
+                    className="space-y-3 border-t border-slate-800 p-4"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void performPatLogin(tokenInput, true);
+                    }}
                   >
-                    GitHub Fine-Grained Tokens
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                  .
-                </li>
-                <li>
-                  Dai un nome (es. <code>Pocket Ultimate Admin</code>) e scegli una scadenza (es. 90 giorni).
-                </li>
-                <li>
-                  In <strong>Repository access</strong> seleziona <strong>Only select repositories</strong> → <code>{GITHUB_OWNER}/{GITHUB_REPO}</code>.
-                </li>
-                <li>
-                  In <strong>Repository permissions → Contents</strong> imposta <strong>Read and write</strong> (non servono altri permessi).
-                </li>
-                <li>Genera il token e incollalo qui sopra.</li>
-              </ol>
-            )}
-          </div>
+                    <input
+                      type="password"
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      placeholder="github_pat_..."
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm font-mono text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={authLoading || !tokenInput.trim()}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+                    >
+                      Accedi con Token GitHub
+                    </button>
+                  </form>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              {authStatus !== null && (
+                <div className="mt-4 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
+                  <strong>Password + 2FA pronto da attivare:</strong> imposta i segreti{' '}
+                  <code>GITHUB_TOKEN</code> e <code>ADMIN_PASSWORD</code> sul Worker e rifai il deploy. Nel frattempo puoi accedere normalmente con il token GitHub qui sotto.
+                </div>
+              )}
+
+              <form
+                className="mt-5 space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void performPatLogin(tokenInput, true);
+                }}
+              >
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold tracking-wider text-slate-300 uppercase">
+                    GitHub Fine-Grained Personal Access Token
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showToken ? 'text' : 'password'}
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      placeholder="github_pat_..."
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-3.5 pr-11 text-sm font-mono text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowToken((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-white"
+                      aria-label="Mostra o nascondi token"
+                    >
+                      {showToken ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-slate-400">
+                    Il token resta solo in memoria temporanea di questa scheda (<code>sessionStorage</code>) e viene eliminato quando chiudi la scheda o premi &ldquo;Esci&rdquo;.
+                  </p>
+                </div>
+
+                {authError && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
+                    {authError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authLoading || !tokenInput.trim()}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:opacity-40"
+                >
+                  {authLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Verifica permessi su GitHub...
+                    </>
+                  ) : (
+                    'Accedi con GitHub'
+                  )}
+                </button>
+              </form>
+
+              {/* Guide */}
+              <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950/60">
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen((v) => !v)}
+                  className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-extrabold text-slate-200"
+                >
+                  <span>Come creare un token sicuro (solo questa repo)?</span>
+                  {guideOpen ? (
+                    <ChevronUp className="h-4 w-4 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                  )}
+                </button>
+                {guideOpen && (
+                  <ol className="list-decimal space-y-2 border-t border-slate-800 px-8 py-3.5 text-xs leading-relaxed text-slate-300">
+                    <li>
+                      Assicurati di avere la <strong>2FA attiva</strong> sul tuo account GitHub.
+                    </li>
+                    <li>
+                      Apri{' '}
+                      <a
+                        href="https://github.com/settings/personal-access-tokens/new"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-amber-300 underline"
+                      >
+                        GitHub Fine-Grained Tokens
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                      .
+                    </li>
+                    <li>
+                      Dai un nome (es. <code>Pocket Ultimate Admin</code>) e scegli una scadenza (es. 90 giorni).
+                    </li>
+                    <li>
+                      In <strong>Repository access</strong> seleziona <strong>Only select repositories</strong> → <code>{GITHUB_OWNER}/{GITHUB_REPO}</code>.
+                    </li>
+                    <li>
+                      In <strong>Repository permissions → Contents</strong> imposta <strong>Read and write</strong> (non servono altri permessi).
+                    </li>
+                    <li>Genera il token e incollalo qui sopra.</li>
+                  </ol>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     );
@@ -857,6 +1280,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
               <span>
                 {GITHUB_OWNER}/{GITHUB_REPO}
               </span>
+              {authMode === 'session' && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                  <ShieldCheck className="h-3 w-3" />
+                  2FA · 30g
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -929,6 +1358,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             <RefreshCw className={`h-3.5 w-3.5 ${loadingManifest ? 'animate-spin' : ''}`} />
             Ricarica
           </button>
+
+          {authMode === 'session' && (
+            <button
+              type="button"
+              onClick={() => void handleLogoutAllDevices()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-slate-700"
+              title="Revoca la sessione su tutti i dispositivi"
+            >
+              Disconnetti tutti
+            </button>
+          )}
 
           <button
             type="button"
