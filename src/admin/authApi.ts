@@ -9,14 +9,28 @@ import { INBOX_API_URL } from './inboxApi';
 
 export const ADMIN_SESSION_STORAGE_KEY = 'pu_admin_session_v1';
 
+export type AdminSessionProvider = 'password_2fa' | 'google';
+
 export interface SavedAdminSession {
   token: string;
   expiresAt: string;
+  email?: string;
+  provider?: AdminSessionProvider;
 }
 
 export interface AuthStatusResponse {
   passwordAuthConfigured: boolean;
   totpEnabled: boolean;
+  googleAuthConfigured: boolean;
+  googleClientId: string | null;
+}
+
+export interface GoogleLoginResponse {
+  status: 'ok';
+  sessionToken: string;
+  expiresAt: string;
+  email: string;
+  name: string;
 }
 
 export type LoginResponse =
@@ -42,18 +56,34 @@ export function loadSavedAdminSession(): SavedAdminSession | null {
       window.localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
       return null;
     }
-    return { token: parsed.token, expiresAt: parsed.expiresAt };
+    return {
+      token: parsed.token,
+      expiresAt: parsed.expiresAt,
+      ...(typeof parsed.email === 'string' && parsed.email.trim()
+        ? { email: parsed.email.trim() }
+        : {}),
+      ...(parsed.provider === 'google' || parsed.provider === 'password_2fa'
+        ? { provider: parsed.provider }
+        : {}),
+    };
   } catch {
     return null;
   }
 }
 
-export function saveAdminSession(token: string, expiresAt: string): void {
+export function saveAdminSession(
+  token: string,
+  expiresAt: string,
+  meta?: { email?: string; provider?: AdminSessionProvider },
+): void {
   try {
-    window.localStorage.setItem(
-      ADMIN_SESSION_STORAGE_KEY,
-      JSON.stringify({ token, expiresAt }),
-    );
+    const payload: SavedAdminSession = {
+      token,
+      expiresAt,
+      ...(meta?.email ? { email: meta.email } : {}),
+      ...(meta?.provider ? { provider: meta.provider } : {}),
+    };
+    window.localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // ignore storage errors
   }
@@ -83,14 +113,105 @@ export async function fetchAuthStatus(
   baseUrl: string = INBOX_API_URL,
 ): Promise<AuthStatusResponse> {
   const clean = baseUrl.replace(/\/+$/, '');
+  const fallback: AuthStatusResponse = {
+    passwordAuthConfigured: false,
+    totpEnabled: false,
+    googleAuthConfigured: false,
+    googleClientId: null,
+  };
   if (!clean) {
-    return { passwordAuthConfigured: false, totpEnabled: false };
+    return fallback;
   }
   const res = await fetch(`${clean}/auth/status`, { cache: 'no-store' });
   if (!res.ok) {
-    return { passwordAuthConfigured: false, totpEnabled: false };
+    return fallback;
   }
-  return (await res.json()) as AuthStatusResponse;
+  const data = (await res.json()) as Partial<AuthStatusResponse>;
+  return {
+    passwordAuthConfigured: data.passwordAuthConfigured === true,
+    totpEnabled: data.totpEnabled === true,
+    googleAuthConfigured: data.googleAuthConfigured === true,
+    googleClientId:
+      typeof data.googleClientId === 'string' && data.googleClientId.trim()
+        ? data.googleClientId.trim()
+        : null,
+  };
+}
+
+export async function loginAdminGoogle(
+  credential: string,
+  baseUrl: string = INBOX_API_URL,
+): Promise<GoogleLoginResponse> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  const res = await fetch(`${clean}/auth/google`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, `Errore accesso Google (${res.status}).`));
+  }
+  return (await res.json()) as GoogleLoginResponse;
+}
+
+export async function fetchAllowedAdminEmails(
+  sessionToken: string,
+  baseUrl: string = INBOX_API_URL,
+): Promise<{ emails: string[]; googleAuthConfigured: boolean }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  const res = await fetch(`${clean}/admin/allowed-emails`, {
+    headers: { Authorization: `Bearer ${sessionToken.trim()}` },
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, `Errore caricamento admin (${res.status}).`));
+  }
+  const data = (await res.json()) as { emails?: string[]; googleAuthConfigured?: boolean };
+  return {
+    emails: Array.isArray(data.emails) ? data.emails : [],
+    googleAuthConfigured: data.googleAuthConfigured === true,
+  };
+}
+
+export async function addAllowedAdminEmail(
+  sessionToken: string,
+  email: string,
+  baseUrl: string = INBOX_API_URL,
+): Promise<{ emails: string[] }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  const res = await fetch(`${clean}/admin/allowed-emails`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${sessionToken.trim()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, `Errore aggiunta email (${res.status}).`));
+  }
+  const data = (await res.json()) as { emails?: string[] };
+  return { emails: Array.isArray(data.emails) ? data.emails : [] };
+}
+
+export async function removeAllowedAdminEmail(
+  sessionToken: string,
+  email: string,
+  baseUrl: string = INBOX_API_URL,
+): Promise<{ emails: string[] }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  const res = await fetch(
+    `${clean}/admin/allowed-emails?email=${encodeURIComponent(email.trim().toLowerCase())}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${sessionToken.trim()}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, `Errore rimozione email (${res.status}).`));
+  }
+  const data = (await res.json()) as { emails?: string[] };
+  return { emails: Array.isArray(data.emails) ? data.emails : [] };
 }
 
 export async function loginAdminPassword(

@@ -1,3 +1,4 @@
+import { normalizeAdminEmail, verifyGoogleIdToken } from './googleAuth';
 import {
   buildOtpAuthUri,
   constantTimeEqualStr,
@@ -12,6 +13,7 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   GITHUB_TOKEN?: string;
   ADMIN_PASSWORD?: string;
+  GOOGLE_CLIENT_ID?: string;
 }
 
 interface InboxConfig {
@@ -24,6 +26,7 @@ interface AuthState {
   sessionVersion: number;
   totpSecret: string;
   totpEnabled: boolean;
+  allowedEmails: string[];
   updatedAt: string;
 }
 
@@ -39,6 +42,8 @@ interface SignedTokenPayload {
   ver: number;
   iat: number;
   exp: number;
+  email?: string;
+  authProvider?: 'password_2fa' | 'google';
 }
 
 interface SubmissionMetadata {
@@ -59,6 +64,7 @@ const AUTH_STATE_KEY = '_meta/auth.json';
 const RATELIMIT_KEY = '_meta/ratelimit.json';
 const SUBMISSIONS_PREFIX = 'submissions/';
 const MAX_PENDING_SUBMISSIONS = 200;
+const MAX_ALLOWED_EMAILS = 50;
 const MAX_IMAGE_BYTES = 500 * 1024;
 const TOKEN_CACHE_TTL_MS = 60_000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 giorni
@@ -166,10 +172,18 @@ async function createSignedToken(
   kind: SignedTokenPayload['kind'],
   version: number,
   ttlMs: number,
+  extra?: { email?: string; authProvider?: 'password_2fa' | 'google' },
 ): Promise<{ token: string; expiresAt: string }> {
   const iat = Date.now();
   const exp = iat + ttlMs;
-  const payload: SignedTokenPayload = { kind, ver: version, iat, exp };
+  const payload: SignedTokenPayload = {
+    kind,
+    ver: version,
+    iat,
+    exp,
+    ...(extra?.email ? { email: extra.email } : {}),
+    ...(extra?.authProvider ? { authProvider: extra.authProvider } : {}),
+  };
   const encodedPayload = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
   const signature = await hmacSign(secret, encodedPayload);
   return {
@@ -253,11 +267,21 @@ async function getOrCreateAuthState(bucket: R2Bucket): Promise<AuthState> {
         parsed.totpSecret.length >= 16 &&
         typeof parsed.sessionVersion === 'number'
       ) {
+        const allowedEmails = Array.isArray(parsed.allowedEmails)
+          ? Array.from(
+              new Set(
+                parsed.allowedEmails
+                  .map(normalizeAdminEmail)
+                  .filter((e): e is string => Boolean(e)),
+              ),
+            ).sort()
+          : [];
         return {
           sessionSecret: parsed.sessionSecret,
           sessionVersion: parsed.sessionVersion,
           totpSecret: parsed.totpSecret,
           totpEnabled: parsed.totpEnabled === true,
+          allowedEmails,
           updatedAt: parsed.updatedAt || new Date().toISOString(),
         };
       }
@@ -271,6 +295,7 @@ async function getOrCreateAuthState(bucket: R2Bucket): Promise<AuthState> {
     sessionVersion: 1,
     totpSecret: generateBase32Secret(20),
     totpEnabled: false,
+    allowedEmails: [],
     updatedAt: new Date().toISOString(),
   };
   await saveAuthState(bucket, state);
@@ -391,7 +416,7 @@ async function requireAdmin(request: Request, env: Env): Promise<AdminAuthResult
   const token = match[1].trim();
   if (!token) return { ok: false };
 
-  // 1. Prova prima come session token firmato (Password + 2FA)
+  // 1. Prova prima come session token firmato (Password + 2FA o Google Sign-In)
   if (token.includes('.') && env.GITHUB_TOKEN) {
     const state = await getOrCreateAuthState(env.INBOX_BUCKET);
     const payload = await verifySignedToken(
@@ -401,6 +426,12 @@ async function requireAdmin(request: Request, env: Env): Promise<AdminAuthResult
       state.sessionVersion,
     );
     if (payload) {
+      if (payload.authProvider === 'google') {
+        const sessionEmail = payload.email?.toLowerCase() ?? '';
+        if (!sessionEmail || !state.allowedEmails.includes(sessionEmail)) {
+          return { ok: false };
+        }
+      }
       return { ok: true, mode: 'session', githubToken: env.GITHUB_TOKEN };
     }
   }
@@ -537,14 +568,102 @@ export default {
         return jsonResponse({ ok: true }, 200, cors);
       }
 
-      // ── Auth endpoints (Password + 2FA TOTP) ────────────────────────────────
+      // ── Auth endpoints (Password + 2FA TOTP & Google Sign-In) ───────────────
       if (request.method === 'GET' && path === '/auth/status') {
         const passwordAuthConfigured = Boolean(env.ADMIN_PASSWORD && env.GITHUB_TOKEN);
+        const googleClientId = (env.GOOGLE_CLIENT_ID ?? '').trim() || null;
+        const googleAuthConfigured = Boolean(googleClientId && env.GITHUB_TOKEN);
         const state = await getOrCreateAuthState(env.INBOX_BUCKET);
         return jsonResponse(
           {
             passwordAuthConfigured,
             totpEnabled: state.totpEnabled,
+            googleAuthConfigured,
+            googleClientId,
+          },
+          200,
+          cors,
+        );
+      }
+
+      if (request.method === 'POST' && path === '/auth/google') {
+        const googleClientId = (env.GOOGLE_CLIENT_ID ?? '').trim();
+        if (!googleClientId || !env.GITHUB_TOKEN) {
+          return jsonResponse(
+            {
+              error:
+                'Accesso con Google non ancora configurato sul Worker (imposta GOOGLE_CLIENT_ID con wrangler secret put e rifai il deploy).',
+            },
+            503,
+            cors,
+          );
+        }
+
+        const ipHash = await sha256Hex(request.headers.get('cf-connecting-ip') ?? 'unknown');
+        const rl = await checkRateLimit(env.INBOX_BUCKET, ipHash);
+        if (rl.blocked) {
+          return jsonResponse(
+            {
+              error: `Troppi tentativi falliti. Riprova tra ${rl.retryMinutes} ${rl.retryMinutes === 1 ? 'minuto' : 'minuti'}.`,
+            },
+            429,
+            cors,
+          );
+        }
+
+        let body: { credential?: unknown };
+        try {
+          body = (await request.json()) as { credential?: unknown };
+        } catch {
+          return jsonResponse({ error: 'Richiesta JSON non valida.' }, 400, cors);
+        }
+
+        const credential = typeof body.credential === 'string' ? body.credential.trim() : '';
+        if (!credential) {
+          return jsonResponse({ error: 'Token Google mancante.' }, 400, cors);
+        }
+
+        let verified: { email: string; name: string };
+        try {
+          verified = await verifyGoogleIdToken(credential, googleClientId);
+        } catch (err) {
+          await recordAuthFailure(env.INBOX_BUCKET, ipHash);
+          return jsonResponse(
+            {
+              error: err instanceof Error ? err.message : 'Verifica account Google fallita.',
+            },
+            401,
+            cors,
+          );
+        }
+
+        const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+        if (!state.allowedEmails.includes(verified.email)) {
+          await recordAuthFailure(env.INBOX_BUCKET, ipHash);
+          return jsonResponse(
+            {
+              error: `L’account Google ${verified.email} non è autorizzato. Chiedi all’admin principale di aggiungere la tua email nel pannello Admin.`,
+            },
+            403,
+            cors,
+          );
+        }
+
+        await clearAuthFailure(env.INBOX_BUCKET, ipHash);
+        const session = await createSignedToken(
+          state.sessionSecret,
+          'admin_session',
+          state.sessionVersion,
+          SESSION_TTL_MS,
+          { email: verified.email, authProvider: 'google' },
+        );
+        return jsonResponse(
+          {
+            status: 'ok',
+            sessionToken: session.token,
+            expiresAt: session.expiresAt,
+            email: verified.email,
+            name: verified.name,
           },
           200,
           cors,
@@ -632,6 +751,7 @@ export default {
           'admin_session',
           state.sessionVersion,
           SESSION_TTL_MS,
+          { authProvider: 'password_2fa' },
         );
         return jsonResponse(
           {
@@ -706,6 +826,7 @@ export default {
           'admin_session',
           state.sessionVersion,
           SESSION_TTL_MS,
+          { authProvider: 'password_2fa' },
         );
         return jsonResponse(
           {
@@ -814,6 +935,66 @@ export default {
           state.sessionVersion += 1;
           await saveAuthState(env.INBOX_BUCKET, state);
           return jsonResponse({ ok: true }, 200, cors);
+        }
+
+        // Authorized Google admin emails allowlist
+        if (request.method === 'GET' && path === '/admin/allowed-emails') {
+          const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+          const googleAuthConfigured = Boolean(
+            (env.GOOGLE_CLIENT_ID ?? '').trim() && env.GITHUB_TOKEN,
+          );
+          return jsonResponse(
+            { emails: state.allowedEmails, googleAuthConfigured },
+            200,
+            cors,
+          );
+        }
+
+        if (request.method === 'POST' && path === '/admin/allowed-emails') {
+          let body: { email?: unknown };
+          try {
+            body = (await request.json()) as { email?: unknown };
+          } catch {
+            return jsonResponse({ error: 'Richiesta JSON non valida.' }, 400, cors);
+          }
+          const normalized = normalizeAdminEmail(body.email);
+          if (!normalized) {
+            return jsonResponse({ error: 'Inserisci un indirizzo email valido.' }, 400, cors);
+          }
+          const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+          if (
+            !state.allowedEmails.includes(normalized) &&
+            state.allowedEmails.length >= MAX_ALLOWED_EMAILS
+          ) {
+            return jsonResponse(
+              { error: `Limite massimo raggiunto (${MAX_ALLOWED_EMAILS} email admin).` },
+              400,
+              cors,
+            );
+          }
+          state.allowedEmails = Array.from(new Set([...state.allowedEmails, normalized])).sort();
+          await saveAuthState(env.INBOX_BUCKET, state);
+          return jsonResponse({ emails: state.allowedEmails }, 200, cors);
+        }
+
+        if (request.method === 'DELETE' && path === '/admin/allowed-emails') {
+          let rawEmail: unknown = url.searchParams.get('email');
+          if (!rawEmail) {
+            try {
+              const body = (await request.json()) as { email?: unknown };
+              rawEmail = body.email;
+            } catch {
+              rawEmail = null;
+            }
+          }
+          const normalized = normalizeAdminEmail(rawEmail);
+          if (!normalized) {
+            return jsonResponse({ error: 'Email da rimuovere non valida.' }, 400, cors);
+          }
+          const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+          state.allowedEmails = state.allowedEmails.filter((e) => e !== normalized);
+          await saveAuthState(env.INBOX_BUCKET, state);
+          return jsonResponse({ emails: state.allowedEmails }, 200, cors);
         }
 
         // GitHub Proxy: session info & branches

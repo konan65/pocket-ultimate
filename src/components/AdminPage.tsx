@@ -29,6 +29,7 @@ import {
   Swords,
   Trash2,
   Upload,
+  Users,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -41,10 +42,12 @@ import {
   fetchAuthStatus,
   fetchProxyBranchManifest,
   loadSavedAdminSession,
+  loginAdminGoogle,
   loginAdminPassword,
   logoutAllAdminDevices,
   saveAdminSession,
   verifyProxyAdminSession,
+  type AdminSessionProvider,
   type AuthStatusResponse,
 } from '../admin/authApi';
 import {
@@ -72,6 +75,8 @@ import {
   type TeamConfig,
   type TeamDivision,
 } from '../teams';
+import { AllowedAdminsPanel } from './admin/AllowedAdminsPanel';
+import { GoogleSignInButton } from './admin/GoogleSignInButton';
 import { InboxPanel, type ApprovedSubmissionPayload } from './admin/InboxPanel';
 import { NewTeamModal } from './admin/NewTeamModal';
 import { PhotoUploadModal } from './admin/PhotoUploadModal';
@@ -161,6 +166,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeToken, setActiveToken] = useState<string | null>(null);
   const [session, setSession] = useState<AdminAuthSession | null>(null);
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+  const [sessionProvider, setSessionProvider] = useState<AdminSessionProvider | null>(null);
 
   useEffect(() => {
     if (!setup2fa?.otpauthUrl) {
@@ -199,7 +206,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [newTeamOpen, setNewTeamOpen] = useState(false);
   const [newTeamInitialName, setNewTeamInitialName] = useState('');
-  const [adminSection, setAdminSection] = useState<'teams' | 'inbox'>('teams');
+  const [adminSection, setAdminSection] = useState<'teams' | 'inbox' | 'admins'>('teams');
   const [approvedSubmissionIds, setApprovedSubmissionIds] = useState<string[]>([]);
   const [inboxPendingCount, setInboxPendingCount] = useState<number>(0);
 
@@ -254,10 +261,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   );
 
   const enterAuthenticatedSession = useCallback(
-    async (token: string, mode: 'session' | 'pat', verified: AdminAuthSession) => {
+    async (
+      token: string,
+      mode: 'session' | 'pat',
+      verified: AdminAuthSession,
+      meta?: { email?: string | null; provider?: AdminSessionProvider | null },
+    ) => {
       setAuthMode(mode);
       setActiveToken(token);
       setSession(verified);
+      setSessionEmail(meta?.email ?? null);
+      setSessionProvider(mode === 'session' ? (meta?.provider ?? 'password_2fa') : null);
       setSetup2fa(null);
       setNeeds2faStep(false);
       setTotpInput('');
@@ -293,16 +307,45 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   );
 
   const performSessionResume = useCallback(
-    async (sessionToken: string) => {
+    async (
+      sessionToken: string,
+      meta?: { email?: string | null; provider?: AdminSessionProvider | null },
+    ) => {
       setAuthLoading(true);
       setAuthError(null);
       try {
         const verified = await verifyProxyAdminSession(sessionToken);
-        await enterAuthenticatedSession(sessionToken, 'session', verified);
+        await enterAuthenticatedSession(sessionToken, 'session', verified, meta);
       } catch {
         clearSavedAdminSession();
         setActiveToken(null);
         setSession(null);
+        setSessionEmail(null);
+        setSessionProvider(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [enterAuthenticatedSession],
+  );
+
+  const handleGoogleCredential = useCallback(
+    async (credential: string) => {
+      setAuthLoading(true);
+      setAuthError(null);
+      try {
+        const res = await loginAdminGoogle(credential);
+        saveAdminSession(res.sessionToken, res.expiresAt, {
+          email: res.email,
+          provider: 'google',
+        });
+        const verified = await verifyProxyAdminSession(res.sessionToken);
+        await enterAuthenticatedSession(res.sessionToken, 'session', verified, {
+          email: res.email,
+          provider: 'google',
+        });
+      } catch (err) {
+        setAuthError(err instanceof Error ? err.message : 'Accesso con Google fallito.');
       } finally {
         setAuthLoading(false);
       }
@@ -332,9 +375,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         setNeeds2faStep(true);
         return;
       }
-      saveAdminSession(res.sessionToken, res.expiresAt);
+      saveAdminSession(res.sessionToken, res.expiresAt, { provider: 'password_2fa' });
       const verified = await verifyProxyAdminSession(res.sessionToken);
-      await enterAuthenticatedSession(res.sessionToken, 'session', verified);
+      await enterAuthenticatedSession(res.sessionToken, 'session', verified, {
+        provider: 'password_2fa',
+      });
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Accesso fallito.');
     } finally {
@@ -352,10 +397,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         setupToken: setup2fa.setupToken,
         totpCode: totpInput.trim(),
       });
-      saveAdminSession(res.sessionToken, res.expiresAt);
+      saveAdminSession(res.sessionToken, res.expiresAt, { provider: 'password_2fa' });
       setAuthStatus((prev) => (prev ? { ...prev, totpEnabled: true } : prev));
       const verified = await verifyProxyAdminSession(res.sessionToken);
-      await enterAuthenticatedSession(res.sessionToken, 'session', verified);
+      await enterAuthenticatedSession(res.sessionToken, 'session', verified, {
+        provider: 'password_2fa',
+      });
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Attivazione 2FA fallita.');
     } finally {
@@ -367,11 +414,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   useEffect(() => {
     void fetchAuthStatus()
       .then((status) => setAuthStatus(status))
-      .catch(() => setAuthStatus({ passwordAuthConfigured: false, totpEnabled: false }));
+      .catch(() =>
+        setAuthStatus({
+          passwordAuthConfigured: false,
+          totpEnabled: false,
+          googleAuthConfigured: false,
+          googleClientId: null,
+        }),
+      );
 
     const savedSession = loadSavedAdminSession();
     if (savedSession) {
-      void performSessionResume(savedSession.token);
+      void performSessionResume(savedSession.token, {
+        email: savedSession.email ?? null,
+        provider: savedSession.provider ?? 'password_2fa',
+      });
       return;
     }
     const savedPat = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
@@ -385,6 +442,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     setActiveToken(null);
     setSession(null);
+    setSessionEmail(null);
+    setSessionProvider(null);
     setTokenInput('');
     setPasswordInput('');
     setTotpInput('');
@@ -887,6 +946,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   if (!session || !activeToken) {
     const passwordReady = authStatus?.passwordAuthConfigured === true;
     const totpAlreadyEnabled = authStatus?.totpEnabled === true;
+    const googleReady =
+      authStatus?.googleAuthConfigured === true && Boolean(authStatus.googleClientId);
 
     const copyManualSecret = async () => {
       if (!setup2fa?.manualSecret) return;
@@ -914,9 +975,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
               <div>
                 <h1 className="text-xl font-black text-white">Admin Squadre & Foto</h1>
                 <p className="text-xs text-slate-400">
-                  {passwordReady
-                    ? 'Accesso protetto con Password + 2FA Authenticator'
-                    : `${GITHUB_OWNER}/${GITHUB_REPO} · GitHub API (+ 2FA account)`}
+                  {googleReady && passwordReady
+                    ? 'Accesso rapido con Google o Password + 2FA Authenticator'
+                    : googleReady
+                      ? 'Accesso rapido con Google per gli admin autorizzati'
+                      : passwordReady
+                        ? 'Accesso protetto con Password + 2FA Authenticator'
+                        : `${GITHUB_OWNER}/${GITHUB_REPO} · GitHub API (+ 2FA account)`}
                 </p>
               </div>
             </div>
@@ -931,6 +996,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
           </div>
 
           {/* Prima configurazione 2FA (QR Code) */}
+          {!setup2fa && googleReady && authStatus?.googleClientId && (
+            <div className="mt-5 space-y-3">
+              <div className="rounded-2xl border border-slate-700/80 bg-slate-950/70 p-4 text-center">
+                <p className="text-xs font-extrabold text-slate-200">
+                  Accesso rapido con Google
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Per tutti i referenti LSDF con email autorizzata — nessuna password né app 2FA.
+                </p>
+                <div className="mt-3">
+                  <GoogleSignInButton
+                    clientId={authStatus.googleClientId}
+                    disabled={authLoading}
+                    onCredential={(cred) => void handleGoogleCredential(cred)}
+                    onError={(msg) => setAuthError(msg)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                <div className="h-px flex-1 bg-slate-800" />
+                <span>oppure</span>
+                <div className="h-px flex-1 bg-slate-800" />
+              </div>
+            </div>
+          )}
+
           {setup2fa ? (
             <form className="mt-5 space-y-4" onSubmit={(e) => void handleSetup2faSubmit(e)}>
               <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-center">
@@ -1283,7 +1375,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
               {authMode === 'session' && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
                   <ShieldCheck className="h-3 w-3" />
-                  2FA · 30g
+                  {sessionProvider === 'google' && sessionEmail
+                    ? `Google · ${sessionEmail}`
+                    : '2FA · 30g'}
                 </span>
               )}
             </div>
@@ -1320,6 +1414,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                   {inboxPendingCount}
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection('admins')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                adminSection === 'admins'
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              Admin
             </button>
           </div>
 
@@ -1491,7 +1597,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       )}
 
       {/* Main Layout */}
-      {adminSection === 'inbox' ? (
+      {adminSection === 'admins' ? (
+        <AllowedAdminsPanel token={activeToken} currentEmail={sessionEmail} />
+      ) : adminSection === 'inbox' ? (
         <InboxPanel
           githubToken={activeToken}
           teams={workingTeams}
