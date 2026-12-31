@@ -15,7 +15,14 @@ import type {
   PublicPlayerView,
 } from '../engine/types';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2 } from '../teams';
-import { clearHostedRoom, loadHostedRoom, saveHostedRoom, type HostedRoom } from './hostedRoom';
+import {
+  clearHostedRoom,
+  loadHostedRoom,
+  readSeat,
+  saveHostedRoom,
+  saveSeat,
+  type HostedRoom,
+} from './hostedRoom';
 import { setRoomInUrl } from './invite';
 import { PeerGameTransport, generateRoomCode, normalizeRoomCode } from './peerTransport';
 import type {
@@ -38,31 +45,10 @@ const newId = () => Math.random().toString(36).slice(2) + Date.now().toString(36
 const TAB_ID = newId();
 const ROOM_CHANNEL = 'pocket-ultimate-room';
 
-const GUEST_RETRY_MS = 4_000;
+const GUEST_RETRY_MS = 2_000;
 
-/** Guest: room and team of this tab, to survive a reload. */
-interface Seat {
-  code: string;
-  teamId: string;
-}
-const SEAT_KEY = 'pocket-ultimate-seat';
-
-function readSeat(): Seat | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(SEAT_KEY) ?? 'null') as Seat | null;
-  } catch {
-    return null;
-  }
-}
-
-function saveSeat(seat: Seat | null): void {
-  try {
-    if (seat) sessionStorage.setItem(SEAT_KEY, JSON.stringify(seat));
-    else sessionStorage.removeItem(SEAT_KEY);
-  } catch {
-    // Storage blocked: after a reload the team is simply asked again
-  }
-}
+const leftMessage = () =>
+  tr('L’avversario ha lasciato la partita.', 'Your opponent has left the match.');
 
 export function useGameController() {
   const [match, setMatch] = useState<ActiveMatch | null>(null);
@@ -92,8 +78,12 @@ export function useGameController() {
   const [guestReady, setGuestReady] = useState(false);
   /** Guest: the host has told who they are */
   const [hostKnown, setHostKnown] = useState(false);
-  /** Guest: no point in trying again (room taken, or moved to another tab) */
-  const [joinBlocked, setJoinBlocked] = useState(false);
+  /** Guest: why the room keeps us out. Only a taken seat is worth trying again. */
+  const [joinBlocked, setJoinBlocked] = useState<false | 'full' | 'closed'>(false);
+  /** Guest: the match had already started, there is a seat to go back to */
+  const [canRejoin, setCanRejoin] = useState(false);
+  /** The other player left on purpose */
+  const [opponentLeft, setOpponentLeft] = useState(false);
 
   matchRef.current = match;
   const startedRef = useRef(false);
@@ -114,6 +104,8 @@ export function useGameController() {
     setGuestReady(false);
     setHostKnown(false);
     setJoinBlocked(false);
+    setCanRejoin(false);
+    setOpponentLeft(false);
     setRoomInUrl(null);
   }, []);
 
@@ -234,7 +226,13 @@ export function useGameController() {
         },
         onGuestsWaiting: (count) => setGuestArrived(count > 0),
         getLobbyInfo: () =>
-          matchRef.current ? { type: 'LOBBY_INFO', config: matchRef.current.config } : null,
+          matchRef.current
+            ? {
+                type: 'LOBBY_INFO',
+                config: matchRef.current.config,
+                started: startedRef.current,
+              }
+            : null,
         onMessage: (msg: NetworkMessage) => {
           if (msg.type === 'JOIN') {
             const currentMatch = matchRef.current;
@@ -246,8 +244,12 @@ export function useGameController() {
             }
             const updatedConfig: LobbyConfig = {
               ...currentMatch.config,
-              teamIds: [currentMatch.config.teamIds[0], msg.teamId || DEFAULT_TEAM_P2.id],
+              // Coming back to a match: same teams as before
+              teamIds: startedRef.current
+                ? currentMatch.config.teamIds
+                : [currentMatch.config.teamIds[0], msg.teamId || DEFAULT_TEAM_P2.id],
             };
+            setOpponentLeft(false);
             const updatedMatch: ActiveMatch = { ...currentMatch, config: updatedConfig };
             setMatch(updatedMatch);
             matchRef.current = updatedMatch;
@@ -266,6 +268,9 @@ export function useGameController() {
           } else if (msg.type === 'ACTION') {
             if (msg.action.player !== 1) return;
             executeHostAction(msg.action);
+          } else if (msg.type === 'LEAVE') {
+            setOpponentLeft(true);
+            setConnError(leftMessage());
           } else if (msg.type === 'REQUEST_REMATCH') {
             const currentMatch = matchRef.current;
             if (!currentMatch) return;
@@ -359,30 +364,45 @@ export function useGameController() {
           } else if (msg.type === 'LOBBY_INFO') {
             setHostKnown(true);
             hostKnownRef.current = true;
+            setJoinBlocked(false);
+            setCanRejoin(msg.started === true);
             const teamId = guestTeamRef.current;
-            if (teamId && teamId === msg.config.teamIds[0] && !startedRef.current) {
+            if (teamId && teamId === msg.config.teamIds[0] && !startedRef.current && !msg.started) {
               guestTeamRef.current = null;
               setGuestReady(false);
             } else if (teamId) {
               transport.send({ type: 'JOIN', teamId });
             }
             setMatch((current) => current && { ...current, config: msg.config });
-          } else if (msg.type === 'ROOM_FULL' || msg.type === 'REPLACED') {
-            setJoinBlocked(true);
-            setConnError(
-              msg.type === 'ROOM_FULL'
-                ? tr('In questa stanza si sta già giocando.', 'A match is already being played in this room.')
-                : tr('La partita continua in un’altra scheda.', 'The match goes on in another tab.'),
-            );
+          } else if (msg.type === 'ROOM_FULL') {
+            // It may be our own old connection: the host notices in a few seconds
+            setJoinBlocked('full');
             transport.close();
             setConnStatus('error');
+            setConnError(
+              tr(
+                'In questa stanza si sta già giocando. Se eri tu, resta qui: ti ricollego da solo.',
+                'A match is already being played in this room. If it was you, stay here: you’ll be back in a moment.',
+              ),
+            );
+          } else if (msg.type === 'REPLACED' || msg.type === 'LEAVE') {
+            setJoinBlocked('closed');
+            setOpponentLeft(msg.type === 'LEAVE');
+            if (msg.type === 'LEAVE') saveSeat(null);
+            transport.close();
+            setConnStatus('error');
+            setConnError(
+              msg.type === 'LEAVE'
+                ? leftMessage()
+                : tr('La partita continua in un’altra scheda.', 'The match goes on in another tab.'),
+            );
           } else if (msg.type === 'ERROR') {
             setConnError(msg.message);
           }
         },
       });
 
-      // Same tab reloaded during the match: straight back to the table, same team
+      // Page reloaded or link opened again during the match: straight back to the table, same team
       const seat = readSeat();
       if (seat && seat.code === normalizeRoomCode(codeInput)) {
         guestTeamRef.current = seat.teamId;
@@ -446,7 +466,7 @@ export function useGameController() {
   // The host is often still in the chat app when the invite is opened: keep knocking
   const isGuest = match?.role === 'guest';
   useEffect(() => {
-    if (!isGuest || joinBlocked || (connStatus !== 'error' && connStatus !== 'disconnected')) return;
+    if (!isGuest || joinBlocked === 'closed' || (connStatus !== 'error' && connStatus !== 'disconnected')) return;
     const timer = window.setTimeout(() => {
       const transport = transportRef.current;
       if (transport?.roomCode) transport.joinRoom(transport.roomCode);
@@ -463,17 +483,30 @@ export function useGameController() {
     transport.joinRoom(transport.roomCode);
   }, []);
 
-  // Phones suspend background tabs and drop WebRTC: recover when the player comes back.
+  // No reason to wait for the next attempt when the player or the network comes back
   useEffect(() => {
-    if (!onlineStarted || joinBlocked) return;
-    const onVisible = () => {
+    if (!isGuest || joinBlocked === 'closed') return;
+    const onBack = () => {
       if (document.visibilityState !== 'visible') return;
-      const status = transportRef.current?.status;
-      if (status === 'disconnected' || status === 'error') reconnect();
+      // An attempt started without network would only time out: begin a new one
+      if (transportRef.current?.status !== 'connected') reconnect();
     };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [onlineStarted, joinBlocked, reconnect]);
+    document.addEventListener('visibilitychange', onBack);
+    window.addEventListener('online', onBack);
+    return () => {
+      document.removeEventListener('visibilitychange', onBack);
+      window.removeEventListener('online', onBack);
+    };
+  }, [isGuest, joinBlocked, reconnect]);
+
+  // A finished match is not one to go back to
+  const guestPhase = guestView?.phase;
+  useEffect(() => {
+    if (!isGuest || !roomCode || !guestPhase) return;
+    const teamId = guestTeamRef.current;
+    if (guestPhase === 'GAME_OVER') saveSeat(null);
+    else if (teamId) saveSeat({ code: roomCode, teamId });
+  }, [isGuest, roomCode, guestPhase]);
 
   const dispatchAction = useCallback(
     (action: PlayerAction) => {
@@ -519,6 +552,7 @@ export function useGameController() {
   const leaveMatch = useCallback(() => {
     if (matchRef.current?.mode === 'online' && matchRef.current.role === 'host') clearHostedRoom();
     saveSeat(null);
+    transportRef.current?.leave();
     cleanupTransport();
     setMatch(null);
     commitHostState(null);
@@ -565,7 +599,9 @@ export function useGameController() {
     guestArrived,
     guestReady,
     hostKnown,
-    joinBlocked,
+    joinBlocked: joinBlocked !== false,
+    canRejoin,
+    opponentLeft,
     createOnlineRoom,
     joinOnlineRoom,
     openRoomLink,

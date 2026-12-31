@@ -26,6 +26,8 @@ interface OnlineRoomProps {
   guestReady: boolean;
   hostKnown: boolean;
   blocked: boolean;
+  /** The match is already on: only the seat has to be taken back */
+  canRejoin: boolean;
   onConfirmTeam: (teamId: string) => void;
   onChangeHostTeam: (teamId: string) => void;
   onLeave: () => void;
@@ -207,6 +209,7 @@ const GuestRoom: React.FC<OnlineRoomProps> = ({
   guestReady,
   hostKnown,
   blocked,
+  canRejoin,
   onConfirmTeam,
   onLeave,
 }) => {
@@ -236,6 +239,30 @@ const GuestRoom: React.FC<OnlineRoomProps> = ({
         <p role="alert" className="rounded-xl bg-rose-500/15 p-3 text-sm font-semibold text-rose-200">
           {error}
         </p>
+        <LeaveButton onLeave={onLeave} />
+      </div>
+    );
+  }
+
+  if (canRejoin) {
+    return (
+      <div className="pt-4 text-center">
+        <h1 className="text-xl font-black text-white">
+          {tr('La partita è ancora in corso!', 'The match is still on!')}
+        </h1>
+        <p className="mt-1 text-sm text-slate-300">
+          {tr(
+            `Riprendi da dove eravate, contro ${hostTeam.name}.`,
+            `Pick up where you left off, against ${hostTeam.name}.`,
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={() => onConfirmTeam(config.teamIds[1])}
+          className="mt-4 h-14 w-full rounded-xl bg-amber-400 text-lg font-black text-slate-950 hover:bg-amber-300"
+        >
+          {tr('Rientra nella partita', 'Rejoin the match')}
+        </button>
         <LeaveButton onLeave={onLeave} />
       </div>
     );

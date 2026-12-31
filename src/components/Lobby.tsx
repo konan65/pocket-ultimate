@@ -7,6 +7,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { GameMode } from '../network/types';
+import { clearHostedRoom, getUnfinishedMatch, saveSeat } from '../network/hostedRoom';
 import { LanguageSwitch } from './LanguageSwitch';
 import { TeamSelect } from './TeamSelect';
 import { TutorialInvite } from '../tutorial/TutorialInvite';
@@ -25,6 +26,7 @@ interface LobbyProps {
   onOpenRules: () => void;
   tutorialSeen: boolean;
   onOpenTutorial: () => void;
+  onResumeOnline: (roomCode: string) => void;
 }
 
 const SCORE_OPTIONS = [5, 7, 11, 15];
@@ -38,6 +40,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   onOpenRules,
   tutorialSeen,
   onOpenTutorial,
+  onResumeOnline,
 }) => {
   const { teams } = useTeams();
   const [mode, setMode] = useState<GameMode>('cpu');
@@ -63,6 +66,8 @@ export const Lobby: React.FC<LobbyProps> = ({
     const other = teams.find((t) => t.id !== team1Id);
     if (other) setTeam2Id(other.id);
   }, [mode, teams, team1Id, team2Id]);
+
+  const [unfinished, setUnfinished] = useState(getUnfinishedMatch);
 
   return (
     <div className="px-3 py-4 sm:px-4 sm:py-10">
@@ -106,6 +111,32 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
             </div>
           </div>
+
+          {unfinished && (
+            <div className="mt-4 rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 p-3 text-center sm:mt-5">
+              <p className="text-sm font-bold text-white">
+                {tr('Hai una partita online in sospeso.', 'You have an unfinished online match.')}
+              </p>
+              <button
+                type="button"
+                onClick={() => onResumeOnline(unfinished)}
+                className="mt-2 h-12 w-full rounded-xl bg-emerald-400 text-base font-black text-slate-950 hover:bg-emerald-300"
+              >
+                {tr('Riprendi la partita', 'Resume the match')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearHostedRoom();
+                  saveSeat(null);
+                  setUnfinished(null);
+                }}
+                className="mt-1 h-9 text-xs font-semibold text-slate-300 hover:text-white"
+              >
+                {tr('No, lasciala perdere', 'No, forget it')}
+              </button>
+            </div>
+          )}
 
           {/* Mode selector */}
           <div

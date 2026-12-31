@@ -16,7 +16,8 @@ export interface LobbyConfig {
 }
 
 export type HostToGuestMessage =
-  | { type: 'LOBBY_INFO'; config: LobbyConfig }
+  /** `started`: a match is waiting for its guest, who only has to sit down again */
+  | { type: 'LOBBY_INFO'; config: LobbyConfig; started?: boolean }
   | { type: 'SYNC_STATE'; view: PublicPlayerView; config: LobbyConfig }
   | { type: 'REMATCH'; view: PublicPlayerView; config: LobbyConfig }
   /** Someone else is already playing in this room */
@@ -30,7 +31,10 @@ export type GuestToHostMessage =
   | { type: 'ACTION'; action: PlayerAction }
   | { type: 'REQUEST_REMATCH' };
 
-export type NetworkMessage = HostToGuestMessage | GuestToHostMessage;
+/** Both ways: "I'm still here", and "I'm leaving on purpose" */
+export type LinkMessage = { type: 'PING' } | { type: 'LEAVE' };
+
+export type NetworkMessage = HostToGuestMessage | GuestToHostMessage | LinkMessage;
 
 export interface GameTransport {
   readonly status: ConnectionStatus;

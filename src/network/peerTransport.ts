@@ -4,8 +4,19 @@ import type { ConnectionStatus, GameTransport, NetworkMessage } from './types';
 
 const ROOM_PREFIX = 'pocket-ultimate-room-';
 
-const CONNECT_TIMEOUT_MS = 15_000;
+const CONNECT_TIMEOUT_MS = 10_000;
 const SIGNALING_RETRY_MS = 3_000;
+
+/**
+ * A phone that changes network or goes to sleep kills the link without telling anyone, and
+ * WebRTC can take minutes to admit it. Both sides say they are there; silence means lost.
+ */
+const PING_MS = 2_000;
+const SILENCE_MS = 7_000;
+/** After waking up, the other side gets this long to answer. */
+const WAKE_GRACE_MS = 3_500;
+/** While the guest is missing, the host makes sure that the room can really be found. */
+const ROOM_REFRESH_MS = 15_000;
 const GUEST_ID_KEY = 'pocket-ultimate-guest-id';
 
 /** Errors of the signaling server only: an already open match can go on without it. */
@@ -78,19 +89,101 @@ export class PeerGameTransport implements GameTransport {
   private waitingGuests = new Set<DataConnection>();
   private connectTimer: number | undefined;
   private retryTimer: number | undefined;
+  private pulseTimer: number | undefined;
+  private lastPulse = 0;
+  private lastHeard = 0;
+  private lastRefresh = 0;
+  /** Older versions of the page don't ping: their silence means nothing */
+  private otherPings = false;
+  private knocking = 0;
+  private roomOpened = false;
+  private hostToken: string | undefined;
 
   constructor(callbacks: PeerTransportCallbacks) {
     this.callbacks = callbacks;
   }
 
-  /** Back from the chat app where the invite was sent: phones drop the room meanwhile. */
-  private onVisible = () => {
-    const { peer } = this;
-    if (document.visibilityState === 'visible' && peer?.disconnected && !peer.destroyed) {
-      window.clearTimeout(this.retryTimer);
-      peer.reconnect();
+  private startPulse(): void {
+    window.clearInterval(this.pulseTimer);
+    this.lastPulse = Date.now();
+    this.pulseTimer = window.setInterval(this.pulse, PING_MS);
+    document.addEventListener('visibilitychange', this.onWake);
+    window.addEventListener('online', this.onWake);
+    window.addEventListener('pageshow', this.onWake);
+  }
+
+  private stopPulse(): void {
+    window.clearInterval(this.pulseTimer);
+    document.removeEventListener('visibilitychange', this.onWake);
+    window.removeEventListener('online', this.onWake);
+    window.removeEventListener('pageshow', this.onWake);
+  }
+
+  private heard(message: NetworkMessage): boolean {
+    this.lastHeard = Date.now();
+    if (message.type !== 'PING') return false;
+    this.otherPings = true;
+    // The line was only slow, not dead
+    if (this._status === 'disconnected' && this.conn?.open) this.setStatus('connected');
+    return true;
+  }
+
+  private pulse = () => {
+    const now = Date.now();
+    const asleep = now - this.lastPulse > PING_MS * 2.5;
+    this.lastPulse = now;
+    if (asleep) {
+      this.wake();
+      return;
+    }
+    if (this.conn?.open) this.conn.send({ type: 'PING' } satisfies NetworkMessage);
+    if (this._status === 'connected' && this.otherPings && now - this.lastHeard > SILENCE_MS) {
+      this.setStatus('disconnected', tr('L’avversario non risponde.', 'Your opponent isn’t answering.'));
+      this.refreshRoom();
+    } else if (this.isHost && this._status !== 'connected' && now - this.lastRefresh > ROOM_REFRESH_MS) {
+      this.refreshRoom();
     }
   };
+
+  private onWake = (event: Event) => {
+    if (event.type === 'visibilitychange' && document.visibilityState !== 'visible') return;
+    this.wake(event.type === 'online');
+  };
+
+  /** The page was asleep, or the network changed: nothing that was open can be trusted. */
+  private wake(networkChanged = false): void {
+    const now = Date.now();
+    this.lastPulse = now;
+    // Ask, and cut the wait short: the answer normally takes an instant
+    this.lastHeard = Math.min(Math.max(this.lastHeard, now - SILENCE_MS + WAKE_GRACE_MS), now);
+    if (this.conn?.open) this.conn.send({ type: 'PING' } satisfies NetworkMessage);
+    if (this._status !== 'connected' || networkChanged) this.refreshRoom();
+  }
+
+  private get isHost(): boolean {
+    return this.hostToken !== undefined;
+  }
+
+  /**
+   * Host only: signs in again to the signaling server. Its socket can be dead while still
+   * looking open, and then nobody finds the room. A match in progress is not affected.
+   */
+  private refreshRoom(): void {
+    const { peer } = this;
+    if (!this.isHost || !peer || peer.destroyed || this.knocking > 0) return;
+    // Signing in right now: give it time, but not for ever
+    if (!peer.open && !peer.disconnected && Date.now() - this.lastRefresh < CONNECT_TIMEOUT_MS) return;
+    this.lastRefresh = Date.now();
+    if (!this.roomOpened) {
+      peer.destroy();
+      if (this._roomCode) this.openRoom(this._roomCode);
+      return;
+    }
+    window.clearTimeout(this.retryTimer);
+    if (!peer.disconnected) peer.disconnect();
+    window.clearTimeout(this.retryTimer);
+    peer.reconnect();
+  }
 
   get status(): ConnectionStatus {
     return this._status;
@@ -117,23 +210,40 @@ export class PeerGameTransport implements GameTransport {
     this._roomCode = code;
     this.setStatus('connecting');
 
-    const peer = token ? new Peer(toPeerId(code), { token }) : new Peer(toPeerId(code));
-    this.peer = peer;
+    this.hostToken = token ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
+    this.startPulse();
+    this.openRoom(code);
+    return code;
+  }
 
-    document.addEventListener('visibilitychange', this.onVisible);
+  private openRoom(code: string): void {
+    const peer = new Peer(toPeerId(code), { token: this.hostToken });
+    this.peer = peer;
+    this.lastRefresh = Date.now();
+    this.roomOpened = false;
 
     let opened = false;
     peer.on('open', () => {
       // Also fires after a signaling reconnect: don't disturb a running match
-      if (!opened) this.setStatus('waiting_guest');
+      if (!opened && !this.conn?.open) this.setStatus('waiting_guest');
       opened = true;
+      this.roomOpened = true;
     });
 
     peer.on('connection', (conn) => this.receiveGuest(conn));
 
     peer.on('error', (err) => {
       if (this.conn?.open || (opened && SIGNALING_ERRORS.has(err.type))) return;
+      if (this.peer !== peer) return;
       this.setStatus('error', describePeerError(err, code));
+      // E.g. reloaded with no network: keep trying, the room and the match are still ours
+      if (err.type === 'browser-incompatible') return;
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = window.setTimeout(() => {
+        if (this.peer !== peer) return;
+        peer.destroy();
+        this.openRoom(code);
+      }, SIGNALING_RETRY_MS);
     });
 
     // Keep the room reachable, so that a dropped guest can find it again
@@ -144,15 +254,14 @@ export class PeerGameTransport implements GameTransport {
         if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect();
       }, SIGNALING_RETRY_MS);
     });
-
-    return code;
   }
 
   /** Guests wait here while they pick a team: the first one who joins gets the seat. */
   private receiveGuest(conn: DataConnection): void {
     const guestId = (conn.metadata as { guestId?: string } | undefined)?.guestId ?? null;
+    // A guest who went silent has left the seat free, even to the same person elsewhere
     const isTaken = () =>
-      this.conn !== conn && !!this.conn?.open && (guestId === null || guestId !== this.guestId);
+      this.conn !== conn && !!this.conn?.open && this._status === 'connected' && (guestId === null || guestId !== this.guestId);
     const turnAway = (type: 'ROOM_FULL' | 'REPLACED', target: DataConnection) => {
       if (target.open) target.send({ type } satisfies NetworkMessage);
       // Leave the message the time to get there
@@ -164,7 +273,17 @@ export class PeerGameTransport implements GameTransport {
       this.callbacks.onGuestsWaiting?.(this.waitingGuests.size);
     };
 
+    // While somebody is coming in, the signaling line must stay as it is
+    this.knocking += 1;
+    let knocked = false;
+    const stopKnocking = () => {
+      if (!knocked) this.knocking -= 1;
+      knocked = true;
+    };
+    window.setTimeout(stopKnocking, CONNECT_TIMEOUT_MS);
+
     conn.on('open', () => {
+      stopKnocking();
       if (isTaken()) {
         turnAway('ROOM_FULL', conn);
         return;
@@ -188,10 +307,12 @@ export class PeerGameTransport implements GameTransport {
         this.conn = conn;
         this.guestId = guestId;
         setWaiting(false);
+        this.otherPings = false;
         if (previous) turnAway('REPLACED', previous);
+        this.lastHeard = Date.now();
         this.setStatus('connected');
       }
-      this.callbacks.onMessage(message);
+      if (!this.heard(message)) this.callbacks.onMessage(message);
     });
 
     conn.on('close', () => {
@@ -217,6 +338,7 @@ export class PeerGameTransport implements GameTransport {
     }
 
     this._roomCode = code;
+    this.startPulse();
     this.setStatus('connecting');
 
     const peer = new Peer();
@@ -249,13 +371,15 @@ export class PeerGameTransport implements GameTransport {
     conn.on('open', () => {
       if (this.conn !== conn) return;
       window.clearTimeout(this.connectTimer);
+      this.lastHeard = Date.now();
       this.setStatus('connected');
     });
 
     conn.on('data', (data) => {
       if (this.conn !== conn) return;
       if (data && typeof data === 'object' && 'type' in data) {
-        this.callbacks.onMessage(data as NetworkMessage);
+        const message = data as NetworkMessage;
+        if (!this.heard(message)) this.callbacks.onMessage(message);
       }
     });
 
@@ -276,10 +400,31 @@ export class PeerGameTransport implements GameTransport {
     }
   }
 
+  /** On purpose: the other side is told, so that it doesn't wait for nothing. */
+  leave(): void {
+    const { conn, peer } = this;
+    if (!conn?.open) {
+      this.close();
+      return;
+    }
+    conn.send({ type: 'LEAVE' } satisfies NetworkMessage);
+    // Detached at once; closed as soon as the message has had the time to go
+    this.conn = null;
+    this.peer = null;
+    this.close();
+    window.setTimeout(() => {
+      conn.close();
+      peer?.destroy();
+    }, 400);
+  }
+
   close(): void {
     window.clearTimeout(this.connectTimer);
     window.clearTimeout(this.retryTimer);
-    document.removeEventListener('visibilitychange', this.onVisible);
+    this.stopPulse();
+    this.hostToken = undefined;
+    this.otherPings = false;
+    this.knocking = 0;
     // Detach first: 'close' events of a connection we drop on purpose must be ignored
     const { conn, peer } = this;
     this.conn = null;

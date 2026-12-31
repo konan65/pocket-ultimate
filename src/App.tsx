@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
+import { useWakeLock } from './useWakeLock';
 import { useDiceReveal } from './diceReveal';
 import { getActingPlayer } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
@@ -92,6 +93,8 @@ export const App: React.FC = () => {
     guestReady,
     hostKnown,
     joinBlocked,
+    canRejoin,
+    opponentLeft,
     dispatchAction,
     requestRematch,
     leaveMatch,
@@ -106,6 +109,8 @@ export const App: React.FC = () => {
     const code = getRoomFromUrl();
     if (code && !isAdminRouteActive() && !isSubmitRouteActive()) openRoomLinkRef.current(code);
   }, []);
+
+  useWakeLock(match?.mode === 'online');
 
   // Text, sounds and table wait for the die to stop
   const latest = useMemo(() => latestView && { view: latestView }, [latestView]);
@@ -250,6 +255,7 @@ export const App: React.FC = () => {
               guestReady={guestReady}
               hostKnown={hostKnown}
               blocked={joinBlocked}
+              canRejoin={canRejoin}
               onConfirmTeam={confirmGuestTeam}
               onChangeHostTeam={changeHostTeam}
               onLeave={leaveMatch}
@@ -263,6 +269,7 @@ export const App: React.FC = () => {
               onStartCpu={(limit, teamIds) => startLocalOrCpuGame('cpu', limit, teamIds)}
               onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
               onCreateOnline={createOnlineRoom}
+              onResumeOnline={openRoomLink}
               onJoinOnline={joinOnlineRoom}
               onOpenRules={() => setRulesOpen(true)}
             />
@@ -335,11 +342,12 @@ export const App: React.FC = () => {
       {offline && !confirmLeave && (
         <ConnectionLostDialog
           isGuest={match.role === 'guest'}
-          connecting={connStatus === 'connecting'}
-          error={connError}
+          opponentLeft={opponentLeft}
+          replaced={joinBlocked && !opponentLeft && match.role === 'guest' ? connError : null}
           roomCode={roomCode}
           onReconnect={reconnect}
           onLeave={requestLeave}
+          onClose={leaveToLobby}
         />
       )}
       {confirmLeave && (
