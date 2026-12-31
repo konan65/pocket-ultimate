@@ -105,7 +105,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     prompt =
       view.phase === 'PULL_6_CHOICE'
         ? tr(
-            'Pull da 6! L’avversario sceglie: Trap (puoi giocare solo un Break) o Ricezione (devi fare 3 o più per prendere il disco).',
+            'Pull da 6! L’avversario sceglie: Trap (puoi giocare solo un Buco) o Ricezione (devi fare 3 o più per prendere il disco).',
             'A 6 on the pull! Your opponent chooses: Trap (you can only play a Break) or Catch test (you need 3 or more to catch the disc).',
           )
         : view.phase === 'PULL_6_CATCH_ROLL'
@@ -175,14 +175,14 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         break;
       case 'OFFENSE_PLAY': {
         prompt = view.trapped
-          ? tr('Sei in Sideline Trap: puoi giocare solo una carta Break.', 'You’re in a Sideline Trap: you can only play a Break card.')
+          ? tr('Sei in Sideline Trap: puoi giocare solo una carta Buco.', 'You’re in a Sideline Trap: you can only play a Break card.')
           : view.freeThrowActive
             ? tr('Free Throw: solo Layout D o Travel possono fermarti (Huck esclusi).', 'Free Throw: only Layout D or Travel can stop you (Hucks excluded).')
             : tr(`Un ${tap} per leggere la carta, due per giocarla.`, `One ${tap} to read a card, two to play it.`);
         controls = playButton ?? (
           <div className={IDLE}>
             {selected?.deck === 'offense'
-              ? tr('Serve una carta Break', 'You need a Break card')
+              ? tr('Serve una carta Buco', 'You need a Break card')
               : selected
                 ? tr('Ora serve una carta attacco', 'Now you need an offense card')
                 : tr('Tocca a te: scegli un lancio', 'Your turn: pick a throw')}

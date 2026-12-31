@@ -337,14 +337,14 @@ function resolveTrapState(inputState: GameState): GameState {
       phase: 'OFFENSE_PLAY',
       lastResolution: {
         title: text('Stall sulla Sideline Trap!', 'Stall on the Sideline Trap!'),
-        detail: text(`Squadra ${oldAttacker + 1} non ha carte Break: turnover! Squadra ${newAttacker + 1} riparte intrappolata nella ${zoneLabelForAttacker(toRelZone(nextZone, newAttacker)).it}.`, `Team ${oldAttacker + 1} has no Break cards: turnover! Team ${newAttacker + 1} starts trapped in ${zoneLabelForAttacker(toRelZone(nextZone, newAttacker)).en}.`),
+        detail: text(`Squadra ${oldAttacker + 1} non ha carte Buco: turnover! Squadra ${newAttacker + 1} riparte intrappolata nella ${zoneLabelForAttacker(toRelZone(nextZone, newAttacker)).it}.`, `Team ${oldAttacker + 1} has no Break cards: turnover! Team ${newAttacker + 1} starts trapped in ${zoneLabelForAttacker(toRelZone(nextZone, newAttacker)).en}.`),
         outcome: 'turnover',
       },
     };
     state = appendLog(
       state,
       'turnover',
-      text(`Stall su Sideline Trap: Squadra ${oldAttacker + 1} senza Break → turnover (Squadra ${newAttacker + 1} intrappolata).`, `Stall on Sideline Trap: Team ${oldAttacker + 1} has no Break → turnover (Team ${newAttacker + 1} trapped).`),
+      text(`Stall su Sideline Trap: Squadra ${oldAttacker + 1} senza Buco → turnover (Squadra ${newAttacker + 1} intrappolata).`, `Stall on Sideline Trap: Team ${oldAttacker + 1} has no Break → turnover (Team ${newAttacker + 1} trapped).`),
     );
 
     // Check if the new attacker ALSO has no break-mark card -> Second Stall
@@ -371,7 +371,7 @@ function resolveTrapState(inputState: GameState): GameState {
     phase: 'OFFENSE_PLAY',
     lastResolution: {
       title: text('Doppio Stall — Reset al centro', 'Double stall — back to the middle'),
-      detail: text(`Anche Squadra ${newDefender + 1} non ha carte Break! Il disco torna al centro alla Squadra ${firstOffensePlayer + 1} una zona indietro (${zoneLabelForAttacker(backedRelZone).it}).`, `Team ${newDefender + 1} has no Break cards either! The disc goes back to Team ${firstOffensePlayer + 1} in the middle, one zone back (${zoneLabelForAttacker(backedRelZone).en}).`),
+      detail: text(`Anche Squadra ${newDefender + 1} non ha carte Buco! Il disco torna al centro alla Squadra ${firstOffensePlayer + 1} una zona indietro (${zoneLabelForAttacker(backedRelZone).it}).`, `Team ${newDefender + 1} has no Break cards either! The disc goes back to Team ${firstOffensePlayer + 1} in the middle, one zone back (${zoneLabelForAttacker(backedRelZone).en}).`),
       outcome: 'turnover',
     },
   };
@@ -791,7 +791,7 @@ export function applyAction(
           phase: 'OFFENSE_PLAY',
           lastResolution: {
             title: text('Trap sul Pull!', 'Trap on the pull!'),
-            detail: text(`Squadra ${inputState.attacker + 1} parte dalla propria End Zone e può giocare solo una carta Break.`, `Team ${inputState.attacker + 1} starts in its own end zone and can only play a Break card.`),
+            detail: text(`Squadra ${inputState.attacker + 1} parte dalla propria End Zone e può giocare solo una carta Buco.`, `Team ${inputState.attacker + 1} starts in its own end zone and can only play a Break card.`),
             outcome: 'pull',
             roll: 6,
           },
@@ -898,7 +898,7 @@ export function applyAction(
       const card = hand[cardIndex];
       const def = OFFENSE_CARDS[card.typeId];
       if (!isOffenseCardPlayable(card.typeId, inputState.trapped)) {
-        throw new Error(tr('Sei in Sideline Trap: puoi giocare solo una carta Break!', 'You’re in a Sideline Trap: you can only play a Break card!'));
+        throw new Error(tr('Sei in Sideline Trap: puoi giocare solo una carta Buco!', 'You’re in a Sideline Trap: you can only play a Break card!'));
       }
 
       let remainingHand = hand.filter((c) => c.uid !== card.uid);

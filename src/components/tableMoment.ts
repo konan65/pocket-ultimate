@@ -1,5 +1,5 @@
 import { tr } from '../i18n';
-import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
+import { getCardName } from '../engine/cards';
 import type { PublicPlayerView } from '../engine/types';
 import { withTeamNames, type TeamPair } from './gameText';
 
@@ -19,8 +19,8 @@ export function describeMoment(view: PublicPlayerView, teams: TeamPair): TableMo
 
   const mine = view.attacker === view.myIndex;
   const attacker = withTeamNames(`Squadra ${view.attacker + 1}`, teams);
-  const offense = last.offenseCard && OFFENSE_CARDS[last.offenseCard].name;
-  const defense = last.defenseCard && DEFENSE_CARDS[last.defenseCard].name;
+  const offense = last.offenseCard && getCardName(last.offenseCard);
+  const defense = last.defenseCard && getCardName(last.defenseCard);
 
   if (last.outcome === 'cancelled') {
     return {
@@ -41,7 +41,7 @@ export function describeMoment(view: PublicPlayerView, teams: TeamPair): TableMo
         effect: mine
           ? tr('Il disco torna a te', 'You get the disc back')
           : tr(`Il disco torna a ${attacker}`, `${attacker} gets the disc back`),
-        reason: tr('Nessuno dei due ha una carta Break', 'Neither player has a Break card'),
+        reason: tr('Nessuno dei due ha una carta Buco', 'Neither player has a Break card'),
         good: mine,
       };
     }
@@ -50,7 +50,7 @@ export function describeMoment(view: PublicPlayerView, teams: TeamPair): TableMo
     if (!offense) {
       reason = roll
         ? tr('Il Pull è caduto', 'The pull was dropped')
-        : tr('Bloccati nella Trap senza una carta Break', 'Stuck in the Trap with no Break card');
+        : tr('Bloccati nella Trap senza una carta Buco', 'Stuck in the Trap with no Break card');
     } else if (last.defenseCard === 'layout_d') {
       reason = tr(`${defense} ha intercettato ${offense}`, `${defense} intercepted ${offense}`);
     } else if (!roll) {
@@ -72,7 +72,7 @@ export function describeMoment(view: PublicPlayerView, teams: TeamPair): TableMo
       title: 'Turnover!',
       effect: mine
         ? view.trapped
-          ? tr('Il disco è tuo, ma serve un Break!', 'It’s your disc, but you need a Break!')
+          ? tr('Il disco è tuo, ma serve un Buco!', 'It’s your disc, but you need a Break!')
           : tr('Il disco è tuo: ora attacchi!', 'It’s your disc: you’re on offense!')
         : tr(`Il disco passa a ${attacker}: ora difendi`, `${attacker} gets the disc: you’re on defense`),
       reason,
@@ -82,10 +82,10 @@ export function describeMoment(view: PublicPlayerView, teams: TeamPair): TableMo
 
   if (view.trapped && (last.outcome === 'complete' || last.outcome === 'pull')) {
     return {
-      title: 'Sideline Trap!',
+      title: tr('Trappato linea!', 'Sideline Trap!'),
       effect: mine
-        ? tr('Puoi giocare solo una carta Break', 'You can only play a Break card')
-        : tr(`${attacker} può giocare solo una carta Break`, `${attacker} can only play a Break card`),
+        ? tr('Puoi giocare solo una carta Buco', 'You can only play a Break card')
+        : tr(`${attacker} può giocare solo una carta Buco`, `${attacker} can only play a Break card`),
       reason: offense
         ? tr(`${offense} arriva, ma la difesa lo intrappola`, `${offense} gets there, but the defense traps it`)
         : tr('Dopo il Pull perfetto', 'After the perfect pull'),

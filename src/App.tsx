@@ -85,7 +85,6 @@ export const App: React.FC = () => {
     unlockHotseat,
     startLocalOrCpuGame,
     createOnlineRoom,
-    joinOnlineRoom,
     openRoomLink,
     confirmGuestTeam,
     changeHostTeam,
@@ -270,7 +269,7 @@ export const App: React.FC = () => {
               onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
               onCreateOnline={createOnlineRoom}
               onResumeOnline={openRoomLink}
-              onJoinOnline={joinOnlineRoom}
+              onJoinOnline={openRoomLink}
               onOpenRules={() => setRulesOpen(true)}
             />
           )}

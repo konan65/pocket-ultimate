@@ -334,8 +334,8 @@ const GuestRoom: React.FC<OnlineRoomProps> = ({
         <p aria-live="polite" className="mt-3 text-center text-sm text-slate-300">
           {failedOnce
             ? tr(
-                `Chi ti ha invitato non è sulla pagina del gioco (stanza ${roomCode}). Tieni aperta questa pagina: appena torna, la partita parte da sola.`,
-                `Whoever invited you isn’t on the game page (room ${roomCode}). Keep this page open: the match starts by itself as soon as they’re back.`,
+                `Chi ti ha invitato non è sulla pagina del gioco (stanza ${roomCode}). Tieni aperta questa pagina: appena torna, la partita parte da sola. Se la stanza l’hai creata tu, riaprila dal browser in cui l’hai creata.`,
+                `Whoever invited you isn’t on the game page (room ${roomCode}). Keep this page open: the match starts by itself as soon as they’re back. If you created this room, open it in the browser you created it with.`,
               )
             : tr('Mi collego alla stanza...', 'Connecting to the room...')}
         </p>

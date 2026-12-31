@@ -191,10 +191,10 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
             </li>
             <li>
               <strong className="text-amber-300">Sideline Trap:</strong>{' '}
-              {tr('sei intrappolato, puoi giocare solo carte Break.', 'you’re trapped and can only play Break cards.')}
+              {tr('sei intrappolato, puoi giocare solo carte Buco.', 'you’re trapped and can only play Break cards.')}
             </li>
             <li>
-              <strong className="text-amber-300">{tr('Break completato:', 'Completed Break:')}</strong>{' '}
+              <strong className="text-amber-300">{tr('Buco completato:', 'Completed Break:')}</strong>{' '}
               {tr('il lancio dopo è un Free Throw, quasi impossibile da fermare.', 'your next throw is a Free Throw, almost impossible to stop.')}
             </li>
           </ul>

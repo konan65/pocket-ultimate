@@ -21,7 +21,7 @@ it('says who has the disc after a turnover, and why', () => {
   expect(describeMoment(view(stopped), teams)).toMatchObject({
     title: 'Turnover!',
     effect: 'Il disco è tuo: ora attacchi!',
-    reason: 'Blade D ha fermato Blade: dado 3, serviva 5',
+    reason: 'D sulla lama ha fermato Lama: dado 3, serviva 5',
     good: true,
   });
   expect(describeMoment(view(stopped, { myIndex: 1 }), teams)).toMatchObject({
@@ -34,7 +34,7 @@ it('tells a cancelled throw from a turnover, and stays quiet otherwise', () => {
   const cancelled = { outcome: 'cancelled', offenseCard: 'huck', defenseCard: 'travel' };
   expect(describeMoment(view(cancelled, { myIndex: 1 }), teams)).toMatchObject({
     effect: 'Rimini deve giocare un’altra carta',
-    reason: 'Travel ha annullato Huck',
+    reason: 'Travel ha annullato Sparone',
     good: true,
   });
   expect(describeMoment(view({ outcome: 'complete', offenseCard: 'blade' }), teams)).toBeNull();
@@ -43,13 +43,13 @@ it('tells a cancelled throw from a turnover, and stays quiet otherwise', () => {
 it('tells what a throw can lead to, for both players', () => {
   const huck = view({}, { discZone: 1, attacker: 0, pendingNeededRoll: null });
   expect(describeThrow(huck, 'huck')).toMatchObject({
-    title: 'Huck: dritto in meta!',
+    title: 'Sparone: dritto in meta!',
     needs: 'Fai meta con 4 o più al dado',
   });
   expect(describeThrow({ ...huck, myIndex: 1 }, 'huck').needs).toBe('Segnano con 4 o più al dado');
   expect(describeThrow(huck, 'backhand')).toMatchObject({
-    title: 'Backhand: avanzi di una zona',
+    title: 'Rovescio: avanzi di una zona',
     miss: null,
   });
-  expect(describeThrow({ ...huck, discZone: 2 }, 'blade').title).toBe('Blade: puoi segnare!');
+  expect(describeThrow({ ...huck, discZone: 2 }, 'blade').title).toBe('Lama: puoi segnare!');
 });

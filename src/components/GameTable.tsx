@@ -190,7 +190,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               </span>
               {view.trapped ? (
                 <span className="shrink-0 rounded-full bg-rose-500/30 px-2 py-0.5 font-bold text-rose-100">
-                  {tr('Sideline Trap: solo Break', 'Sideline Trap: Break only')}
+                  {tr('Sideline Trap: solo Buco', 'Sideline Trap: Break only')}
                 </span>
               ) : view.freeThrowActive || view.isFreeThrowClash ? (
                 <span className="shrink-0 rounded-full bg-amber-500/30 px-2 py-0.5 font-bold text-amber-100">

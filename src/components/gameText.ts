@@ -52,12 +52,12 @@ export function getPlayAction(view: PublicPlayerView, selected: SelectedCard): P
 
 const DEFENSE_SUMMARY: Partial<Record<DefenseCardId, { label: Text; text: Text }>> = {
   travel: { label: text('Annulla', 'Cancel'), text: text('Annulla qualsiasi lancio, anche un Free Throw.', 'Cancels any throw, even a Free Throw.') },
-  reset: { label: text('Annulla', 'Cancel'), text: text('Annulla il lancio. Non funziona contro Break e Huck.', 'Cancels the throw. Doesn’t work on Breaks and Hucks.') },
+  reset: { label: text('Annulla', 'Cancel'), text: text('Annulla il lancio. Non funziona contro Buco e Sparone.', 'Cancels the throw. Doesn’t work on Breaks and Hucks.') },
   stall_out: { label: text('Turnover', 'Turnover'), text: text('Il disco diventa tuo dove si trova. Non vale sui Free Throw.', 'You get the disc where it is. Doesn’t work on Free Throws.') },
   layout_d: { label: text('Intercetta', 'Intercept'), text: text('Prendi il disco dove sarebbe arrivato, anche su Free Throw.', 'You catch the disc where it would have landed, even on a Free Throw.') },
   sideline_trap: {
     label: text('Intrappola', 'Trap'),
-    text: text('Non ferma il lancio, ma poi l’attacco può giocare solo Break. Non vale contro Break e Huck.', 'Doesn’t stop the throw, but then the offense can only play Break cards. Doesn’t work on Breaks and Hucks.'),
+    text: text('Non ferma il lancio, ma poi l’attacco può giocare solo un Buco. Non vale contro Buco e Sparone.', 'Doesn’t stop the throw, but then the offense can only play Break cards. Doesn’t work on Breaks and Hucks.'),
   },
 };
 
@@ -160,6 +160,7 @@ export function describeThrow(
   offenseId: OffenseCardId,
 ): { title: string; needs: string; miss: string | null } {
   const card = OFFENSE_CARDS[offenseId];
+  const name = getCardName(offenseId);
   const mine = view.attacker === view.myIndex;
   const relZone = toRelZone(view.discZone, view.attacker);
   const goal = getTargetRelZone(offenseId, relZone) === 3;
@@ -167,21 +168,21 @@ export function describeThrow(
   let title: string;
   if (card.isHuck) {
     title = mine
-      ? tr(`${card.name}: dritto in meta!`, `${card.name}: straight to the goal!`)
-      : tr(`${card.name}: vanno dritti in meta!`, `${card.name}: they go straight for the goal!`);
+      ? tr(`${name}: dritto in meta!`, `${name}: straight to the goal!`)
+      : tr(`${name}: vanno dritti in meta!`, `${name}: they go straight for the goal!`);
   } else if (goal) {
     title = mine
-      ? tr(`${card.name}: puoi segnare!`, `${card.name}: you can score!`)
-      : tr(`${card.name}: possono segnare!`, `${card.name}: they can score!`);
+      ? tr(`${name}: puoi segnare!`, `${name}: you can score!`)
+      : tr(`${name}: possono segnare!`, `${name}: they can score!`);
   } else if (card.grantsFreeThrow) {
     title = tr(
-      `${card.name}: ${mine ? 'avanzi' : 'avanzano'}, poi Free Throw`,
-      `${card.name}: one zone up, then a Free Throw`,
+      `${name}: ${mine ? 'avanzi' : 'avanzano'}, poi Free Throw`,
+      `${name}: one zone up, then a Free Throw`,
     );
   } else {
     title = tr(
-      `${card.name}: ${mine ? 'avanzi' : 'avanzano'} di una zona`,
-      `${card.name}: one zone up`,
+      `${name}: ${mine ? 'avanzi' : 'avanzano'} di una zona`,
+      `${name}: one zone up`,
     );
   }
 
@@ -309,7 +310,7 @@ export function describePlay(view: PublicPlayerView, selected: SelectedCard): st
     }
   }
   if (view.phase === 'OFFENSE_PLAY' && view.attacker === view.myIndex && selected.deck === 'offense') {
-    return tr('Ora non puoi: in Sideline Trap valgono solo le carte Break.', 'Not now: in a Sideline Trap only Break cards are allowed.');
+    return tr('Ora non puoi: in Sideline Trap valgono solo le carte Buco.', 'Not now: in a Sideline Trap only Break cards are allowed.');
   }
   if (view.phase === 'DEFENSE_PLAY' && view.defender === view.myIndex && selected.deck === 'defense') {
     return tr('Ora non puoi: contro un Free Throw valgono solo Layout D e Travel.', 'Not now: against a Free Throw only Layout D and Travel are allowed.');

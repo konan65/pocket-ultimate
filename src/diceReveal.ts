@@ -28,9 +28,6 @@ export function isGoalAttempt(before: RollContext): boolean {
 
 /** `before` is the match just before the roll. */
 export function getRollMs(before: RollContext): number {
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    return 0;
-  }
   return isGoalAttempt(before) ? GOAL_ROLL_MS : ROLL_MS;
 }
 

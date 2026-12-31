@@ -223,7 +223,7 @@ export const ClashPanel: React.FC<ClashPanelProps> = ({ view, teams, rolling = n
             initial={{ x: '-50%', y: '-50%', scale: 0.6 }}
             animate={{ x: '-50%', y: ['-50%', '-85%', '-50%', '-62%', '-50%'], scale: [0.6, 1.2, 1, 1.05, 1] }}
             transition={{ duration: rolling.ms / 1000 }}
-            className="pointer-events-none absolute top-1/2 left-1/2 z-10 drop-shadow-2xl"
+            className="pointer-events-none absolute top-1/2 left-1/2 z-10"
           >
             <Die3D value={rolling.event.value} size={hasRoom ? 104 : 58} rollMs={rolling.ms} />
           </motion.div>

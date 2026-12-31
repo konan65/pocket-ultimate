@@ -66,13 +66,13 @@ export const PullSixDialog: React.FC<PullSixDialogProps> = ({
         <Choice
           title="Trap"
           summary={tr(
-            'Li blocchi: possono giocare solo una carta Break.',
+            'Li blocchi: possono giocare solo una carta Buco.',
             'You trap them: they can only play a Break card.',
           )}
           button={tr('Scelgo Trap', 'Choose Trap')}
           onChoose={() => onChoose('TRAP_IN_ENDZONE')}
         >
-          <Outcome when={tr('Se hanno un Break', 'If they have a Break')}>
+          <Outcome when={tr('Se hanno un Buco', 'If they have a Break')}>
             {tr(
               'Lo giocano dalla loro End Zone, ma è un lancio difficile.',
               'They play it from their end zone, but it’s a hard throw.',
@@ -81,11 +81,11 @@ export const PullSixDialog: React.FC<PullSixDialogProps> = ({
           <Outcome good={myBreaks > 0} when={tr('Se non ce l’hanno', 'If they don’t')}>
             {myBreaks > 0
               ? tr(
-                  'Il disco è tuo, a un passo dalla meta! Anche tu dovrai giocare un Break: ce l’hai.',
+                  'Il disco è tuo, a un passo dalla meta! Anche tu dovrai giocare un Buco: ce l’hai.',
                   'You get the disc, one step from the goal! You’ll have to play a Break too: you have one.',
                 )
               : tr(
-                  'Servirebbe un Break anche a te, ma non ce l’hai: il disco torna a loro, senza Trap.',
+                  'Servirebbe un Buco anche a te, ma non ce l’hai: il disco torna a loro, senza Trap.',
                   'You would need a Break too, but you don’t have one: they get the disc back, with no Trap.',
                 )}
           </Outcome>
