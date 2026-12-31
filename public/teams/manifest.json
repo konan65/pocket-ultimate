@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T17:32:23.189Z",
+  "updatedAt": "2026-12-31T11:23:55.108Z",
   "teams": [
     {
       "id": "cotarica-grandes",
@@ -39,7 +39,15 @@
         "discBg": "#ae00ff",
         "discText": "#fff700"
       },
-      "logo": "./teams/gremlins/logo-1798651831742.png"
+      "logo": "./teams/gremlins/logo-1798651831742.png",
+      "cardArt": {
+        "travel": [
+          {
+            "src": "./teams/gremlins/cards/travel-gianca-1798715886706.jpg",
+            "playerName": "Gianca"
+          }
+        ]
+      }
     },
     {
       "id": "tequila-boom-boom",
