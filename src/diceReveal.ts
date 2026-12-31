@@ -40,8 +40,9 @@ export interface RollReveal {
 /**
  * Holds the match back while the die tumbles, so that text, score and disc don't give the
  * result away. `latest` can carry more than the view, as long as it changes together with it.
+ * `hold` keeps the match where it is while something else fills the screen.
  */
-export function useDiceReveal<T extends { view: PublicPlayerView }>(latest: T | null) {
+export function useDiceReveal<T extends { view: PublicPlayerView }>(latest: T | null, hold = false) {
   const [shown, setShown] = useState<T | null>(latest);
   const [roll, setRoll] = useState<RollReveal | null>(null);
   const [verdict, setVerdict] = useState<RollReveal | null>(null);
@@ -53,7 +54,7 @@ export function useDiceReveal<T extends { view: PublicPlayerView }>(latest: T | 
       setRoll(null);
       return;
     }
-    if (roll || latest === shown) return;
+    if (hold || roll || latest === shown) return;
     const event = latest.view.lastRollEvent;
     const isNew = !!event && event.seq > (shown.view.lastRollEvent?.seq ?? 0);
     const ms = isNew ? getRollMs(shown.view) : 0;
@@ -64,7 +65,7 @@ export function useDiceReveal<T extends { view: PublicPlayerView }>(latest: T | 
     afterRoll.current = latest;
     setVerdict(null);
     setRoll({ event, ms, goal: isGoalAttempt(shown.view) });
-  }, [latest, shown, roll]);
+  }, [latest, shown, roll, hold]);
 
   const finishRoll = useCallback(() => {
     if (!roll) return;

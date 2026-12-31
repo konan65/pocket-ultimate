@@ -5,6 +5,8 @@ import { Dialog } from '../components/Dialog';
 import { GameTable } from '../components/GameTable';
 import type { TeamPair } from '../components/gameText';
 import { GoalRollCloseUp } from '../components/GoalRollCloseUp';
+import { GoalCelebration } from '../goal/GoalCelebration';
+import { useGoalCelebration, type Goal } from '../goal/useGoalCelebration';
 import { useDiceReveal } from '../diceReveal';
 import { sanitizeStateForPlayer } from '../engine/engine';
 import type { PlayerAction } from '../engine/types';
@@ -47,7 +49,8 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
     () => ({ view: sanitizeStateForPlayer(state, LEARNER), index }),
     [state, index],
   );
-  const { shown, roll, verdict, finishRoll } = useDiceReveal(latest);
+  const [goal, setGoal] = useState<Goal | null>(null);
+  const { shown, roll, verdict, finishRoll } = useDiceReveal(latest, goal !== null);
   const { view, index: shownIndex } = shown ?? latest;
   const shownStep = shownIndex < TUTORIAL_STEPS.length ? TUTORIAL_STEPS[shownIndex] : null;
 
@@ -65,19 +68,17 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
     if (roll) soundEffects.diceRoll(roll.ms, roll.goal);
   }, [roll]);
 
-  const scored = view.scores[LEARNER] > 0;
-  useEffect(() => {
-    if (!scored) return;
+  useGoalCelebration(view.scores, true, setGoal, () => {
     soundEffects.score();
     void confetti({ particleCount: 90, spread: 75, origin: { y: 0.4 } });
-  }, [scored]);
+  });
 
   useEffect(() => {
-    if (!started || roll || step?.kind !== 'auto') return;
+    if (!started || roll || goal || step?.kind !== 'auto') return;
     const timer = window.setTimeout(() => perform(index), OPPONENT_DELAY_MS);
     return () => window.clearTimeout(timer);
     // `perform` only depends on the state of this step
-  }, [started, index, roll]);
+  }, [started, index, roll, goal]);
 
   const handleAction = (action: PlayerAction) => {
     if (roll || !step || step.kind === 'auto') return;
@@ -99,7 +100,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
         view={view}
         teams={teams}
         rolling={roll}
-        covered={verdict !== null}
+        covered={verdict !== null || goal !== null}
         offline={false}
         error={null}
         muted={soundEffects.muted}
@@ -176,6 +177,10 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
           team={teams[(roll ?? verdict)!.event.roller]}
           onSkip={finishRoll}
         />
+      )}
+
+      {goal && !verdict && (
+        <GoalCelebration goal={goal} teams={teams} onDone={() => setGoal(null)} />
       )}
 
       {started && !shownStep && (

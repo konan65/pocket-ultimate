@@ -1,6 +1,8 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
   private _muted = false;
+  /** Notes of the celebration on screen, to cut them if it is skipped */
+  private goalNotes: OscillatorNode[] | null = null;
 
   get muted(): boolean {
     return this._muted;
@@ -56,6 +58,7 @@ class SoundManager {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
+      this.goalNotes?.push(osc);
     } catch {
       // Ignore Web Audio errors when blocked
     }
@@ -85,6 +88,48 @@ class SoundManager {
   turnover(): void {
     this.tone(360, 0.14, 'sawtooth', 0.05, 0, 180);
     this.tone(220, 0.2, 'triangle', 0.07, 0.1, 130);
+  }
+
+  /** Arcade soundtrack of a celebration, `from` milliseconds into it. Returns how to stop it. */
+  goal(scene: 'tuffo' | 'faccia' | 'tabellone' | 'spike', from = 0): () => void {
+    const notes: OscillatorNode[] = [];
+    this.goalNotes = notes;
+    const beep = (f: number, at: number, len: number, type: OscillatorType = 'square', volume = 0.05, to?: number) => {
+      const delay = at - from / 1000;
+      if (delay >= 0) this.tone(f, len, type, volume, delay, to);
+    };
+    const tune = (list: number[], at: number, step: number) =>
+      list.forEach((f, i) => f && beep(f, at + i * step, step * 1.5));
+    if (scene === 'tuffo') {
+      for (let i = 0; i < 11; i += 1) beep(i % 2 ? 140 : 180, i * 0.09, 0.04);
+      beep(300, 1, 0.4, 'square', 0.05, 900);
+      beep(120, 1.55, 0.3, 'sawtooth', 0.07, 40);
+      tune([523, 659, 784, 1047, 784, 1047], from ? from / 1000 : 1.65, 0.1);
+    } else if (scene === 'faccia') {
+      beep(200, 0.1, 0.95, 'square', 0.04, 1200);
+      beep(90, 1.05, 0.3, 'sawtooth', 0.05, 50);
+      for (let i = 0; i < 18; i += 1) beep(880, 1.6 + i * 0.04, 0.03, 'square', 0.02);
+      tune([784, 988, 1175], 2.4, 0.12);
+    } else if (scene === 'tabellone') {
+      for (let i = 0; i < 11; i += 1) beep(420, i * 0.08, 0.03, 'square', 0.025);
+      for (let i = 0; i < 3; i += 1) beep(220, 0.95 + i * 0.33, 0.2, 'sawtooth', 0.06);
+      for (let i = 0; i < 6; i += 1) beep(700, 2.1 + i * 0.06, 0.03);
+      beep(1047, 2.5, 0.35);
+    } else {
+      beep(200, 0.2, 0.5, 'square', 0.05, 700);
+      beep(160, 0.93, 0.5, 'sawtooth', 0.11, 35);
+      tune([392, 523, 659, 784, 0, 659, 784], from ? from / 1000 : 1.2, 0.1);
+    }
+    this.goalNotes = null;
+    return () => {
+      for (const note of notes) {
+        try {
+          note.stop();
+        } catch {
+          // Already over
+        }
+      }
+    };
   }
 
   score(): void {

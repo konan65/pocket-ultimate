@@ -10,6 +10,8 @@ import { AdminPage } from './components/AdminPage';
 import { PhotoSubmitPage } from './components/PhotoSubmitPage';
 import { DiscardModal } from './components/DiscardModal';
 import { Footer } from './components/Footer';
+import { GoalCelebration } from './goal/GoalCelebration';
+import { useGoalCelebration, type Goal } from './goal/useGoalCelebration';
 import { GoalRollCloseUp } from './components/GoalRollCloseUp';
 import { HotseatGate } from './components/HotseatGate';
 import { Lobby } from './components/Lobby';
@@ -113,7 +115,8 @@ export const App: React.FC = () => {
 
   // Text, sounds and table wait for the die to stop
   const latest = useMemo(() => latestView && { view: latestView }, [latestView]);
-  const { shown, roll, verdict, finishRoll } = useDiceReveal(latest);
+  const [goal, setGoal] = useState<Goal | null>(null);
+  const { shown, roll, verdict, finishRoll } = useDiceReveal(latest, goal !== null);
   const view = shown?.view ?? null;
 
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -151,16 +154,7 @@ export const App: React.FC = () => {
     if (view.lastClash && view.lastClash.seq !== lastClashSeqRef.current) {
       lastClashSeqRef.current = view.lastClash.seq;
       const outcome = view.lastClash.outcome;
-      if (outcome === 'score') {
-        soundEffects.score();
-        const scorerTeam = teams[view.lastClash.attacker];
-        confetti({
-          particleCount: 90,
-          spread: 75,
-          origin: { y: 0.55 },
-          colors: [scorerTeam.colors.primary, scorerTeam.colors.accent, '#ffffff'],
-        });
-      } else if (outcome === 'turnover') {
+      if (outcome === 'turnover') {
         soundEffects.turnover();
       } else if (outcome === 'complete') {
         soundEffects.success();
@@ -168,7 +162,17 @@ export const App: React.FC = () => {
         soundEffects.cardPlay();
       }
     }
-  }, [view, teams]);
+  }, [view]);
+
+  useGoalCelebration(view?.scores ?? null, match !== null, setGoal, (scorer) => {
+    soundEffects.score();
+    void confetti({
+      particleCount: 90,
+      spread: 75,
+      origin: { y: 0.55 },
+      colors: [teams[scorer].colors.primary, teams[scorer].colors.accent, '#ffffff'],
+    });
+  });
 
   useEffect(() => {
     if (roll) soundEffects.diceRoll(roll.ms, roll.goal);
@@ -313,7 +317,7 @@ export const App: React.FC = () => {
         view={view}
         teams={teams}
         rolling={roll}
-        covered={verdict !== null || (match.mode === 'local' && hotseatLocked)}
+        covered={verdict !== null || goal !== null || (match.mode === 'local' && hotseatLocked)}
         offline={offline}
         error={offline ? null : connError}
         muted={muted}
@@ -336,6 +340,10 @@ export const App: React.FC = () => {
           team={teams[(roll ?? verdict)!.event.roller]}
           onSkip={finishRoll}
         />
+      )}
+
+      {goal && !verdict && (
+        <GoalCelebration goal={goal} teams={teams} onDone={() => setGoal(null)} />
       )}
 
       {offline && !confirmLeave && (
