@@ -55,6 +55,7 @@ export type DefenseCategory = 'simple' | 'strong' | 'special';
 export interface OffenseCardDef {
   id: OffenseCardId;
   name: string;
+  nameIt: string;
   legacyName: string;
   deck: 'offense';
   category: OffenseCategory;
@@ -74,6 +75,7 @@ export interface OffenseCardDef {
 export interface DefenseCardDef {
   id: DefenseCardId;
   name: string;
+  nameIt: string;
   legacyName: string;
   deck: 'defense';
   category: DefenseCategory;

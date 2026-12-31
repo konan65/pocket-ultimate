@@ -1,12 +1,8 @@
 import React from 'react';
 import { tr } from '../i18n';
 import { Dices } from 'lucide-react';
-import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
-import type {
-  CardTypeId,
-  DefenseCardId,
-  OffenseCardId,
-} from '../engine/types';
+import { OFFENSE_CARDS, getCardName } from '../engine/cards';
+import type { CardTypeId } from '../engine/types';
 import type { TeamConfig } from '../teams';
 import { CardArt } from './CardArt';
 import type { CardLabel } from './gameText';
@@ -41,9 +37,7 @@ export const HandCard: React.FC<HandCardProps> = ({
   onHover,
 }) => {
   const isOffense = cardId in OFFENSE_CARDS;
-  const def = isOffense
-    ? OFFENSE_CARDS[cardId as OffenseCardId]
-    : DEFENSE_CARDS[cardId as DefenseCardId];
+  const cardName = getCardName(cardId);
   const frame = isOffense ? 'border-rose-600' : 'border-blue-600';
   const band = label.useless ? 'bg-slate-600' : isOffense ? 'bg-rose-600' : 'bg-blue-600';
 
@@ -54,7 +48,7 @@ export const HandCard: React.FC<HandCardProps> = ({
       onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(true)}
       onPointerLeave={() => onHover(false)}
       aria-pressed={selected}
-      aria-label={`${def.name}: ${label.die ? tr('dado ', 'die ') : ''}${label.text}`}
+      aria-label={`${cardName}: ${label.die ? tr('dado ', 'die ') : ''}${label.text}`}
       className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white desk:hover:ring-2 desk:hover:ring-amber-300 text-center shadow-lg transition duration-150 ${
         selected ? '-translate-y-2 border-amber-400 ring-2 ring-amber-400' : frame
       } ${highlighted ? 'animate-pulse-ring' : ''} ${blocked && !selected ? 'opacity-40 grayscale-[65%]' : ''}`}
@@ -73,7 +67,7 @@ export const HandCard: React.FC<HandCardProps> = ({
         className="h-[min(3rem+var(--extra)*0.4,8rem)] w-full desk:h-[clamp(5rem,calc((100dvh-340px)*0.38),15rem)] low:h-9 short:h-9"
       />
       <span className="flex min-h-[2.6rem] desk:min-h-9 desk:text-base w-full flex-1 items-center justify-center px-0.5 py-1 text-[10px] leading-[1.15] font-extrabold text-slate-900 tall:text-[11px] md:text-sm low:min-h-[2.4rem] short:min-h-[2.2rem] short:text-[10px]">
-        {def.name}
+        {cardName}
       </span>
       <span
         className={`flex w-full items-center justify-center gap-1 py-0.5 font-extrabold whitespace-nowrap text-white ${band} ${

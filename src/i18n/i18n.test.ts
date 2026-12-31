@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeCard, withTeamNames } from '../components/gameText';
+import { getCardName } from '../engine/cards';
 import { getLang, pick, setLang, text, tr } from './index';
 
 afterEach(() => setLang('it'));
@@ -28,5 +29,20 @@ describe('languages', () => {
     const italian = describeCard(card);
     setLang('en');
     expect(describeCard(card)).not.toBe(italian);
+  });
+
+  it('uses Italian card names in IT and English names in EN', () => {
+    setLang('it');
+    expect(getCardName('backhand')).toBe('Rovescio');
+    expect(getCardName('huck')).toBe('Sparone');
+    expect(getCardName('break_backhand')).toBe('Buco di rovescio');
+    expect(getCardName('sideline_trap')).toBe('Trappato linea');
+    expect(getCardName('backhand_d')).toBe('D sul rovescio');
+    setLang('en');
+    expect(getCardName('backhand')).toBe('Backhand');
+    expect(getCardName('huck')).toBe('Huck');
+    expect(getCardName('break_backhand')).toBe('Break Backhand');
+    expect(getCardName('sideline_trap')).toBe('Sideline Trap');
+    expect(getCardName('backhand_d')).toBe('Backhand D');
   });
 });

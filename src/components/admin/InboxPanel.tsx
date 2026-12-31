@@ -9,10 +9,11 @@ import {
   RefreshCw,
   RotateCw,
   Share2,
+  Sparkles,
   Trash2,
   ZoomIn,
 } from 'lucide-react';
-import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../../engine/cards';
+import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST, getCardName } from '../../engine/cards';
 import type { CardTypeId } from '../../engine/types';
 import {
   buildPlayerInviteUrl,
@@ -24,7 +25,7 @@ import {
   rotateInboxInviteCode,
   type InboxSubmission,
 } from '../../admin/inboxApi';
-import { formatBytes } from '../../admin/imageProcessor';
+import { cartoonizeImageUrl, formatBytes } from '../../admin/imageProcessor';
 import type { TeamConfig } from '../../teams';
 
 export interface ApprovedSubmissionPayload {
@@ -71,9 +72,9 @@ const VALID_CARD_IDS = new Set<string>([
 
 function getCardLabel(cardId: string): string {
   const off = ALL_OFFENSE_CARD_LIST.find((c) => c.id === cardId);
-  if (off) return `${off.name} (Attacco)`;
+  if (off) return `${getCardName(off.id)} (Attacco)`;
   const def = ALL_DEFENSE_CARD_LIST.find((c) => c.id === cardId);
-  if (def) return `${def.name} (Difesa)`;
+  if (def) return `${getCardName(def.id)} (Difesa)`;
   return cardId;
 }
 
@@ -98,6 +99,7 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
   const [copied, setCopied] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [cartoonizingId, setCartoonizingId] = useState<string | null>(null);
 
   const loadInbox = useCallback(async () => {
     if (!configured) return;
@@ -292,6 +294,28 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
       ...prev,
       [id]: { ...(prev[id] ?? { teamId: '', cardId: '', playerName: '' }), ...patch },
     }));
+  };
+
+  const handleCartoonize = async (id: string) => {
+    const current = images[id];
+    if (!current) return;
+    setCartoonizingId(id);
+    setError(null);
+    try {
+      const processed = await cartoonizeImageUrl(current.dataUrl);
+      setImages((prev) => ({
+        ...prev,
+        [id]: {
+          dataUrl: processed.dataUrl,
+          base64: processed.base64,
+          sizeBytes: processed.sizeBytes,
+        },
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore applicazione filtro cartoon.');
+    } finally {
+      setCartoonizingId(null);
+    }
   };
 
   return (
@@ -503,14 +527,14 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
                     <optgroup label="Attacco">
                       {ALL_OFFENSE_CARD_LIST.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {getCardName(c.id)}
                         </option>
                       ))}
                     </optgroup>
                     <optgroup label="Difesa">
                       {ALL_DEFENSE_CARD_LIST.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {getCardName(c.id)}
                         </option>
                       ))}
                     </optgroup>
@@ -526,7 +550,7 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                 />
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={!canApprove}
@@ -546,6 +570,20 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
                   >
                     <Check className="h-3.5 w-3.5" />
                     Approva e assegna
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!img || cartoonizingId === sub.id}
+                    onClick={() => void handleCartoonize(sub.id)}
+                    title="Applica stile Cartoon (come Giorgio)"
+                    className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 hover:bg-amber-400/25 disabled:opacity-40"
+                  >
+                    {cartoonizingId === sub.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    Cartoon
                   </button>
                   <button
                     type="button"

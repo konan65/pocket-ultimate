@@ -40,10 +40,10 @@ export const RulesIt: React.FC = () => (
       </h3>
       <p>
         L’attaccante gioca una carta Attacco e il difensore risponde con una carta Difesa.
-        Ogni lancio ha un <strong>numero da fare al dado</strong>: per esempio Blade riesce con <strong>3 o più</strong>. I lanci <strong>sicuri</strong> riescono senza tirare.
+        Ogni lancio ha un <strong>numero da fare al dado</strong>: per esempio <em>Lama</em> riesce con <strong>3 o più</strong>. I lanci <strong>sicuri</strong> riescono senza tirare.
       </p>
       <p>
-        Una difesa efficace contro quel lancio <strong>alza il numero</strong>: Blade D vale +2, quindi contro Blade serve <strong>5 o più</strong> (3 + 2). Anche un lancio sicuro, se la difesa è quella giusta, va tirato: Backhand contro Backhand D (+3) riesce con <strong>3 o più</strong>. Se la difesa non è efficace, il numero non cambia.
+        Una difesa efficace contro quel lancio <strong>alza il numero</strong>: <em>D sulla lama</em> vale +2, quindi contro <em>Lama</em> serve <strong>5 o più</strong> (3 + 2). Anche un lancio sicuro, se la difesa è quella giusta, va tirato: <em>Rovescio</em> contro <em>D sul rovescio</em> (+3) riesce con <strong>3 o più</strong>. Se la difesa non è efficace, il numero non cambia.
       </p>
       <p>
         In caso di lancio fallito: con <strong>dado 1 (Handblock)</strong> il turnover avviene nella zona del lanciatore (se era nella propria End Zone si sposta nella metà campo che aveva davanti, mantenendo un’eventuale Trap); con <strong>dado 2 o più</strong> il turnover avviene nella zona in cui il disco sarebbe arrivato.
@@ -65,18 +65,18 @@ export const RulesIt: React.FC = () => (
         5. Regole Speciali e Chiamate Moderne
       </h3>
       <ul className="list-disc space-y-1.5 pl-5 text-slate-300">
-        <li><strong>Travel</strong> <em>(ex Travelling)</em>: annulla la carta Attacco senza tiro di dado (valido anche contro Free Throw e Break).</li>
-        <li><strong>Reset</strong> <em>(ex Dump)</em>: annulla il lancio senza tiro di dado, ma <strong>non ha effetto su Break e Huck</strong>.</li>
-        <li><strong>Stall-Out</strong> <em>(ex Stall)</em>: turnover immediato nella posizione del lanciatore (senza dado). Se era intrappolato, resta intrappolato.</li>
+        <li><strong>Travel</strong> <em>(ex Travelling)</em>: annulla la carta Attacco senza tiro di dado (valido anche contro Free Throw e Buco).</li>
+        <li><strong>Reset</strong> <em>(ex Dump)</em>: annulla il lancio senza tiro di dado, ma <strong>non ha effetto su Buco e Sparone</strong>.</li>
+        <li><strong>Stall out</strong> <em>(ex Stall)</em>: turnover immediato nella posizione del lanciatore (senza dado). Se era intrappolato, resta intrappolato.</li>
         <li><strong>Layout D</strong>: intercetto automatico senza dado nella zona di arrivo (valido anche su Free Throw).</li>
         <li>
-          <strong>Sideline Trap</strong> <em>(ex Trap)</em>: non si applica su Break, Huck o se il lancio porta in End Zone (meta!). Altrimenti il lancio avanza di 1 zona e intrappola l’attacco sulla linea laterale: al turno dopo può giocare <strong>solo una carta Break</strong>. Se non ne ha: <strong>Primo Stall</strong> (turnover nella stessa zona, sempre intrappolato); se anche l’avversario non ha Break: <strong>Secondo Stall</strong> (torna al primo attaccante al centro, una zona indietro).
+          <strong>Trappato linea</strong> <em>(ex Trap)</em>: non si applica su Buco, Sparone o se il lancio porta in End Zone (meta!). Altrimenti il lancio avanza di 1 zona e intrappola l’attacco sulla linea laterale: al turno dopo può giocare <strong>solo una carta Buco</strong>. Se non ne ha: <strong>Primo Stall</strong> (turnover nella stessa zona, sempre intrappolato); se anche l’avversario non ha Buco: <strong>Secondo Stall</strong> (torna al primo attaccante al centro, una zona indietro).
         </li>
         <li>
-          <strong>Break Backhand / Break Forehand</strong>: se completati, liberano da qualsiasi Trap e concedono un <strong>Free Throw</strong> al turno successivo (automatico per qualsiasi lancio non-Huck; la difesa può rispondere solo con <em>Layout D</em>, <em>Travel</em> o passare senza scartare).
+          <strong>Buco di rovescio / Buco di dritto</strong>: se completati, liberano da qualsiasi trappola e concedono un <strong>Free Throw</strong> al turno successivo (automatico per qualsiasi lancio tranne Sparone e Buco lungo; la difesa può rispondere solo con <em>Layout D</em>, <em>Travel</em> o passare senza scartare).
         </li>
         <li>
-          <strong>Lockdown Backhand / Forehand D</strong> <em>(ex Hard Defense)</em>: +4 ma funziona <strong>solo</strong> contro Backhand/Forehand normali, non contro le varianti Break.
+          <strong>D dura sul rovescio / D dura sul dritto</strong> <em>(ex Hard Defense)</em>: +4 ma funziona <strong>solo</strong> contro Rovescio/Dritto normali, non contro le varianti Buco.
         </li>
       </ul>
     </section>

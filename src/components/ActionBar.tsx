@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n';
 import { Dices, Hourglass } from 'lucide-react';
-import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
+import { getCardName } from '../engine/cards';
 import { getActingPlayer } from '../engine/engine';
 import type { PlayerAction, PublicPlayerView } from '../engine/types';
 import { useMediaQuery } from '../useMediaQuery';
@@ -71,10 +71,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const [pullSixOpen, setPullSixOpen] = useState(true);
   const acting = getActingPlayer(view);
 
-  const selectedName =
-    selected?.deck === 'offense'
-      ? OFFENSE_CARDS[selected.card.typeId].name
-      : selected && DEFENSE_CARDS[selected.card.typeId].name;
+  const selectedName = selected ? getCardName(selected.card.typeId) : null;
   const playButton = onPlaySelected && (
     <button type="button" className={PRIMARY} onClick={onPlaySelected}>
       <span className="truncate">{tr('Gioca', 'Play')} {selectedName}</span>

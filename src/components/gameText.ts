@@ -1,5 +1,5 @@
 import { pick, text, tr, type Text } from '../i18n';
-import { DEFENSE_CARDS, OFFENSE_CARDS, getOffenseSkillCoefficient } from '../engine/cards';
+import { DEFENSE_CARDS, OFFENSE_CARDS, getCardName, getOffenseSkillCoefficient } from '../engine/cards';
 import {
   getActingPlayer,
   getClashDifficulty,
@@ -134,7 +134,7 @@ export function describeCard({ deck, card }: SelectedCard): string {
     if (summary) return pick(summary.text);
     return (
       tr(
-        `Difesa contro ${OFFENSE_CARDS[def.effectiveAgainst[0]].name}: alza di ${def.dc} il numero da fare al dado.`,
+        `Difesa contro ${getCardName(def.effectiveAgainst[0])}: alza di ${def.dc} il numero da fare al dado.`,
         `Defense against ${OFFENSE_CARDS[def.effectiveAgainst[0]].name}: raises the number to roll by ${def.dc}.`,
       )
     );
@@ -257,16 +257,17 @@ export function describeDefenseEffect(
   trapped: boolean,
 ): string {
   const offense = OFFENSE_CARDS[offenseId];
+  const offLabel = getCardName(offenseId);
   const isEffective = DEFENSE_CARDS[defenseId].effectiveAgainst.includes(offenseId);
 
   if (defenseId === 'travel' || (defenseId === 'reset' && isEffective)) {
     return tr(
-      `annulli ${offense.name} e l’attacco deve giocare un’altra carta.`,
+      `annulli ${offLabel} e l’attacco deve giocare un’altra carta.`,
       `you cancel ${offense.name} and the offense must play another card.`,
     );
   }
   if (defenseId === 'layout_d') return tr(
-      `intercetti ${offense.name} e il disco è tuo.`,
+      `intercetti ${offLabel} e il disco è tuo.`,
       `you intercept ${offense.name} and get the disc.`,
     );
   if (defenseId === 'stall_out') return tr('il disco è subito tuo.', 'you get the disc right away.');
@@ -274,11 +275,11 @@ export function describeDefenseEffect(
   const { needed } = getClashDifficulty(offenseId, defenseId, relZone);
   const outcome =
     needed === 0
-      ? tr(`${offense.name} riesce senza dado`, `${offense.name} succeeds without a roll`)
+      ? tr(`${offLabel} riesce senza dado`, `${offense.name} succeeds without a roll`)
       : needed > 6
-        ? tr(`${offense.name} non può riuscire`, `${offense.name} can’t succeed`)
+        ? tr(`${offLabel} non può riuscire`, `${offense.name} can’t succeed`)
         : tr(
-            `${offense.name} riesce con ${needed} o più al dado`,
+            `${offLabel} riesce con ${needed} o più al dado`,
             `${offense.name} succeeds on ${needed} or more`,
           );
 

@@ -2,14 +2,12 @@ import React, { useState } from 'react';
 import { pick, tr } from '../i18n';
 import { motion } from 'framer-motion';
 import { Trophy } from 'lucide-react';
-import { DEFENSE_CARDS, OFFENSE_CARDS } from '../engine/cards';
+import { getCardName } from '../engine/cards';
 import { getClashDifficulty, otherPlayer, toRelZone } from '../engine/engine';
 import type {
   CardTypeId,
-  DefenseCardId,
   LastClash,
   LastResolution,
-  OffenseCardId,
   PublicPlayerView,
 } from '../engine/types';
 import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
@@ -59,10 +57,7 @@ const TableCard: React.FC<{
       </div>
     );
   }
-  const name =
-    deck === 'offense'
-      ? OFFENSE_CARDS[cardId as OffenseCardId].name
-      : DEFENSE_CARDS[cardId as DefenseCardId].name;
+  const name = getCardName(cardId);
   const art = resolveCardArt(team, cardId, cardUid, allTeams);
   return (
     <>

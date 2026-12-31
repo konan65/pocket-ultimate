@@ -51,7 +51,7 @@ describe('Funzioni condivise tra motore e interfaccia', () => {
   });
 
   it('spiega l’effetto della difesa', () => {
-    expect(describeDefenseEffect('backhand_d', 'backhand', 0, false)).toBe('Backhand riesce con 3 o più al dado.');
+    expect(describeDefenseEffect('backhand_d', 'backhand', 0, false)).toBe('Rovescio riesce con 3 o più al dado.');
     expect(describeDefenseEffect('backhand_d', 'hammer', 0, false)).toMatch(/^nessun effetto/);
     expect(describeDefenseEffect('reset', 'huck', 0, false)).toMatch(/^nessun effetto/);
     expect(describeDefenseEffect('sideline_trap', 'hammer', 0, false)).toMatch(/intrappolato/);

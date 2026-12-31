@@ -1,3 +1,4 @@
+import { text, tr, type Text } from '../i18n';
 import type {
   CardTypeId,
   DefenseCardDef,
@@ -13,6 +14,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   backhand: {
     id: 'backhand',
     name: 'Backhand',
+    nameIt: 'Rovescio',
     legacyName: 'Backhand',
     deck: 'offense',
     category: 'safe',
@@ -28,6 +30,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   forehand: {
     id: 'forehand',
     name: 'Forehand',
+    nameIt: 'Dritto',
     legacyName: 'Forehand',
     deck: 'offense',
     category: 'safe',
@@ -43,6 +46,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   hammer: {
     id: 'hammer',
     name: 'Hammer',
+    nameIt: 'Hammer',
     legacyName: 'Hammer',
     deck: 'offense',
     category: 'safe',
@@ -58,6 +62,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   scoober: {
     id: 'scoober',
     name: 'Scoober',
+    nameIt: 'Scoober',
     legacyName: 'Scoober',
     deck: 'offense',
     category: 'safe',
@@ -73,6 +78,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   break_backhand: {
     id: 'break_backhand',
     name: 'Break Backhand',
+    nameIt: 'Buco di rovescio',
     legacyName: 'Break-Mark Backhand',
     deck: 'offense',
     category: 'risky',
@@ -89,6 +95,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   break_forehand: {
     id: 'break_forehand',
     name: 'Break Forehand',
+    nameIt: 'Buco di dritto',
     legacyName: 'Break-Mark Forehand',
     deck: 'offense',
     category: 'risky',
@@ -105,6 +112,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   blade: {
     id: 'blade',
     name: 'Blade',
+    nameIt: 'Lama',
     legacyName: 'Knife',
     deck: 'offense',
     category: 'risky',
@@ -120,6 +128,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   huck: {
     id: 'huck',
     name: 'Huck',
+    nameIt: 'Sparone',
     legacyName: 'Huck',
     deck: 'offense',
     category: 'special',
@@ -137,6 +146,7 @@ export const OFFENSE_CARDS: Record<OffenseCardId, OffenseCardDef> = {
   break_huck: {
     id: 'break_huck',
     name: 'Break Huck',
+    nameIt: 'Buco lungo',
     legacyName: 'Break-Mark Huck',
     deck: 'offense',
     category: 'special',
@@ -157,6 +167,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   break_backhand_d: {
     id: 'break_backhand_d',
     name: 'Break Backhand D',
+    nameIt: 'D sul buco di rovescio',
     legacyName: 'Break-Mark Backhand Defense',
     deck: 'defense',
     category: 'simple',
@@ -170,6 +181,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   break_forehand_d: {
     id: 'break_forehand_d',
     name: 'Break Forehand D',
+    nameIt: 'D sul buco di dritto',
     legacyName: 'Break-Mark Forehand Defense',
     deck: 'defense',
     category: 'simple',
@@ -183,6 +195,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   blade_d: {
     id: 'blade_d',
     name: 'Blade D',
+    nameIt: 'D sulla lama',
     legacyName: 'Knife Defense',
     deck: 'defense',
     category: 'simple',
@@ -196,6 +209,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   backhand_d: {
     id: 'backhand_d',
     name: 'Backhand D',
+    nameIt: 'D sul rovescio',
     legacyName: 'Backhand Defense',
     deck: 'defense',
     category: 'simple',
@@ -209,6 +223,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   forehand_d: {
     id: 'forehand_d',
     name: 'Forehand D',
+    nameIt: 'D sul dritto',
     legacyName: 'Forehand Defense',
     deck: 'defense',
     category: 'simple',
@@ -222,6 +237,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   hammer_d: {
     id: 'hammer_d',
     name: 'Hammer D',
+    nameIt: "D sull'hammer",
     legacyName: 'Hammer Defense',
     deck: 'defense',
     category: 'simple',
@@ -235,6 +251,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   scoober_d: {
     id: 'scoober_d',
     name: 'Scoober D',
+    nameIt: 'D sullo scoober',
     legacyName: 'Scoober Defense',
     deck: 'defense',
     category: 'simple',
@@ -248,6 +265,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   lockdown_backhand_d: {
     id: 'lockdown_backhand_d',
     name: 'Lockdown Backhand D',
+    nameIt: 'D dura sul rovescio',
     legacyName: 'Hard Backhand Defense',
     deck: 'defense',
     category: 'strong',
@@ -261,6 +279,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   lockdown_forehand_d: {
     id: 'lockdown_forehand_d',
     name: 'Lockdown Forehand D',
+    nameIt: 'D dura sul dritto',
     legacyName: 'Hard Forehand Defense',
     deck: 'defense',
     category: 'strong',
@@ -274,6 +293,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   travel: {
     id: 'travel',
     name: 'Travel',
+    nameIt: 'Travel',
     legacyName: 'Travelling',
     deck: 'defense',
     category: 'special',
@@ -297,6 +317,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   reset: {
     id: 'reset',
     name: 'Reset',
+    nameIt: 'Reset',
     legacyName: 'Dump',
     deck: 'defense',
     category: 'special',
@@ -310,6 +331,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   stall_out: {
     id: 'stall_out',
     name: 'Stall-Out',
+    nameIt: 'Stall out',
     legacyName: 'Stall',
     deck: 'defense',
     category: 'special',
@@ -333,6 +355,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   sideline_trap: {
     id: 'sideline_trap',
     name: 'Sideline Trap',
+    nameIt: 'Trappato linea',
     legacyName: 'Trap',
     deck: 'defense',
     category: 'special',
@@ -347,6 +370,7 @@ export const DEFENSE_CARDS: Record<DefenseCardId, DefenseCardDef> = {
   layout_d: {
     id: 'layout_d',
     name: 'Layout D',
+    nameIt: 'Layout D',
     legacyName: 'LayOut D',
     deck: 'defense',
     category: 'special',
@@ -377,6 +401,16 @@ export function getCardDefinition(typeId: CardTypeId): OffenseCardDef | DefenseC
     return OFFENSE_CARDS[typeId as OffenseCardId];
   }
   return DEFENSE_CARDS[typeId as DefenseCardId];
+}
+
+export function getCardName(typeId: CardTypeId): string {
+  const def = getCardDefinition(typeId);
+  return tr(def.nameIt, def.name);
+}
+
+export function getCardNameText(typeId: CardTypeId): Text {
+  const def = getCardDefinition(typeId);
+  return text(def.nameIt, def.name);
 }
 
 export function getOffenseSkillCoefficient(cardId: OffenseCardId, relZone: RelativeZone): number {

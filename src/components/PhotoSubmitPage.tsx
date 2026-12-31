@@ -7,10 +7,11 @@ import {
   Loader2,
   Send,
   ShieldCheck,
+  Sparkles,
   UploadCloud,
   X,
 } from 'lucide-react';
-import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
+import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST, getCardName } from '../engine/cards';
 import { formatBytes, processCardPhoto, type ProcessedImage } from '../admin/imageProcessor';
 import {
   extractInviteKeyFromLocation,
@@ -48,6 +49,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
   const [inviteKey, setInviteKey] = useState(initialKey);
   const [teamName, setTeamName] = useState('');
   const [defaultPlayerName, setDefaultPlayerName] = useState('');
+  const [cartoonize, setCartoonize] = useState(true);
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<QueuedPhoto[]>([]);
   const [processing, setProcessing] = useState(false);
@@ -94,7 +96,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
 
     for (const file of picked) {
       try {
-        const processed = await processCardPhoto(file);
+        const processed = await processCardPhoto(file, { cartoonize });
         added.push({
           localId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           originalName: file.name,
@@ -353,6 +355,25 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
               />
             </div>
 
+            {/* Cartoon style toggle */}
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-200">
+                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  Applica stile Cartoon (come Giorgio)
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  Trasforma le foto che carichi in stile illustrazione morbida come la mascotte del tutorial.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={cartoonize}
+                onChange={(e) => setCartoonize(e.target.checked)}
+                className="h-5 w-5 shrink-0 accent-amber-400"
+              />
+            </label>
+
             {/* Multi-photo dropzone */}
             <div
               onDragOver={(e) => {
@@ -482,14 +503,14 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
                             <optgroup label={tr('Attacco', 'Offense')}>
                               {ALL_OFFENSE_CARD_LIST.map((c) => (
                                 <option key={c.id} value={c.id}>
-                                  {c.name}
+                                  {getCardName(c.id)}
                                 </option>
                               ))}
                             </optgroup>
                             <optgroup label={tr('Difesa', 'Defense')}>
                               {ALL_DEFENSE_CARD_LIST.map((c) => (
                                 <option key={c.id} value={c.id}>
-                                  {c.name}
+                                  {getCardName(c.id)}
                                 </option>
                               ))}
                             </optgroup>

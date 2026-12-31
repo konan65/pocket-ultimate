@@ -27,7 +27,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
+import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST, getCardName } from '../engine/cards';
 import type { CardTypeId } from '../engine/types';
 import {
   GITHUB_OWNER,
@@ -43,7 +43,7 @@ import {
   type AdminAuthSession,
   type StagedUpload,
 } from '../admin/githubApi';
-import { formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
+import { cartoonizeImageUrl, formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
 import { deleteInboxSubmissionsBatch } from '../admin/inboxApi';
 import {
   countTeamCustomCards,
@@ -169,6 +169,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     null,
   );
   const [logoUploading, setLogoUploading] = useState(false);
+  const [cartoonizingKey, setCartoonizingKey] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadBranch = useCallback(async (token: string, targetBranch: string) => {
@@ -475,6 +476,58 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     });
   };
 
+  const handleCartoonizeExistingPhoto = async (
+    teamId: string,
+    cardId: CardTypeId,
+    index: number,
+    entry: CardPhotoEntry,
+  ) => {
+    const opKey = `${teamId}:${cardId}:${index}`;
+    setCartoonizingKey(opKey);
+    setStatusError(null);
+    try {
+      const sourceUrl = resolvePreviewUrl(entry.src);
+      const processed = await cartoonizeImageUrl(sourceUrl);
+      queueDeleteIfCommitted(entry.src);
+
+      const repoPath = buildCardPhotoRepoPath(teamId, cardId, entry.playerName || undefined);
+      const publicPath = repoPathToPublicPath(repoPath);
+
+      setPendingUploads((prev) => ({
+        ...prev,
+        [repoPath]: {
+          repoPath,
+          publicPath,
+          base64: processed.base64,
+          dataUrl: processed.dataUrl,
+          sizeBytes: processed.sizeBytes,
+        },
+      }));
+
+      updateTeam(teamId, (team) => {
+        const list = normalizeCardArtEntries(team.cardArt?.[cardId]).map((e) => ({ ...e }));
+        if (!list[index]) return team;
+        list[index] = {
+          ...list[index],
+          src: publicPath,
+        };
+        return {
+          ...team,
+          cardArt: {
+            ...(team.cardArt ?? {}),
+            [cardId]: list,
+          },
+        };
+      });
+    } catch (err) {
+      setStatusError(
+        err instanceof Error ? err.message : 'Errore applicazione filtro cartoon alla foto.',
+      );
+    } finally {
+      setCartoonizingKey(null);
+    }
+  };
+
   const handleRemovePhoto = (teamId: string, cardId: CardTypeId, index: number) => {
     const team = workingTeams.find((t) => t.id === teamId);
     if (!team) return;
@@ -637,7 +690,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       if (photoFilter === 'without' && entries.length > 0) return false;
       if (q) {
         const matchesCard =
-          card.name.toLowerCase().includes(q) || card.id.toLowerCase().includes(q);
+          card.name.toLowerCase().includes(q) ||
+          card.nameIt.toLowerCase().includes(q) ||
+          card.id.toLowerCase().includes(q);
         const matchesPlayer = entries.some((e) =>
           (e.playerName ?? '').toLowerCase().includes(q),
         );
@@ -1240,7 +1295,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                   setLightbox({
                                     src: resolvePreviewUrl(resolved.src),
                                     fallbackSrc: resolved.defaultSrc,
-                                    title: card.name,
+                                    title: getCardName(card.id),
                                     subtitle: resolved.isCustom
                                       ? `Origine: ${resolved.badgeLabel}`
                                       : 'Foto default',
@@ -1252,7 +1307,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                               >
                                 <img
                                   src={resolvePreviewUrl(resolved.src)}
-                                  alt={card.name}
+                                  alt={getCardName(card.id)}
                                   onError={(e) => {
                                     e.currentTarget.src = resolved.defaultSrc;
                                   }}
@@ -1276,7 +1331,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                 )}
                               </button>
                               <div className="px-2.5 py-2 text-xs font-bold text-white">
-                                {card.name}
+                                {getCardName(card.id)}
                               </div>
                             </div>
                           );
@@ -1358,7 +1413,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                       <Shield className="h-3.5 w-3.5 text-sky-400" />
                                     )}
                                     <span className="text-sm font-black text-white">
-                                      {card.name}
+                                      {getCardName(card.id)}
                                     </span>
                                   </div>
                                   <div className="mt-0.5 text-[10px] text-slate-400">
@@ -1381,7 +1436,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                       teamId: selectedTeam.id,
                                       teamName: selectedTeam.name,
                                       cardId: card.id,
-                                      cardName: card.name,
+                                      cardName: getCardName(card.id),
                                       deck: card.deck,
                                     })
                                   }
@@ -1399,7 +1454,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                     onClick={() =>
                                       setLightbox({
                                         src: `./cards/default/${card.id}.jpg`,
-                                        title: card.name,
+                                        title: getCardName(card.id),
                                         subtitle: 'Foto predefinita del gioco',
                                       })
                                     }
@@ -1408,7 +1463,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                   >
                                     <img
                                       src={`./cards/default/${card.id}.jpg`}
-                                      alt={card.name}
+                                      alt={getCardName(card.id)}
                                       className="h-full w-full object-cover object-[50%_20%] opacity-60 grayscale transition group-hover:opacity-90 group-hover:grayscale-0"
                                     />
                                     <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
@@ -1440,7 +1495,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                             setLightbox({
                                               src: previewSrc,
                                               fallbackSrc: staged ? undefined : entry.src,
-                                              title: card.name,
+                                              title: getCardName(card.id),
                                               subtitle: `${selectedTeam.name}${staged ? ' · Da salvare su GitHub' : ''}`,
                                               playerName: entry.playerName,
                                             })
@@ -1450,7 +1505,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                         >
                                           <img
                                             src={previewSrc}
-                                            alt={entry.playerName ?? card.name}
+                                            alt={entry.playerName ?? getCardName(card.id)}
                                             onError={(e) => {
                                               if (!staged && e.currentTarget.src !== entry.src) {
                                                 e.currentTarget.src = entry.src;
@@ -1490,17 +1545,40 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                           </div>
                                         </div>
 
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleRemovePhoto(selectedTeam.id, card.id, idx)
-                                          }
-                                          className="shrink-0 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-rose-300 hover:bg-rose-500/20"
-                                          title="Rimuovi foto"
-                                          aria-label="Rimuovi foto"
-                                        >
-                                          <Trash2 className="h-3.5 w-3.5" />
-                                        </button>
+                                        <div className="flex shrink-0 flex-col gap-1.5">
+                                          <button
+                                            type="button"
+                                            disabled={cartoonizingKey === `${selectedTeam.id}:${card.id}:${idx}`}
+                                            onClick={() =>
+                                              void handleCartoonizeExistingPhoto(
+                                                selectedTeam.id,
+                                                card.id,
+                                                idx,
+                                                entry,
+                                              )
+                                            }
+                                            className="rounded-lg border border-amber-400/40 bg-amber-400/15 p-2 text-amber-200 hover:bg-amber-400/25 disabled:opacity-40"
+                                            title="Applica stile Cartoon (come Giorgio)"
+                                            aria-label="Applica stile Cartoon"
+                                          >
+                                            {cartoonizingKey === `${selectedTeam.id}:${card.id}:${idx}` ? (
+                                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            ) : (
+                                              <Sparkles className="h-3.5 w-3.5" />
+                                            )}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleRemovePhoto(selectedTeam.id, card.id, idx)
+                                            }
+                                            className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-rose-300 hover:bg-rose-500/20"
+                                            title="Rimuovi foto"
+                                            aria-label="Rimuovi foto"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        </div>
                                       </div>
                                     );
                                   })}

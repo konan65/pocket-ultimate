@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { ImagePlus, Loader2, UploadCloud, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ImagePlus, Loader2, Sparkles, UploadCloud, X } from 'lucide-react';
 import type { CardTypeId } from '../../engine/types';
 import { formatBytes, processCardPhoto, type ProcessedImage } from '../../admin/imageProcessor';
 
@@ -22,24 +22,40 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [cartoonize, setCartoonize] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [processed, setProcessed] = useState<ProcessedImage | null>(null);
   const [playerName, setPlayerName] = useState('');
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+  // Ricalcola istantaneamente l'anteprima quando cambia il file o il toggle Cartoon
+  useEffect(() => {
+    if (!sourceFile) return;
+    let cancelled = false;
     setError(null);
     setProcessing(true);
-    try {
-      const result = await processCardPhoto(file);
-      setProcessed(result);
-    } catch (err) {
-      setProcessed(null);
-      setError(err instanceof Error ? err.message : 'Errore elaborazione immagine.');
-    } finally {
-      setProcessing(false);
-    }
+    processCardPhoto(sourceFile, { cartoonize })
+      .then((result) => {
+        if (!cancelled) setProcessed(result);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setProcessed(null);
+          setError(err instanceof Error ? err.message : 'Errore elaborazione immagine.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setProcessing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceFile, cartoonize]);
+
+  const handleFile = (file: File | undefined) => {
+    if (!file) return;
+    setSourceFile(file);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -82,6 +98,20 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {/* Cartoon toggle */}
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5">
+            <span className="flex items-center gap-2 text-xs font-extrabold text-amber-200">
+              <Sparkles className="h-4 w-4 text-amber-300" />
+              Stile Cartoon (come Giorgio)
+            </span>
+            <input
+              type="checkbox"
+              checked={cartoonize}
+              onChange={(e) => setCartoonize(e.target.checked)}
+              className="h-4 w-4 accent-amber-400"
+            />
+          </label>
+
           {/* Dropzone / Preview */}
           <div
             onDragOver={(e) => {
@@ -92,7 +122,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
-              void handleFile(e.dataTransfer.files?.[0]);
+              handleFile(e.dataTransfer.files?.[0]);
             }}
             className={`relative overflow-hidden rounded-xl border-2 border-dashed transition ${
               dragging
@@ -106,9 +136,16 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                   <img
                     src={processed.dataUrl}
                     alt="Anteprima carta"
-                    className="h-full w-full object-cover object-[50%_20%]"
+                    className={`h-full w-full object-cover object-[50%_20%] transition ${
+                      processing ? 'opacity-60' : ''
+                    }`}
                   />
                 </div>
+                {processing && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-slate-950/40">
+                    <Loader2 className="h-7 w-7 animate-spin text-amber-300" />
+                  </div>
+                )}
                 {playerName.trim() && (
                   <span className="absolute bottom-2 left-2 rounded-md bg-slate-950/85 px-2 py-0.5 text-xs font-black tracking-wide text-white uppercase ring-1 ring-white/20">
                     {playerName.trim()}
@@ -139,7 +176,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                     : 'Clicca o trascina una foto qui'}
                 </div>
                 <p className="text-xs text-slate-400">
-                  Ritaglio automatico 4:3 (volti in alto) e compressione JPEG 600×450 nel browser.
+                  Ritaglio 4:3 (volti in alto), compressione JPEG 600×450 e stile cartoon opzionale.
                 </p>
               </button>
             )}
@@ -150,7 +187,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
               accept="image/*"
               className="hidden"
               onChange={(e) => {
-                void handleFile(e.target.files?.[0]);
+                handleFile(e.target.files?.[0]);
                 e.target.value = '';
               }}
             />
@@ -158,7 +195,9 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
           {processed && (
             <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 ring-1 ring-emerald-500/30">
-              <span>Pronta per l’upload: {processed.width}×{processed.height} JPEG</span>
+              <span>
+                Pronta ({cartoonize ? 'Cartoon' : 'Originale'}): {processed.width}×{processed.height} JPEG
+              </span>
               <strong>{formatBytes(processed.sizeBytes)}</strong>
             </div>
           )}

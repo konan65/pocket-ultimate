@@ -396,7 +396,9 @@ function handleScore(
   const newScores: [number, number] = [...inputState.scores] as [number, number];
   newScores[scoringPlayer] += 1;
 
-  const offName = OFFENSE_CARDS[offCardId].name;
+  const offDef = OFFENSE_CARDS[offCardId];
+  const offName = offDef.name;
+  const offNameIt = offDef.nameIt;
   const relZone = toRelZone(inputState.discZone, scoringPlayer);
   const { sc, dc } = computeClashCoefficients(offCardId, defCardId, relZone);
   const clashInfo = makeClashRecord(inputState, {
@@ -412,7 +414,7 @@ function handleScore(
     roll: roll ?? null,
     outcome: 'score',
     badge: text('META!', 'GOAL!'),
-    detail: text(`Completato ${offName} in End Zone! Punteggio: ${newScores[0]} - ${newScores[1]}.`, `${offName} caught in the end zone! Score: ${newScores[0]} - ${newScores[1]}.`),
+    detail: text(`Completato ${offNameIt} in End Zone! Punteggio: ${newScores[0]} - ${newScores[1]}.`, `${offName} caught in the end zone! Score: ${newScores[0]} - ${newScores[1]}.`),
   });
 
   const scoreZone = fromRelZone(3, scoringPlayer);
@@ -431,7 +433,7 @@ function handleScore(
     freeThrowActive: false,
     lastResolution: {
       title: text(`META! Punto per Squadra ${scoringPlayer + 1}!`, `GOAL! Point for Team ${scoringPlayer + 1}!`),
-      detail: text(`Completato ${offName} in End Zone! Punteggio: ${newScores[0]} - ${newScores[1]}.`, `${offName} caught in the end zone! Score: ${newScores[0]} - ${newScores[1]}.`),
+      detail: text(`Completato ${offNameIt} in End Zone! Punteggio: ${newScores[0]} - ${newScores[1]}.`, `${offName} caught in the end zone! Score: ${newScores[0]} - ${newScores[1]}.`),
       outcome: 'score',
       offenseCard: offCardId,
       defenseCard: defCardId,
@@ -644,10 +646,10 @@ function resolveCompletedThrow(
       : text(' (automatico)', ' (automatic)');
 
   const detail = trapApplies
-    ? text(`${offDef.name} completato${rollNote.it}, ma la difesa chiude la Sideline Trap! Prossimo lancio solo Break.`, `${offDef.name} complete${rollNote.en}, but the defense sets the Sideline Trap! Next throw must be a Break.`)
+    ? text(`${offDef.nameIt} completato${rollNote.it}, ma la difesa chiude Trappato linea! Prossimo lancio solo Buco.`, `${offDef.name} complete${rollNote.en}, but the defense sets the Sideline Trap! Next throw must be a Break.`)
     : grantsFreeThrow
-      ? text(`${offDef.name} completato${rollNote.it}! Avanzato nella ${zoneLabelForAttacker(targetRel).it} con Free Throw attivo.`, `${offDef.name} complete${rollNote.en}! Disc now in ${zoneLabelForAttacker(targetRel).en}, with a Free Throw.`)
-      : text(`${offDef.name} completato${rollNote.it}! Disco avanzato nella ${zoneLabelForAttacker(targetRel).it}.`, `${offDef.name} complete${rollNote.en}! Disc now in ${zoneLabelForAttacker(targetRel).en}.`);
+      ? text(`${offDef.nameIt} completato${rollNote.it}! Avanzato nella ${zoneLabelForAttacker(targetRel).it} con Free Throw attivo.`, `${offDef.name} complete${rollNote.en}! Disc now in ${zoneLabelForAttacker(targetRel).en}, with a Free Throw.`)
+      : text(`${offDef.nameIt} completato${rollNote.it}! Disco avanzato nella ${zoneLabelForAttacker(targetRel).it}.`, `${offDef.name} complete${rollNote.en}! Disc now in ${zoneLabelForAttacker(targetRel).en}.`);
 
   const { sc, dc } = computeClashCoefficients(
     offCard.typeId,
@@ -680,7 +682,7 @@ function resolveCompletedThrow(
     freeThrowActive: trapApplies ? false : grantsFreeThrow,
     phase: 'OFFENSE_PLAY',
     lastResolution: {
-      title: text(`${offDef.name} completo!`, `${offDef.name} complete!`),
+      title: text(`${offDef.nameIt} completo!`, `${offDef.name} complete!`),
       detail,
       outcome: 'complete',
       offenseCard: offCard.typeId,
@@ -937,10 +939,10 @@ export function applyAction(
         isFreeThrowClash,
         phase: 'DEFENSE_PLAY',
         lastResolution: {
-          title: text(`Attacco gioca ${def.name}`, `Offense plays ${def.name}`),
+          title: text(`Attacco gioca ${def.nameIt}`, `Offense plays ${def.name}`),
           detail: isFreeThrowClash
             ? text('Free Throw attivo! La difesa può rispondere solo con Layout D, Travel oppure passare.', 'Free Throw! The defense can only answer with Layout D or Travel, or pass.')
-            : text(`In attesa della risposta difensiva contro ${def.name}.`, `Waiting for the defense to answer ${def.name}.`),
+            : text(`In attesa della risposta difensiva contro ${def.nameIt}.`, `Waiting for the defense to answer ${def.name}.`),
           outcome: 'info',
           offenseCard: card.typeId,
         },
@@ -949,7 +951,7 @@ export function applyAction(
       return appendLog(
         s,
         'throw',
-        text(`Squadra ${inputState.attacker + 1} gioca ${def.name}${isFreeThrowClash ? ' (Free Throw!)' : ''}.`, `Team ${inputState.attacker + 1} plays ${def.name}${isFreeThrowClash ? ' (Free Throw!)' : ''}.`),
+        text(`Squadra ${inputState.attacker + 1} gioca ${def.nameIt}${isFreeThrowClash ? ' (Free Throw!)' : ''}.`, `Team ${inputState.attacker + 1} plays ${def.name}${isFreeThrowClash ? ' (Free Throw!)' : ''}.`),
       );
     }
 
@@ -1031,7 +1033,7 @@ export function applyAction(
       if (defCard.typeId === 'travel') {
         const relZone = toRelZone(state.discZone, state.attacker);
         const { sc, dc } = computeClashCoefficients(offCard.typeId, defCard.typeId, relZone);
-        const detail = text(`Travel annulla ${offDef.name} senza tiro di dado. L’attacco resta fermo nella stessa posizione e deve giocare un’altra carta.`, `Travel cancels ${offDef.name}, no die roll. The offense stays put and must play another card.`);
+        const detail = text(`Travel annulla ${offDef.nameIt} senza tiro di dado. L’attacco resta fermo nella stessa posizione e deve giocare un’altra carta.`, `Travel cancels ${offDef.name}, no die roll. The offense stays put and must play another card.`);
         const clashInfo = makeClashRecord(state, {
           attacker: state.attacker,
           defender: state.defender,
@@ -1064,7 +1066,7 @@ export function applyAction(
         state = appendLog(
           state,
           'defense',
-          text(`Travel! Annullato ${offDef.name}, disco fermo.`, `Travel! ${offDef.name} cancelled, the disc stays put.`),
+          text(`Travel! Annullato ${offDef.nameIt}, disco fermo.`, `Travel! ${offDef.name} cancelled, the disc stays put.`),
         );
         return resolveTrapState(state);
       }
@@ -1080,7 +1082,7 @@ export function applyAction(
           turnoverZone,
           false,
           text('Layout D — Intercetto!', 'Layout D — Interception!'),
-          text(`Difesa spettacolare in tuffo su ${offDef.name}! Turnover nella ${zoneLabelForAttacker(targetRel).it}.`, `Spectacular layout on ${offDef.name}! Turnover in ${zoneLabelForAttacker(targetRel).en}.`),
+          text(`Difesa spettacolare in tuffo su ${offDef.nameIt}! Turnover nella ${zoneLabelForAttacker(targetRel).it}.`, `Spectacular layout on ${offDef.name}! Turnover in ${zoneLabelForAttacker(targetRel).en}.`),
           offCard.typeId,
           defCard.typeId,
           undefined,
@@ -1106,7 +1108,7 @@ export function applyAction(
           turnoverZone,
           wasTrapped,
           text('Stall-Out!', 'Stall-Out!'),
-          text(`Conteggio scaduto su ${offDef.name}! Turnover nella posizione del lanciatore${wasTrapped ? ' (il disco resta intrappolato!)' : ''}.`, `Stalled out on ${offDef.name}! Turnover where the thrower stands${wasTrapped ? ' (the disc stays trapped!)' : ''}.`),
+          text(`Conteggio scaduto su ${offDef.nameIt}! Turnover nella posizione del lanciatore${wasTrapped ? ' (il disco resta intrappolato!)' : ''}.`, `Stalled out on ${offDef.name}! Turnover where the thrower stands${wasTrapped ? ' (the disc stays trapped!)' : ''}.`),
           offCard.typeId,
           defCard.typeId,
           undefined,
@@ -1121,7 +1123,7 @@ export function applyAction(
       if (defCard.typeId === 'reset' && !offDef.isBreakMark && !offDef.isHuck) {
         const relZone = toRelZone(state.discZone, state.attacker);
         const { sc, dc } = computeClashCoefficients(offCard.typeId, defCard.typeId, relZone);
-        const detail = text(`La difesa forza uno scarico: ${offDef.name} è annullato senza tiro di dado. L’attacco deve giocare un’altra carta.`, `The defense forces a reset: ${offDef.name} is cancelled, no die roll. The offense must play another card.`);
+        const detail = text(`La difesa forza uno scarico: ${offDef.nameIt} è annullato senza tiro di dado. L’attacco deve giocare un’altra carta.`, `The defense forces a reset: ${offDef.name} is cancelled, no die roll. The offense must play another card.`);
         const clashInfo = makeClashRecord(state, {
           attacker: state.attacker,
           defender: state.defender,
@@ -1154,7 +1156,7 @@ export function applyAction(
         state = appendLog(
           state,
           'defense',
-          text(`Reset annulla ${offDef.name} (nessun dado).`, `Reset cancels ${offDef.name} (no roll).`),
+          text(`Reset annulla ${offDef.nameIt} (nessun dado).`, `Reset cancels ${offDef.name} (no roll).`),
         );
         return resolveTrapState(state);
       }
@@ -1181,7 +1183,7 @@ export function applyAction(
         pendingNeededRoll: neededRoll,
         phase: 'OFFENSE_ROLL',
         lastResolution: {
-          title: text(`${offDef.name} vs ${defDef.name}`, `${offDef.name} vs ${defDef.name}`),
+          title: text(`${offDef.nameIt} vs ${defDef.nameIt}`, `${offDef.name} vs ${defDef.name}`),
           detail: text(`Lancio ${sc} + difesa ${dc}: serve ${neededRoll} o più al dado per completare il lancio.`, `Throw ${sc} + defense ${dc}: roll ${neededRoll} or more to complete the throw.`),
           outcome: 'info',
           offenseCard: offCard.typeId,
@@ -1193,7 +1195,7 @@ export function applyAction(
       return appendLog(
         clashState,
         'defense',
-        text(`Squadra ${state.defender + 1} risponde con ${defDef.name} (serve ${neededRoll} o più).`, `Team ${state.defender + 1} answers with ${defDef.name} (needs ${neededRoll} or more).`),
+        text(`Squadra ${state.defender + 1} risponde con ${defDef.nameIt} (serve ${neededRoll} o più).`, `Team ${state.defender + 1} answers with ${defDef.name} (needs ${neededRoll} or more).`),
       );
     }
 
@@ -1224,10 +1226,10 @@ export function applyAction(
         success: roll >= needed,
         label:
           roll >= needed
-            ? text(`${offDef.name}: uscito ${roll} (serve ${needed} o più)`, `${offDef.name}: rolled ${roll} (needs ${needed} or more)`)
+            ? text(`${offDef.nameIt}: uscito ${roll} (serve ${needed} o più)`, `${offDef.name}: rolled ${roll} (needs ${needed} or more)`)
             : roll === 1
               ? text(`Handblock! Dado 1 (serve ${needed} o più)`, `Handblock! Rolled 1 (needs ${needed} or more)`)
-              : text(`${offDef.name} fallito: dado ${roll} (serve ${needed} o più)`, `${offDef.name} failed: rolled ${roll} (needs ${needed} or more)`),
+              : text(`${offDef.nameIt} fallito: dado ${roll} (serve ${needed} o più)`, `${offDef.name} failed: rolled ${roll} (needs ${needed} or more)`),
       });
 
       if (roll >= needed) {
@@ -1281,7 +1283,7 @@ export function applyAction(
         turnoverZone,
         false,
         text(`Passaggio incompleto (Dado ${roll}, serviva ${needed} o più)`, `Incomplete pass (rolled ${roll}, needed ${needed} or more)`),
-        text(`${offDef.name} non ricevuto! Turnover nella ${zoneLabelForAttacker(targetRel).it}.`, `${offDef.name} not caught! Turnover in ${zoneLabelForAttacker(targetRel).en}.`),
+        text(`${offDef.nameIt} non ricevuto! Turnover nella ${zoneLabelForAttacker(targetRel).it}.`, `${offDef.name} not caught! Turnover in ${zoneLabelForAttacker(targetRel).en}.`),
         offCard.typeId,
         defCard?.typeId ?? null,
         roll,
