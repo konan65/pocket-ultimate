@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { toKit } from '../art/paint';
 import { tr } from '../i18n';
 import type { TeamConfig } from '../teams';
 import { soundEffects } from '../utils/sound';
@@ -14,19 +15,10 @@ interface GoalCelebrationProps {
 /** With "reduce motion" on, only the final part is shown: no run-up, shaking or flashes. */
 const CALM_START = { tuffo: 2000, faccia: 1500, tabellone: 1950, spike: 1700 };
 
-const isHex = (color: string) => /^#[0-9a-f]{6}$/i.test(color);
-function toSide({ shortName, colors }: TeamConfig): GoalSide {
-  const primary = isHex(colors.primary) ? colors.primary.toLowerCase() : '#dc2626';
-  const accent = isHex(colors.accent) ? colors.accent.toLowerCase() : '#fbbf24';
-  const secondary = isHex(colors.secondary) ? colors.secondary.toLowerCase() : '#ffffff';
-  return {
-    tag: shortName.toUpperCase().slice(0, 5),
-    // Pure black leaves no room for shadows
-    main: primary === '#000000' ? '#2b2b31' : primary,
-    shorts: secondary === primary ? accent : secondary,
-    accent,
-  };
-}
+const toSide = (team: TeamConfig): GoalSide => ({
+  ...toKit(team),
+  tag: team.shortName.toUpperCase().slice(0, 5),
+});
 
 /** Full-screen retro celebration, right after a goal. A tap skips it. */
 export const GoalCelebration: React.FC<GoalCelebrationProps> = ({ goal, teams, onDone }) => {

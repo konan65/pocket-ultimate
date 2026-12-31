@@ -5,19 +5,15 @@
  */
 import atlasUrl from './players.webp';
 import atlas from './players.json';
-import italicUrl from './rubik-latin-900-italic.woff2';
-import blackUrl from './rubik-latin-900-normal.woff2';
 import { tr } from '../i18n';
+import { FONT, clamp, colourSprite, ink, letters, loadArtFont, loadAtlas, rnd, shade, type Atlas, type G, type Kit, type Look } from '../art/paint';
 
 export const STAGE_W = 640;
 export const STAGE_H = 880;
 export const SCENE_MS = 3400;
 const W = STAGE_W, H = STAGE_H;
-const FONT = 'PocketGoal';
 
-type G = CanvasRenderingContext2D;
-type RGB = number[];
-export interface GoalSide { tag: string; main: string; shorts: string; accent: string }
+export interface GoalSide extends Kit { tag: string }
 export interface GoalInfo {
   team: GoalSide;
   rival: GoalSide;
@@ -27,72 +23,30 @@ export interface GoalInfo {
   /** No shaking or flashes for who asked their device for less motion */
   calm: boolean;
 }
-interface Look { main: string; shorts: string; accent: string; skin: number; hair: number }
 type Clip = keyof typeof atlas;
 
 const box = { l: 0, r: W, t: 0, b: H };
 export function setBox(l: number, r: number, t: number, b: number): void { Object.assign(box, { l, r, t, b }); }
 const fill = (g: G, c: string) => { g.fillStyle = c; g.fillRect(box.l - 40, box.t - 40, box.r - box.l + 80, box.b - box.t + 80); };
 
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), part = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-const rnd = (i: number) => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5; return v - Math.floor(v); };
+const part = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
 const out3 = (k: number) => 1 - (1 - k) ** 3;
-const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const mixc = (a: RGB, b: RGB, k: number) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
-const css = (c: RGB) => `rgb(${c})`;
-const shade = (h: string, k: number) => css(mixc(rgb(h), k < 0 ? [28, 6, 34] : [255, 236, 214], Math.abs(k)));
-const ramp = (h: string) => [-.58, -.36, -.15, 0, .24].map((k) => mixc(rgb(h), k < 0 ? [28, 6, 34] : [255, 236, 214], Math.abs(k)));
-/** Readable text on a team colour */
-const ink = (h: string) => { const [x, y, z] = rgb(h); return x * .3 + y * .59 + z * .11 > 165 ? '#1d1030' : '#ffffff'; };
-const list = (s: string) => s.split(' ').map((h) => rgb('#' + h));
-const SKIN = [list('6b3f27 a4683f cf955f f0c394 fde3c4'), list('3d2116 65391f 8c5530 b57a4a d9a272')];
-const HAIR = [list('1c120e 3a2417 5e3b22 8a5a33 b98650'), list('15100f 2a1d18 43302a 5f463b 7d6152'), list('2a1408 4d220d 7a3614 a9501f d47a3a')];
-const WHITE = list('7f879f aeb5c9 d9dde8 f3f2f0 ffffff'), DISC = list('7d8fb5 aebcd8 d6deee f3f6fb ffffff');
-
-// ---- sprites: the atlas holds material and tone numbers, coloured here for each team
-let index: { w: number; d: Uint8Array } | null = null;
+// ---- players
+let index: Atlas | null = null;
 let loading: Promise<void> | null = null;
 let cache = new Map<string, HTMLCanvasElement>();
 
-async function load(): Promise<void> {
-  const image = new Image();
-  image.src = atlasUrl;
-  const fonts = [new FontFace(FONT, `url(${italicUrl})`, { style: 'italic' }), new FontFace(FONT, `url(${blackUrl})`)];
-  await Promise.all([image.decode(), ...fonts.map((f) => f.load().then((ok) => document.fonts.add(ok)))]);
-  const c = document.createElement('canvas');
-  c.width = image.width;
-  c.height = image.height;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(image, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height).data;
-  const out = new Uint8Array(d.length / 4);
-  for (let i = 0; i < out.length; i += 1) out[i] = Math.round(d[i * 4] / 5);
-  index = { w: c.width, d: out };
-  c.width = c.height = 0;
-}
 /** Safe to call at every match: downloads once, tries again after a failure. */
 export function preloadGoalArt(): void {
-  loading ??= load().catch(() => { loading = null; });
+  loading ??= Promise.all([loadAtlas(atlasUrl), loadArtFont()]).then(([a]) => { index = a; }, () => { loading = null; });
 }
 export const isGoalArtReady = (): boolean => index !== null;
 export function forgetSprites(): void { cache = new Map(); }
 
 function sprite(clip: Clip, i: number, look: Look): HTMLCanvasElement {
   const key = `${clip}${i}${look.main}${look.shorts}${look.accent}${look.skin}${look.hair}`;
-  const known = cache.get(key);
-  if (known) return known;
-  const [x, y, w, h] = atlas[clip][i];
-  const pal = [...SKIN[look.skin], ...ramp(look.main), ...WHITE, ...HAIR[look.hair], ...(look.shorts === '#ffffff' ? WHITE : ramp(look.shorts)), ...DISC, ...list('2a120f 3a1a14 3a1a14 3a1a14 3a1a14'), ...ramp(look.accent), ...ramp(look.main)];
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d')!, im = g.createImageData(w, h);
-  for (let r = 0; r < h; r += 1) for (let k = 0; k < w; k += 1) {
-    const v = index!.d[(y + r) * index!.w + x + k];
-    if (v) { const p = pal[v - 1], o = (r * w + k) * 4; im.data[o] = p[0]; im.data[o + 1] = p[1]; im.data[o + 2] = p[2]; im.data[o + 3] = 255; }
-  }
-  g.putImageData(im, 0, 0);
-  cache.set(key, c);
+  let c = cache.get(key);
+  if (!c) cache.set(key, (c = colourSprite(index!, atlas[clip][i], look)));
   return c;
 }
 function put(g: G, clip: Clip, i: number, x: number, y: number, s: number, look: Look, rot = 0) { const m = atlas[clip][i], c = sprite(clip, i, look); g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s); g.drawImage(c, m[4], m[5]); g.restore(); }
@@ -110,13 +64,6 @@ function crowd(g: G, y: number, off: number, o: GoalInfo, t: number, wild: boole
 function shadow(g: G, x: number, y: number, rx: number, ry = 11) { g.fillStyle = 'rgba(94,58,32,.42)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); }
 function splash(g: G, x: number, y: number, k: number, size: number, seed = 0, dir = 0) { if (k <= 0 || k >= 1) return; for (let i = 0; i < 26; i++) { const a = Math.PI + (i + .5) / 26 * Math.PI, v = size * (.45 + rnd(i + seed) * .75), px = x + Math.cos(a) * v * out3(k) + dir * k * 60, py = y + Math.sin(a) * v * out3(k) * 1.1 + k * k * size * .95, r = (1 - k) * (6 + rnd(i + seed + 4) * 17); if (py < y + 14) blob(g, px, py, r * 1.2, r, i * 5 + seed, ['#b98f5c', '#ecd09c', '#f7e2b8', '#d9b378'][i % 4]); } }
 
-// ---- arcade lettering, painted in hard bands
-function letters(g: G, s: string, x: number, y: number, size: number, k = 1, tilt = -.05, c = ['#fff6d6', '#ffe07a', '#f7b733', '#ee8a22', '#d95d1c']) {
-  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(k, k); g.font = `italic 900 ${size}px ${FONT}, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
-  const d = size * .075; g.strokeStyle = '#1d1030'; g.fillStyle = '#1d1030'; g.lineWidth = size * .17; for (let i = 6; i >= 0; i--) { g.strokeText(s, d * i / 6, d * i / 6 * 1.5); }
-  g.strokeStyle = '#ffffff'; g.lineWidth = size * .055; g.strokeText(s, 0, 0);
-  const f = g.createLinearGradient(0, -size * .74, 0, 0); c.forEach((v, i) => { f.addColorStop(i / c.length, v); f.addColorStop(Math.min(1, (i + 1) / c.length - .001), v); }); g.fillStyle = f; g.fillText(s, 0, 0); g.restore();
-}
 function plate(g: G, x: number, y: number, w: number, h: number, col: string) { g.fillStyle = '#1d1030'; g.beginPath(); g.roundRect(x + 5, y + 8, w, h, 14); g.fill(); g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); }
 function score(g: G, o: GoalInfo, t: number, start: number, y: number) { const k = out3(part(t, start, start + 260)); if (!k) return; const v = t > start + 380 ? o.a + 1 : o.a, pop = 1 + .35 * (1 - part(t, start + 380, start + 620)) * (t > start + 380 ? 1 : 0); g.save(); g.translate((1 - k) * (box.l - W), 0); plate(g, 90, y, 460, 82, '#fff7e6'); g.fillStyle = o.team.main; g.beginPath(); g.roundRect(90, y, 150, 82, [14, 0, 0, 14]); g.fill(); g.fillStyle = o.rival.main; g.beginPath(); g.roundRect(400, y, 150, 82, [0, 14, 14, 0]); g.fill(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 40px ${FONT}, sans-serif`; g.fillStyle = ink(o.team.main); g.fillText(o.team.tag, 165, y + 43, 132); g.fillStyle = ink(o.rival.main); g.fillText(o.rival.tag, 475, y + 43, 132); g.fillStyle = '#1d1030'; g.font = `900 ${54 * pop}px ${FONT}, sans-serif`; g.fillText(String(v), 280, y + 44, 62); g.font = `900 54px ${FONT}, sans-serif`; g.fillText('-', 320, y + 40); g.fillText(String(o.b), 360, y + 44, 62); g.restore(); }
 function confetti(g: G, t: number, start: number, o: GoalInfo) { if (t < start) return; const span = box.r - box.l; for (let i = 0; i < 46 * Math.min(2.4, span / W); i++) { const y = box.t + (t - start) * (.22 + rnd(i + 9) * .24) - 40 - rnd(i + 3) * 420; if (y < box.t - 20 || y > box.b) continue; g.save(); g.translate(box.l + rnd(i) * span + Math.sin(t / 260 + i) * 18, y); g.rotate(t / 240 + i); g.scale(1, Math.cos(t / 130 + i * 2)); g.fillStyle = [o.team.main, '#f7b733', '#fff', '#3b9cc4', shade(o.team.main, .4)][i % 5]; g.fillRect(-9, -6, 18, 12); g.restore(); } }

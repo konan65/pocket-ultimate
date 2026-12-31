@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { CardTypeId } from '../engine/types';
+import { PaintedCard } from './PaintedCard';
 import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 
 interface CardArtProps {
@@ -11,7 +12,8 @@ interface CardArtProps {
   showBadges?: boolean;
 }
 
-type ArtStage = 'custom' | 'default' | 'svg';
+/** Team photo, else our drawing; the old photo and the sketch only if downloads fail */
+type ArtStage = 'custom' | 'painted' | 'default' | 'svg';
 
 export const CardArt: React.FC<CardArtProps> = ({
   cardId,
@@ -25,11 +27,11 @@ export const CardArt: React.FC<CardArtProps> = ({
   const resolved = resolveCardArt(team, cardId, cardUid, allTeams);
 
   const [stage, setStage] = useState<ArtStage>(
-    resolved.isCustom ? 'custom' : 'default',
+    resolved.isCustom ? 'custom' : 'painted',
   );
 
   useEffect(() => {
-    setStage(resolved.isCustom ? 'custom' : 'default');
+    setStage(resolved.isCustom ? 'custom' : 'painted');
   }, [cardId, cardUid, team.id, resolved.isCustom]);
 
   const activeSrc =
@@ -39,21 +41,22 @@ export const CardArt: React.FC<CardArtProps> = ({
         ? resolved.defaultSrc
         : null;
 
-  if (activeSrc) {
+  if (activeSrc || stage === 'painted') {
     return (
       <div
         className={`relative overflow-hidden bg-slate-200 ${className}`}
       >
-        <img
-          src={activeSrc}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover object-[50%_20%]"
-          onError={() => {
-            if (stage === 'custom') setStage('default');
-            else setStage('svg');
-          }}
-        />
+        {activeSrc ? (
+          <img
+            src={activeSrc}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover object-[50%_20%]"
+            onError={() => setStage(stage === 'custom' ? 'painted' : 'svg')}
+          />
+        ) : (
+          <PaintedCard cardId={cardId} team={team} onError={() => setStage('default')} />
+        )}
         {showBadges && (
           <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1">
             {resolved.playerName ? (

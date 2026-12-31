@@ -65,6 +65,8 @@ import {
   type StagedUpload,
 } from '../admin/githubApi';
 import { cartoonizeImageUrl, formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
+import { cardPictureUrl, isCardArtReady } from '../art/cardArt';
+import { toKit } from '../art/paint';
 import { deleteInboxSubmissionsBatch } from '../admin/inboxApi';
 import {
   countTeamCustomCards,
@@ -80,6 +82,7 @@ import { GoogleSignInButton } from './admin/GoogleSignInButton';
 import { InboxPanel, type ApprovedSubmissionPayload } from './admin/InboxPanel';
 import { NewTeamModal } from './admin/NewTeamModal';
 import { PhotoUploadModal } from './admin/PhotoUploadModal';
+import { PaintedCard } from './PaintedCard';
 
 const TOKEN_STORAGE_KEY = 'pu_admin_gh_token';
 const ALL_DIVISIONS: TeamDivision[] = ['Open', 'Women', 'Mixed'];
@@ -109,6 +112,11 @@ interface LightboxState {
   subtitle?: string;
   playerName?: string;
   isLogo?: boolean;
+}
+
+/** The drawing used when a team has no photo, as a picture for the enlarged view */
+function getDrawingUrl(cardId: CardTypeId, team: TeamConfig): string {
+  return isCardArtReady() ? cardPictureUrl(cardId, toKit(team)) : `./cards/default/${cardId}.jpg`;
 }
 
 const ALL_CARDS = [
@@ -1841,28 +1849,32 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                 type="button"
                                 onClick={() =>
                                   setLightbox({
-                                    src: resolvePreviewUrl(resolved.src),
+                                    src: resolved.isCustom
+                                      ? resolvePreviewUrl(resolved.src)
+                                      : getDrawingUrl(card.id, selectedTeam),
                                     fallbackSrc: resolved.defaultSrc,
                                     title: getCardName(card.id),
                                     subtitle: resolved.isCustom
                                       ? `Origine: ${resolved.badgeLabel}`
-                                      : 'Foto default',
+                                      : 'Disegno del gioco',
                                     playerName: resolved.playerName,
                                   })
                                 }
                                 title="Clicca per ingrandire"
                                 className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden bg-slate-900"
                               >
-                                <img
-                                  src={resolvePreviewUrl(resolved.src)}
-                                  alt={getCardName(card.id)}
-                                  onError={(e) => {
-                                    e.currentTarget.src = resolved.defaultSrc;
-                                  }}
-                                  className={`h-full w-full object-cover object-[50%_20%] transition group-hover:scale-105 ${
-                                    resolved.isCustom ? '' : 'opacity-45 grayscale'
-                                  }`}
-                                />
+                                {resolved.isCustom ? (
+                                  <img
+                                    src={resolvePreviewUrl(resolved.src)}
+                                    alt={getCardName(card.id)}
+                                    onError={(e) => {
+                                      e.currentTarget.src = resolved.defaultSrc;
+                                    }}
+                                    className="h-full w-full object-cover object-[50%_20%] transition group-hover:scale-105"
+                                  />
+                                ) : (
+                                  <PaintedCard cardId={card.id} team={selectedTeam} />
+                                )}
                                 <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-950/75 text-white opacity-0 transition group-hover:opacity-100">
                                   <ZoomIn className="h-3.5 w-3.5" />
                                 </span>
@@ -1870,7 +1882,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                   className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 text-[9px] font-black text-white"
                                   style={{ backgroundColor: resolved.badgeColor }}
                                 >
-                                  {resolved.isCustom ? resolved.badgeLabel : 'DEFAULT'}
+                                  {resolved.isCustom ? resolved.badgeLabel : 'DISEGNO'}
                                 </span>
                                 {resolved.playerName && (
                                   <span className="absolute bottom-1.5 left-1.5 rounded bg-slate-950/85 px-1.5 py-0.5 text-[9px] font-black text-white">
@@ -2001,26 +2013,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                     type="button"
                                     onClick={() =>
                                       setLightbox({
-                                        src: `./cards/default/${card.id}.jpg`,
+                                        src: getDrawingUrl(card.id, selectedTeam),
                                         title: getCardName(card.id),
-                                        subtitle: 'Foto predefinita del gioco',
+                                        subtitle: 'Disegno del gioco',
                                       })
                                     }
                                     title="Clicca per ingrandire"
                                     className="group relative h-16 w-[86px] shrink-0 cursor-zoom-in overflow-hidden rounded-lg bg-slate-950"
                                   >
-                                    <img
-                                      src={`./cards/default/${card.id}.jpg`}
-                                      alt={getCardName(card.id)}
-                                      className="h-full w-full object-cover object-[50%_20%] opacity-60 grayscale transition group-hover:opacity-90 group-hover:grayscale-0"
-                                    />
+                                    <PaintedCard cardId={card.id} team={selectedTeam} />
                                     <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
                                       <ZoomIn className="h-4 w-4 text-white" />
                                     </span>
                                   </button>
                                   <div className="text-[11px] text-slate-400">
                                     <div className="font-bold text-slate-300">
-                                      Foto default
+                                      Disegno del gioco
                                     </div>
                                     <div>Nessuna foto {selectedTeam.shortName} caricata.</div>
                                   </div>

@@ -4,7 +4,8 @@ import { Layers, Shield, Swords, X } from 'lucide-react';
 import { getCardName } from '../engine/cards';
 import type { DefenseCardInstance, OffenseCardInstance } from '../engine/types';
 import { describeDefenseShort, describeOffenseShort } from './gameText';
-import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, resolveCardArt, useTeams, type TeamConfig } from '../teams';
+import { CardArt } from './CardArt';
+import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, type TeamConfig } from '../teams';
 
 interface DiscardModalProps {
   offenseDiscard: OffenseCardInstance[];
@@ -23,7 +24,6 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
   teams = [DEFAULT_TEAM_P1, DEFAULT_TEAM_P2],
   onClose,
 }) => {
-  const { teams: allTeams } = useTeams();
   const reversedOff = [...offenseDiscard].reverse();
   const reversedDef = [...defenseDiscard].reverse();
 
@@ -73,20 +73,19 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
               <ul className="space-y-1.5">
                 {reversedOff.map((card, i) => {
                   const name = getCardName(card.typeId);
-                  const art = resolveCardArt(teams[0], card.typeId, card.uid, allTeams);
                   return (
                     <li
                       key={`${card.uid}-${i}`}
                       className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-xs"
                     >
                       <div className="flex items-center gap-2.5">
-                        <img
-                          src={art.src}
-                          alt={name}
-                          onError={(e) => {
-                            e.currentTarget.src = art.defaultSrc;
-                          }}
-                          className="h-9 w-12 shrink-0 rounded object-cover object-[50%_20%] border border-rose-500/40"
+                        <CardArt
+                          cardId={card.typeId}
+                          cardUid={card.uid}
+                          deck="offense"
+                          team={teams[0]}
+                          showBadges={false}
+                          className="h-12 w-16 shrink-0 rounded border border-rose-500/40"
                         />
                         <span className="font-bold text-white">{name}</span>
                       </div>
@@ -117,20 +116,19 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
               <ul className="space-y-1.5">
                 {reversedDef.map((card, i) => {
                   const name = getCardName(card.typeId);
-                  const art = resolveCardArt(teams[1], card.typeId, card.uid, allTeams);
                   return (
                     <li
                       key={`${card.uid}-${i}`}
                       className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-xs"
                     >
                       <div className="flex items-center gap-2.5">
-                        <img
-                          src={art.src}
-                          alt={name}
-                          onError={(e) => {
-                            e.currentTarget.src = art.defaultSrc;
-                          }}
-                          className="h-9 w-12 shrink-0 rounded object-cover border border-sky-500/40"
+                        <CardArt
+                          cardId={card.typeId}
+                          cardUid={card.uid}
+                          deck="defense"
+                          team={teams[1]}
+                          showBadges={false}
+                          className="h-12 w-16 shrink-0 rounded border border-sky-500/40"
                         />
                         <span className="font-bold text-white">{name}</span>
                       </div>
