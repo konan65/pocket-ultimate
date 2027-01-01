@@ -64,7 +64,7 @@ export async function loadAtlas(url: string, step = 5): Promise<Atlas> {
 /** Cuts a figure out of an atlas, in the colours of `look`. */
 export function colourSprite(atlas: Atlas, [x, y, w, h]: number[], look: Look, person?: PersonColours): HTMLCanvasElement {
   const pal = [...(person ? list(person.skin) : SKIN[look.skin]), ...ramp(look.main), ...WHITE, ...(person ? list(person.hair) : HAIR[look.hair]), ...(look.shorts === '#ffffff' ? WHITE : ramp(look.shorts)), ...DISC, ...list('2a120f 3a1a14 3a1a14 3a1a14 3a1a14'), ...ramp(look.accent), ...ramp(look.main)];
-  if (person) pal.push(...ramp(person.cap), ...ramp(person.cap), ...ramp(person.eyes));
+  if (person) pal.push(...ramp(person.cap), ...ramp(person.cap), ...ramp(person.eyes), ...ramp(look.accent));
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

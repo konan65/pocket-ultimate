@@ -151,11 +151,11 @@
       ],
       "tagline": "Gianluca, Sara, Giacomo, Chiara e Francesco: in campo c’è tutta la famiglia",
       "colors": {
-        "primary": "#1787d8",
-        "secondary": "#1b3566",
-        "accent": "#ffd23f",
-        "discBg": "#eff8ff",
-        "discText": "#1b3566"
+        "primary": "#7a2296",
+        "secondary": "#5a1a74",
+        "accent": "#e6b64c",
+        "discBg": "#fbf3ff",
+        "discText": "#5a1a74"
       },
       "logo": "./teams/festa-family/logo.png"
     },

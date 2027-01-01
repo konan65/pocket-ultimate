@@ -25,7 +25,7 @@ export function loadCardArt(): Promise<void> {
 /** Same, with the players of a team that has its own */
 const castIndex = new Map<Cast, Atlas>();
 export async function loadTeamCardArt(cast?: Cast): Promise<void> {
-  const own = cast && !castIndex.has(cast) ? loadAtlas(cast.url, 4).then((a) => void castIndex.set(cast, a)) : null;
+  const own = cast && !castIndex.has(cast) ? loadAtlas(cast.url, 3).then((a) => void castIndex.set(cast, a)) : null;
   await Promise.all([loadCardArt(), own]);
 }
 export const isCardArtReady = (cast?: Cast): boolean => index !== null && (!cast || castIndex.has(cast));
