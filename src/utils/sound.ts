@@ -99,7 +99,7 @@ class SoundManager {
   }
 
   /** Arcade soundtrack of a celebration, `from` milliseconds into it. Returns how to stop it. */
-  goal(scene: 'tuffo' | 'faccia' | 'tabellone' | 'spike', from = 0): () => void {
+  goal(scene: 'tuffo' | 'faccia' | 'tabellone' | 'spike' | 'sapuc', from = 0): () => void {
     const notes: OscillatorNode[] = [];
     this.goalNotes = notes;
     const beep = (f: number, at: number, len: number, type: OscillatorType = 'square', volume = 0.05, to?: number) => {
@@ -113,6 +113,11 @@ class SoundManager {
       beep(300, 1, 0.4, 'square', 0.05, 900);
       beep(120, 1.55, 0.3, 'sawtooth', 0.07, 40);
       tune([523, 659, 784, 1047, 784, 1047], from ? from / 1000 : 1.65, 0.1);
+    } else if (scene === 'sapuc') {
+      for (let i = 0; i < 14; i += 1) beep(300 + i * 70, i * 0.08, 0.06, 'triangle', 0.06);
+      beep(110, 1.15, 0.5, 'sawtooth', 0.1, 40);
+      for (let i = 0; i < 8; i += 1) beep([1568, 2093, 2637, 3136][i % 4], 1.25 + i * 0.06, 0.12, 'sine', 0.035);
+      tune([523, 659, 784, 1047, 0, 784, 1047, 1319], from ? from / 1000 : 1.75, 0.11);
     } else if (scene === 'faccia') {
       beep(200, 0.1, 0.95, 'square', 0.04, 1200);
       beep(90, 1.05, 0.3, 'sawtooth', 0.05, 50);

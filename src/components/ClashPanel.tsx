@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { pick, tr } from '../i18n';
 import { motion } from 'framer-motion';
 import { Trophy } from 'lucide-react';
-import { getCardName } from '../engine/cards';
+import { getCardName, isSapuc } from '../engine/cards';
 import { getClashDifficulty, otherPlayer, toRelZone } from '../engine/engine';
 import type {
   CardTypeId,
@@ -56,7 +56,8 @@ const TableCard: React.FC<{
       </div>
     );
   }
-  const name = getCardName(cardId);
+  const sapuc = isSapuc(cardUid);
+  const name = getCardName(cardId, cardUid);
   const art = resolveCardArt(team, cardId, cardUid, allTeams);
   return (
     <>
@@ -67,7 +68,7 @@ const TableCard: React.FC<{
       key={`${cardId}-${cardUid ?? 'none'}`}
       initial={{ y: deck === 'offense' ? 12 : -12, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} ${resultStyle} bg-white pr-1.5 text-left low:h-10 short:h-11 desk:h-full desk:flex-col desk:gap-0 desk:rounded-xl desk:pr-0 desk:text-center`}
+      className={`flex h-[min(3.5rem+var(--extra)*0.35,7rem)] min-w-0 items-center gap-2 overflow-hidden rounded-lg border-2 ${tone} ${resultStyle} ${sapuc ? 'sapuc-frame' : 'bg-white'} pr-1.5 text-left low:h-10 short:h-11 desk:h-full desk:flex-col desk:gap-0 desk:rounded-xl desk:pr-0 desk:text-center`}
     >
       <CardArt
         cardId={cardId}
@@ -78,7 +79,7 @@ const TableCard: React.FC<{
         className="h-full w-2/5 shrink-0 desk:h-auto desk:min-h-0 desk:w-full desk:flex-1"
       />
       <div className="min-w-0 desk:py-2">
-        {art.playerName && (
+        {art.playerName && !sapuc && (
           <div className="truncate text-[10px] leading-none font-black tracking-wide text-amber-600 uppercase">
             {art.playerName}
           </div>

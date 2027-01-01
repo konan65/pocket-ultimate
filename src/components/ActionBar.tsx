@@ -56,7 +56,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   }, [choosing]);
   const acting = getActingPlayer(view);
 
-  const selectedName = selected ? getCardName(selected.card.typeId) : null;
+  const selectedName = selected ? getCardName(selected.card.typeId, selected.card.uid) : null;
   const playButton = onPlaySelected && (
     <button type="button" className={PRIMARY} onClick={onPlaySelected}>
       <span className="truncate">{tr('Gioca', 'Play')} {selectedName}</span>

@@ -3,7 +3,9 @@ import {
   OFFENSE_CARDS,
   buildDefenseDeck,
   buildOffenseDeck,
+  dealSapuc,
   getOffenseSkillCoefficient,
+  isSapuc,
 } from './cards';
 import { text, tr, type Text } from '../i18n';
 import type {
@@ -113,7 +115,7 @@ function drawFromSeparateDeck<T extends CardTypeId>(
   let currentDiscard = [...discard];
 
   if (currentDeck.length === 0 && currentDiscard.length > 0) {
-    currentDeck = shuffle(currentDiscard, rng);
+    currentDeck = dealSapuc(shuffle(currentDiscard, rng), rng);
     currentDiscard = [];
   }
 
@@ -173,6 +175,8 @@ export interface CreateGameOptions {
   scoreLimit?: number;
   startingAttacker?: PlayerIndex;
   rng?: Rng;
+  /** To try the rare card: the first player finds it in the opening hand */
+  startWithSapuc?: boolean;
 }
 
 export function createInitialGameState(options: CreateGameOptions = {}): GameState {
@@ -182,8 +186,14 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
     options.startingAttacker ?? (rng() < 0.5 ? 0 : 1);
   const startingDefender = otherPlayer(startingAttacker);
 
-  let offenseDeck = shuffle(buildOffenseDeck(), rng);
+  let offenseDeck = dealSapuc(shuffle(buildOffenseDeck(), rng), rng);
   let defenseDeck = shuffle(buildDefenseDeck(), rng);
+
+  if (options.startWithSapuc) {
+    const at = offenseDeck.findIndex((card) => card.typeId === 'huck');
+    const sapuc = dealSapuc([offenseDeck[at]], () => 1);
+    offenseDeck = [...sapuc, ...offenseDeck.filter((_, i) => i !== at)];
+  }
 
   const p0Off = offenseDeck.slice(0, 5);
   const p1Off = offenseDeck.slice(5, 10);
@@ -397,8 +407,9 @@ function handleScore(
   newScores[scoringPlayer] += 1;
 
   const offDef = OFFENSE_CARDS[offCardId];
-  const offName = offDef.name;
-  const offNameIt = offDef.nameIt;
+  const sapuc = isSapuc(offCardUid);
+  const offName = sapuc ? 'Sapuc' : offDef.name;
+  const offNameIt = sapuc ? 'Sapuc' : offDef.nameIt;
   const relZone = toRelZone(inputState.discZone, scoringPlayer);
   const { sc, dc } = computeClashCoefficients(offCardId, defCardId, relZone);
   const clashInfo = makeClashRecord(inputState, {
@@ -923,6 +934,27 @@ export function applyAction(
         ...hands[inputState.attacker],
         offense: remainingHand,
       };
+
+      // Sapuc: straight into the end zone, whatever the defense has in hand
+      if (isSapuc(card.uid)) {
+        return handleScore(
+          {
+            ...inputState,
+            hands,
+            offenseDeck,
+            offenseDiscard: [...offenseDiscard, card],
+            pendingOffenseCard: null,
+            pendingDefenseCard: null,
+          },
+          inputState.attacker,
+          card.typeId,
+          null,
+          rng,
+          undefined,
+          undefined,
+          card.uid,
+        );
+      }
 
       // Free Throw applies to next throw EXCEPT huck / break_huck
       const isFreeThrowClash = inputState.freeThrowActive && !def.isHuck;

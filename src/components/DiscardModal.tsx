@@ -72,7 +72,7 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
             ) : (
               <ul className="space-y-1.5">
                 {reversedOff.map((card, i) => {
-                  const name = getCardName(card.typeId);
+                  const name = getCardName(card.typeId, card.uid);
                   return (
                     <li
                       key={`${card.uid}-${i}`}
@@ -115,7 +115,7 @@ export const DiscardModal: React.FC<DiscardModalProps> = ({
             ) : (
               <ul className="space-y-1.5">
                 {reversedDef.map((card, i) => {
-                  const name = getCardName(card.typeId);
+                  const name = getCardName(card.typeId, card.uid);
                   return (
                     <li
                       key={`${card.uid}-${i}`}

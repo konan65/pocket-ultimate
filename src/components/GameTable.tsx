@@ -217,7 +217,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                 teams={teams}
                 targetZone={targetZone}
               />
-              {throwOnTable && <ThrowPreview view={view} throwId={throwOnTable.typeId} />}
+              {throwOnTable && <ThrowPreview view={view} throwId={throwOnTable.typeId} throwUid={throwOnTable.uid} />}
               {/* Choosing a throw: its preview matters more than what has just happened */}
               {!(selected && throwOnTable) && (
                 <MomentBanner view={view} teams={teams} covered={covered} />

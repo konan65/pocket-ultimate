@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Flame } from 'lucide-react';
 import { tr } from '../i18n';
-import { OFFENSE_CARDS } from '../engine/cards';
+import { OFFENSE_CARDS, isSapuc } from '../engine/cards';
 import { fromRelZone, getTargetRelZone, toRelZone } from '../engine/engine';
 import type { OffenseCardId, PublicPlayerView } from '../engine/types';
 import { ZONE_SPAN, ZONE_X_PERCENT } from './FieldBoard';
@@ -11,12 +11,13 @@ import { describeThrow } from './gameText';
 interface ThrowPreviewProps {
   view: PublicPlayerView;
   throwId: OffenseCardId;
+  throwUid?: string;
 }
 
 const LAUNCH_ZONES = [0, 1, 2] as const;
 
 /** Drawn on the field: where the throw goes, what it takes and what a mistake costs. */
-export const ThrowPreview: React.FC<ThrowPreviewProps> = ({ view, throwId }) => {
+export const ThrowPreview: React.FC<ThrowPreviewProps> = ({ view, throwId, throwUid }) => {
   const card = OFFENSE_CARDS[throwId];
   const relZone = toRelZone(view.discZone, view.attacker);
   const targetRel = getTargetRelZone(throwId, relZone);
@@ -24,7 +25,7 @@ export const ThrowPreview: React.FC<ThrowPreviewProps> = ({ view, throwId }) => 
   const to = ZONE_X_PERCENT[fromRelZone(targetRel, view.attacker)];
   const y = view.trapped ? 78 : 50;
   const tip = to > from ? -4 : 4;
-  const { title, needs, miss } = describeThrow(view, throwId);
+  const { title, needs, miss } = describeThrow(view, throwId, throwUid);
 
   return (
     <div className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-md">
@@ -63,6 +64,7 @@ export const ThrowPreview: React.FC<ThrowPreviewProps> = ({ view, throwId }) => 
       </div>
 
       {card.scByRelZone &&
+        !isSapuc(throwUid) &&
         LAUNCH_ZONES.map((zone) => (
           <span
             key={zone}

@@ -5,10 +5,12 @@
  */
 import atlasUrl from './players.webp';
 import atlas from './players.json';
+import heroUrl from '../art/sapucHero.webp';
+import throwUrl from '../art/sapucThrow.webp';
 import kitAtlasUrl from './kitPlayers.webp';
 import kitAtlas from './kitPlayers.json';
 import { tr } from '../i18n';
-import { FONT, clamp, colourSprite, ink, letters, loadArtFont, loadAtlas, rnd, shade, type Atlas, type G, type Kit, type Look } from '../art/paint';
+import { FONT, clamp, colourSprite, css, ink, letters, loadArtFont, loadAtlas, mixc, rgb, rnd, shade, type Atlas, type G, type Kit, type Look } from '../art/paint';
 
 export const STAGE_W = 640;
 export const STAGE_H = 880;
@@ -38,9 +40,13 @@ let index: Atlas | null = null;
 let loading: Promise<void> | null = null;
 let cache = new Map<string, HTMLCanvasElement>();
 
+let sapucArt: HTMLImageElement[] | null = null;
+let sapucLoading: Promise<void> | null = null;
+export const isSapucReady = (): boolean => sapucArt !== null;
 /** Safe to call at every match: downloads once, tries again after a failure. */
 export function preloadGoalArt(): void {
   loading ??= Promise.all([loadAtlas(atlasUrl), loadArtFont()]).then(([a]) => { index = a; }, () => { loading = null; });
+  sapucLoading ??= Promise.all([throwUrl, heroUrl].map(async (url) => { const im = new Image(); im.src = url; await im.decode(); return im; })).then((ims) => { sapucArt = ims; }, () => { sapucLoading = null; });
 }
 /** The same players wearing the kit with the grin, only for the teams that have it */
 let kitIndex: Atlas | null = null;
@@ -162,6 +168,35 @@ function spike(g: G, t: number, o: GoalInfo): void {
   if (t > 1650) letters(g, `+1 ${o.team.tag}`, W / 2, 858 + (1 - out3(part(t, 1650, 1850))) * 120, 74, 1, -.03, ['#ffffff', '#ffffff', '#fff1cf']);
   g.restore();
 }
-export const SCENES = { tuffo, faccia, tabellone, spike };
+
+// 5 — Sapuc: his chrome card spins in, then he steps out of it
+const FOIL = ['#ff5f8f', '#ffb54d', '#fdf36b', '#63f2a5', '#4cc9ff', '#a98bff'];
+const foil = (g: G, x0: number, y0: number, x1: number, y1: number, shift: number) => { const f = g.createLinearGradient(x0, y0, x1, y1), n = 12; for (let i = 0; i <= n; i++) { const u = (((i / n * 2 + shift) % 1) + 1) % 1 * 6, a = Math.floor(u), k = u - a; f.addColorStop(i / n, css(mixc(rgb(FOIL[a % 6]), rgb(FOIL[(a + 1) % 6]), k))); } return f; };
+function star(g: G, x: number, y: number, r: number) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, k = i % 2 ? r * .16 : r; g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } g.fill(); }
+function sapucCard(g: G, t: number, out: number) {
+  const w = 380, h = 530; g.fillStyle = foil(g, -w / 2, -h / 2, w / 2, h / 2, t / 2600); g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 30); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke();
+  g.save(); g.beginPath(); g.roundRect(-w / 2 + 20, -h / 2 + 20, w - 40, h - 108, 18); g.clip(); g.fillStyle = '#2a0a63'; g.fillRect(-w / 2, -h / 2, w, h); for (let i = 0; i < 16; i++) { const a = i * .3927 + t / 1900; g.fillStyle = i % 2 ? '#5b21b6' : '#3b1286'; g.beginPath(); g.moveTo(0, -60); g.arc(0, -60, 520, a, a + .3927); g.fill(); } blob(g, 0, -40, 130, 150, 4, '#a855f7'); blob(g, 0, -40, 92, 110, 9, '#e9d5ff');
+  const im = sapucArt![0], k = 430 / im.height; g.globalAlpha = 1 - out; g.drawImage(im, -im.width * k / 2, -h / 2 + 34, im.width * k, 430); g.globalAlpha = 1;
+  g.globalCompositeOperation = 'overlay'; g.globalAlpha = .45; g.fillStyle = foil(g, -w / 2, -h / 2, w / 2, h / 2, t / 1400 + .4); g.fillRect(-w / 2, -h / 2, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.restore();
+  g.fillStyle = '#1d1030'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 900 58px ${FONT}, sans-serif`; g.fillText('SAPUC', -4, h / 2 - 42);
+  const s = ((t / 900) % 1.6) * (w + 260) - w / 2 - 130; g.save(); g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 30); g.clip(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.moveTo(s, h / 2); g.lineTo(s + 60, h / 2); g.lineTo(s + 190, -h / 2); g.lineTo(s + 130, -h / 2); g.fill(); g.restore();
+}
+function sapuc(g: G, t: number, o: GoalInfo): void {
+  const LAND = 1150, OUT = 1750, cx = 320, cy = 500, sh = t > LAND && !o.calm ? Math.max(0, 1 - (t - LAND) / 420) * 16 : 0, st = Math.floor(t / 34);
+  fill(g, '#14063a'); g.save(); g.translate((rnd(st) - .5) * 2 * sh, (rnd(st + 7) - .5) * 2 * sh);
+  const lit = part(t, LAND, LAND + 250); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + t / 2400, c = FOIL[(i + Math.floor(t / 700)) % 6]; g.globalAlpha = .28 + lit * (i % 2 ? .62 : .3); g.fillStyle = i % 2 ? c : '#3b1286'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 1700, a, a + .2619); g.fill(); } g.globalAlpha = 1;
+  const k = out3(part(t, 0, LAND)), turn = (1 - k) * Math.PI * 6, sx = Math.cos(turn), step = out3(part(t, OUT, OUT + 420));
+  g.save(); g.translate(cx, cy + (1 - k) * 360); const s = (.12 + k * .98) * (1 - step * .06); g.scale(s * (Math.abs(sx) < .04 ? .04 : sx), s); g.rotate((1 - k) * .5 - step * .05);
+  if (sx > 0) sapucCard(g, t, step); else { g.fillStyle = foil(g, -190, -265, 190, 265, t / 1200); g.beginPath(); g.roundRect(-190, -265, 380, 530, 30); g.fill(); g.fillStyle = '#1d1030'; g.beginPath(); g.roundRect(-160, -235, 320, 470, 18); g.fill(); g.fillStyle = '#ffd23f'; star(g, 0, 0, 130); }
+  g.restore();
+  if (step > 0) { const im = sapucArt![1], H1 = 560 + step * 170, W1 = im.width / im.height * H1, hop = t > OUT + 420 && !o.calm ? Math.abs(Math.sin((t - OUT - 420) / 190)) * 12 : 0; g.globalAlpha = Math.min(1, step * 2); g.drawImage(im, cx - W1 / 2, 925 - H1 * .93 - hop + (1 - step) * 30, W1, H1); g.globalAlpha = 1; }
+  for (let i = 0; i < 26; i++) { const q = ((t / 900 + rnd(i)) % 1), x = box.l + rnd(i + 40) * (box.r - box.l), y = box.t + rnd(i + 80) * (box.b - box.t); g.fillStyle = '#fff'; g.globalAlpha = Math.sin(q * 3.14) * (.3 + lit * .7); star(g, x, y, 10 + rnd(i + 9) * 24); } g.globalAlpha = 1;
+  if (!o.calm && t > LAND && t < LAND + 70) fill(g, '#fff');
+  confetti(g, t, LAND + 150, o);
+  if (t > LAND + 120) letters(g, 'SAPUC!', cx - 6, 142, 146, 1 + 1.8 * (1 - out3(part(t, LAND + 120, LAND + 340))), -.05, ['#ffffff', '#dfe9ff', '#9fb4e6', '#5b6fb0', '#c9d6f7']);
+  score(g, o, t, OUT + 350, 772); g.restore();
+}
+export const SCENES = { tuffo, faccia, tabellone, spike, sapuc };
 export type SceneName = keyof typeof SCENES;
-export const SCENE_NAMES = Object.keys(SCENES) as SceneName[];
+/** Sapuc's own scene is only for his goals */
+export const RANDOM_SCENES = (Object.keys(SCENES) as SceneName[]).filter((name) => name !== 'sapuc');

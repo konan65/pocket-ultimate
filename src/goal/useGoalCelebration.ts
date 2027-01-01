@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PlayerIndex } from '../engine/types';
-import { SCENE_NAMES, isGoalArtReady, preloadGoalArt, preloadKitArt, type SceneName } from './scenes';
+import { RANDOM_SCENES, isGoalArtReady, isSapucReady, preloadGoalArt, preloadKitArt, type SceneName } from './scenes';
 
 export interface Goal {
   scorer: PlayerIndex;
@@ -22,7 +22,7 @@ export function findScorer(before: Scores | null, now: Scores | null): PlayerInd
 let last: SceneName | null = null;
 /** Any of the four, never the same twice in a row. */
 export function pickScene(random = Math.random): SceneName {
-  const choice = SCENE_NAMES.filter((name) => name !== last);
+  const choice = RANDOM_SCENES.filter((name) => name !== last);
   last = choice[Math.floor(random() * choice.length)];
   return last;
 }
@@ -36,6 +36,8 @@ export function useGoalCelebration(
   active: boolean,
   /** One of the teams has a kit of its own to download */
   ownKit: boolean,
+  /** Scored by Sapuc, who has a scene for himself */
+  bySapuc: boolean,
   setGoal: (goal: Goal | null) => void,
   onFallback: (scorer: PlayerIndex) => void,
 ): void {
@@ -47,7 +49,7 @@ export function useGoalCelebration(
     const scorer = findScorer(seen, scores);
     if (scorer === null || !seen) setGoal(null);
     else if (isGoalArtReady()) {
-      setGoal({ scorer, before: [seen[scorer], seen[scorer === 0 ? 1 : 0]], scene: pickScene() });
+      setGoal({ scorer, before: [seen[scorer], seen[scorer === 0 ? 1 : 0]], scene: bySapuc && isSapucReady() ? 'sapuc' : pickScene() });
     } else setMissed({ scorer });
   }
 

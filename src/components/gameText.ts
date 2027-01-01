@@ -1,5 +1,5 @@
 import { pick, text, tr, type Text } from '../i18n';
-import { DEFENSE_CARDS, OFFENSE_CARDS, getCardName, getOffenseSkillCoefficient } from '../engine/cards';
+import { DEFENSE_CARDS, OFFENSE_CARDS, getCardName, isSapuc, getOffenseSkillCoefficient } from '../engine/cards';
 import {
   getActingPlayer,
   getClashDifficulty,
@@ -93,6 +93,9 @@ export interface CardLabel {
 /** The few words at the bottom of a card: what it takes, or what it does. */
 export function getCardLabel(view: PublicPlayerView, selected: SelectedCard): CardLabel {
   const relZone = toRelZone(view.discZone, view.attacker);
+  if (isSapuc(selected.card.uid)) {
+    return { text: tr('META!', 'GOAL!'), die: false, useless: false };
+  }
   if (selected.deck === 'offense') {
     // Out of my attack the disc position is not mine: use the start of a point
     const myZone = view.attacker === view.myIndex ? relZone : 0;
@@ -139,6 +142,9 @@ export function describeCard({ deck, card }: SelectedCard): string {
       )
     );
   }
+  if (isSapuc(card.uid)) {
+    return tr('Sapuc è fortissimo: lancia direttamente in meta!', 'Sapuc is unstoppable: he throws it straight into the end zone!');
+  }
   const def = OFFENSE_CARDS[card.typeId];
   if (def.isHuck) {
     return def.isBreakMark
@@ -158,7 +164,15 @@ export function describeCard({ deck, card }: SelectedCard): string {
 export function describeThrow(
   view: PublicPlayerView,
   offenseId: OffenseCardId,
+  uid?: string,
 ): { title: string; needs: string; miss: string | null } {
+  if (isSapuc(uid)) {
+    return {
+      title: tr('Sapuc: META sicura!', 'Sapuc: a sure GOAL!'),
+      needs: tr('Niente dado, e la difesa non può rispondere', 'No roll, and the defense can’t answer'),
+      miss: null,
+    };
+  }
   const card = OFFENSE_CARDS[offenseId];
   const name = getCardName(offenseId);
   const mine = view.attacker === view.myIndex;
@@ -297,6 +311,9 @@ export function describeDefenseEffect(
 export function describePlay(view: PublicPlayerView, selected: SelectedCard): string {
   const relZone = toRelZone(view.discZone, view.attacker);
   if (getPlayAction(view, selected)) {
+    if (isSapuc(selected.card.uid)) {
+      return tr('Giocala: fai subito meta, senza dado e senza difesa.', 'Play it: you score right away, no roll and no defense.');
+    }
     if (selected.deck === 'offense') {
       return `${tr('Se la giochi:', 'If you play it:')} ${describeOffenseEffect(selected.card.typeId, relZone, view.freeThrowActive)}`;
     }

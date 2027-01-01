@@ -68,7 +68,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
     if (roll) soundEffects.diceRoll(roll.ms, roll.goal);
   }, [roll]);
 
-  useGoalCelebration(view.scores, true, false, setGoal, () => {
+  useGoalCelebration(view.scores, true, false, false, setGoal, () => {
     soundEffects.score();
     void confetti({ particleCount: 90, spread: 75, origin: { y: 0.4 } });
   });

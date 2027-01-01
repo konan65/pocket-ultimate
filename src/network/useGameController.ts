@@ -50,6 +50,10 @@ const GUEST_RETRY_MS = 2_000;
 const leftMessage = () =>
   tr('L’avversario ha lasciato la partita.', 'Your opponent has left the match.');
 
+/** ?prova=sapuc puts the rare card in the opening hand, never in online matches. */
+const isTryingSapuc = (): boolean =>
+  new URLSearchParams(window.location.search).get('prova') === 'sapuc';
+
 export function useGameController() {
   const [match, setMatch] = useState<ActiveMatch | null>(null);
   const [hostState, setHostState] = useState<GameState | null>(null);
@@ -196,7 +200,7 @@ export function useGameController() {
   const startLocalOrCpuGame = useCallback(
     (mode: 'cpu' | 'local', scoreLimit: number, teamIds: [string, string]) => {
       cleanupTransport();
-      const initial = createInitialGameState({ scoreLimit });
+      const initial = createInitialGameState({ scoreLimit, startWithSapuc: isTryingSapuc() });
       const newMatch: ActiveMatch = {
         mode,
         role: 'solo',
@@ -542,6 +546,7 @@ export function useGameController() {
 
     const fresh = createInitialGameState({
       scoreLimit: activeMatch.config.scoreLimit,
+      startWithSapuc: isTryingSapuc(),
     });
     commitHostState(fresh);
     const firstActor = getActingPlayer(fresh) ?? 0;

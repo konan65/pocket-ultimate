@@ -91,3 +91,39 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sapuc, the rare chrome card */
+.sapuc-art {
+  background: radial-gradient(circle at 50% 35%, #a855f7, #3b0a78 55%, #12063a);
+}
+.sapuc-rays {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.26) 0 9deg, transparent 9deg 22.5deg);
+  animation: sapuc-spin 26s linear infinite;
+}
+.sapuc-foil,
+.sapuc-frame {
+  background-image: linear-gradient(115deg, #ff5f8f, #ffb54d, #fdf36b, #63f2a5, #4cc9ff, #a98bff, #ff5f8f, #ffb54d, #fdf36b);
+  background-size: 320% 320%;
+  animation: sapuc-shift 5s linear infinite;
+}
+.sapuc-foil {
+  opacity: 0.42;
+  mix-blend-mode: overlay;
+}
+.sapuc-glare {
+  background: linear-gradient(112deg, transparent 42%, rgba(255, 255, 255, 0.85) 50%, transparent 58%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  animation: sapuc-glare 3.4s ease-in-out infinite;
+}
+@keyframes sapuc-spin { to { transform: rotate(360deg); } }
+@keyframes sapuc-shift { to { background-position: 100% 100%; } }
+@keyframes sapuc-glare { 0%, 35% { background-position: 130% 0; } 75%, 100% { background-position: -40% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sapuc-rays,
+  .sapuc-foil,
+  .sapuc-frame,
+  .sapuc-glare {
+    animation: none;
+  }
+}

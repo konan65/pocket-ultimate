@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import type { CardTypeId } from '../engine/types';
+import { isSapuc } from '../engine/cards';
 import { PaintedCard } from './PaintedCard';
+import { SapucArt } from './SapucArt';
 import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 
 interface CardArtProps {
@@ -33,6 +35,9 @@ export const CardArt: React.FC<CardArtProps> = ({
   useEffect(() => {
     setStage(resolved.isCustom ? 'custom' : 'painted');
   }, [cardId, cardUid, team.id, resolved.isCustom]);
+
+  // The same for every team, photos or not
+  if (isSapuc(cardUid)) return <SapucArt className={className} showName={showBadges} />;
 
   const activeSrc =
     stage === 'custom'

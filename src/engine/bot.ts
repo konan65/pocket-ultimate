@@ -1,4 +1,4 @@
-import { DEFENSE_CARDS, OFFENSE_CARDS, getOffenseSkillCoefficient } from './cards';
+import { DEFENSE_CARDS, OFFENSE_CARDS, getOffenseSkillCoefficient, isSapuc } from './cards';
 import {
   getPlayableDefenseCardUids,
   getPlayableOffenseCardUids,
@@ -50,7 +50,7 @@ export function chooseBotAction(
       const scored = hand.map((card) => {
         const def = OFFENSE_CARDS[card.typeId];
         const sc = getOffenseSkillCoefficient(card.typeId, relZone);
-        let score = 0;
+        let score = isSapuc(card.uid) ? 1000 : 0;
 
         // If Free Throw is active, safe or blade throws are essentially auto-complete (unless Layout D / Travel)
         if (state.freeThrowActive && !def.isHuck) {

@@ -1,5 +1,6 @@
 import { text, tr, type Text } from '../i18n';
 import type {
+  CardInstance,
   CardTypeId,
   DefenseCardDef,
   DefenseCardId,
@@ -403,7 +404,29 @@ export function getCardDefinition(typeId: CardTypeId): OffenseCardDef | DefenseC
   return DEFENSE_CARDS[typeId as DefenseCardId];
 }
 
-export function getCardName(typeId: CardTypeId): string {
+/**
+ * Sapuc: every time the deck is shuffled, each Huck has this chance of being him. His throw is
+ * always caught in the end zone and the defense can't answer. 0 takes him out of the game.
+ */
+const SAPUC_CHANCE = 0.1;
+const SAPUC_MARK = '_sapuc';
+export const isSapuc = (uid: string | null | undefined): boolean => !!uid?.endsWith(SAPUC_MARK);
+
+/** For a deck just shuffled: who is behind each Huck this time. */
+export function dealSapuc<T extends CardTypeId>(
+  deck: CardInstance<T>[],
+  rng: () => number,
+): CardInstance<T>[] {
+  return deck.map((card) => {
+    if (card.typeId !== 'huck') return card;
+    const uid = card.uid.replace(SAPUC_MARK, '');
+    return { ...card, uid: rng() > 1 - SAPUC_CHANCE ? uid + SAPUC_MARK : uid };
+  });
+}
+
+/** With `uid`, a special card goes by its own name. */
+export function getCardName(typeId: CardTypeId, uid?: string | null): string {
+  if (isSapuc(uid)) return 'Sapuc';
   const def = getCardDefinition(typeId);
   return tr(def.nameIt, def.name);
 }

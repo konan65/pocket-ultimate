@@ -4,6 +4,7 @@ import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
 import { useWakeLock } from './useWakeLock';
 import { useDiceReveal } from './diceReveal';
+import { isSapuc } from './engine/cards';
 import { getActingPlayer } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
 import { AdminPage } from './components/AdminPage';
@@ -165,7 +166,7 @@ export const App: React.FC = () => {
     }
   }, [view]);
 
-  useGoalCelebration(view?.scores ?? null, match !== null, teams.some((t) => getKit(t.id)?.grin), setGoal, (scorer) => {
+  useGoalCelebration(view?.scores ?? null, match !== null, teams.some((t) => getKit(t.id)?.grin), isSapuc(view?.lastClash?.offenseUid), setGoal, (scorer) => {
     soundEffects.score();
     void confetti({
       particleCount: 90,

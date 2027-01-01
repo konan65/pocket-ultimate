@@ -4,7 +4,10 @@ import {
   ALL_OFFENSE_CARD_LIST,
   buildDefenseDeck,
   buildOffenseDeck,
+  dealSapuc,
+  getCardName,
   getOffenseSkillCoefficient,
+  isSapuc,
 } from './cards';
 import {
   applyAction,
@@ -582,5 +585,55 @@ describe('Pocket Ultimate - Card Drawing, Replenish & Win Condition', () => {
     const view = sanitizeStateForPlayer(s, 0);
     expect(view.offenseDiscard.map((c) => c.typeId)).toContain('blade');
     expect(view.defenseDiscard.map((c) => c.typeId)).toContain('blade_d');
+  });
+});
+
+describe('Sapuc, the rare card', () => {
+  const sapuc = offCard('huck', 'off_huck_sapuc');
+
+  it('hides behind a Huck, now and then', () => {
+    expect(buildOffenseDeck().some((card) => isSapuc(card.uid))).toBe(false);
+    expect(dealSapuc([offCard('huck', 'off_huck_1')], () => 0.95)).toEqual([offCard('huck', 'off_huck_1_sapuc')]);
+    // Back in the deck he is a Huck like the others, and no other card can be him
+    expect(dealSapuc([offCard('huck', 'off_huck_1_sapuc')], () => 0.5)).toEqual([offCard('huck', 'off_huck_1')]);
+    expect(dealSapuc([offCard('hammer')], () => 0.95)).toEqual([offCard('hammer')]);
+    expect(getCardName('huck', 'off_huck_1_sapuc')).toBe('Sapuc');
+  });
+
+  it('can be put in the opening hand to try him', () => {
+    const state = createInitialGameState({ startWithSapuc: true });
+    expect(isSapuc(state.hands[0].offense[0].uid)).toBe(true);
+    const uids = [...state.offenseDeck, ...state.hands[0].offense, ...state.hands[1].offense].map((card) => card.uid.replace('_sapuc', ''));
+    expect(new Set(uids).size).toBe(32);
+  });
+
+  const play = (player: 0 | 1, overrides: Partial<GameState> = {}) => {
+    const base = makeBaseState();
+    const hands: GameState['hands'] = [{ ...base.hands[0] }, { ...base.hands[1] }];
+    hands[player] = { ...hands[player], offense: [sapuc, offCard('backhand')] };
+    const offenseDeck = base.offenseDeck.filter((card) => !isSapuc(card.uid));
+    const state = makeBaseState({ phase: 'OFFENSE_PLAY', attacker: player, hands, offenseDeck, discZone: fromRelZone(0, player), ...overrides });
+    return { state, next: applyAction(state, { type: 'PLAY_OFFENSE_CARD', player, cardUid: sapuc.uid }, () => 0.5) };
+  };
+
+  it.each([0, 1] as const)('scores at once for player %i, without a roll or a defense', (player) => {
+    const { next } = play(player);
+    expect(next.scores[player]).toBe(1);
+    expect(next.scores[1 - player]).toBe(0);
+    expect(next.pendingOffenseCard).toBeNull();
+    expect(next.lastClash).toMatchObject({ offenseUid: sapuc.uid, outcome: 'score', roll: null, defenseCard: null });
+    expect(next.hands[player].offense).toHaveLength(5);
+    const everywhere = [...next.offenseDeck, ...next.offenseDiscard, ...next.hands[0].offense, ...next.hands[1].offense];
+    expect(everywhere.filter((card) => isSapuc(card.uid))).toHaveLength(1);
+  });
+
+  it('can win the match', () => {
+    const { next } = play(0, { scores: [6, 2] });
+    expect(next).toMatchObject({ phase: 'GAME_OVER', winner: 0 });
+  });
+
+  it('stays in hand in a Sideline Trap, like every Huck', () => {
+    const { state } = play(0);
+    expect(getPlayableOffenseCardUids({ ...state, trapped: true })).not.toContain(sapuc.uid);
   });
 });

@@ -13,7 +13,7 @@ interface GoalCelebrationProps {
 }
 
 /** With "reduce motion" on, only the final part is shown: no run-up, shaking or flashes. */
-const CALM_START = { tuffo: 2000, faccia: 1500, tabellone: 1950, spike: 1700 };
+const CALM_START = { tuffo: 2000, faccia: 1500, tabellone: 1950, spike: 1700, sapuc: 1900 };
 
 const toSide = (team: TeamConfig): GoalSide => ({
   ...toKit(team),
