@@ -1,8 +1,8 @@
 /**
  * Teams in the list but not playable yet: shown blacked out, without name or logo.
- * To release a team, take it out of here.
+ * Put a team id here to hide it, take it out to release it.
  */
-const COMING_SOON = new Set<string>(['festa-family']);
+const COMING_SOON = new Set<string>([]);
 
 /** Opening the game once with ?sblocca=stasera makes them playable on that device. */
 const UNLOCK_VALUE = 'stasera';
