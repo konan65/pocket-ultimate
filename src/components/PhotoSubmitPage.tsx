@@ -18,7 +18,7 @@ import {
   isInboxConfigured,
   submitPlayerPhoto,
 } from '../admin/inboxApi';
-import { useTeams } from '../teams';
+import { isComingSoon, useTeams } from '../teams';
 import { LanguageSwitch } from './LanguageSwitch';
 
 const MAX_FILES_PER_SUBMIT = 15;
@@ -61,7 +61,7 @@ export const PhotoSubmitPage: React.FC<PhotoSubmitPageProps> = ({ onExit }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const teamSuggestions = useMemo(
-    () => teams.filter((t) => !t.isMixTeam).map((t) => t.name),
+    () => teams.filter((t) => !t.isMixTeam && !isComingSoon(t.id)).map((t) => t.name),
     [teams],
   );
 

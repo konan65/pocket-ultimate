@@ -3,6 +3,7 @@ import { tr } from '../i18n';
 import { Camera, Check, ChevronDown, Sparkles } from 'lucide-react';
 import {
   countTeamCustomCards,
+  isComingSoon,
   useTeams,
   type TeamConfig,
   type TeamDivision,
@@ -76,6 +77,30 @@ const TeamRow: React.FC<{ team: TeamConfig }> = ({ team }) => {
   );
 };
 
+/** A team still to be revealed: nothing here says which one it is. */
+const ComingSoonRow: React.FC = () => (
+  <button
+    type="button"
+    role="option"
+    aria-selected={false}
+    disabled
+    className="flex w-full items-center gap-2.5 rounded-lg border border-slate-800 bg-black p-2 text-left"
+  >
+    <span
+      aria-hidden
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xl font-black text-slate-500"
+    >
+      ?
+    </span>
+    <span className="min-w-0 flex-1 text-sm font-extrabold text-slate-400">
+      {tr('Squadra misteriosa', 'Mystery team')}
+    </span>
+    <span className="shrink-0 rounded bg-amber-400 px-2 py-1 text-[11px] font-black text-slate-950 uppercase">
+      Coming soon
+    </span>
+  </button>
+);
+
 interface TeamSelectProps {
   label: string;
   selectedId: string;
@@ -100,8 +125,9 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
   const labelId = useId();
 
   const selected = teams.find((t) => t.id === selectedId) ?? teams[0];
+  const comingSoon = teams.filter((team) => isComingSoon(team.id));
   const visibleTeams = teams.filter(
-    (team) => filter === 'Tutte' || team.isMixTeam || team.divisions.includes(filter),
+    (team) => !isComingSoon(team.id) && (filter === 'Tutte' || team.isMixTeam || team.divisions.includes(filter)),
   );
 
   const getOptions = () =>
@@ -231,6 +257,9 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
                 </button>
               );
             })}
+            {comingSoon.map((team) => (
+              <ComingSoonRow key={team.id} />
+            ))}
           </div>
         </div>
       )}

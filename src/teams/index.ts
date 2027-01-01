@@ -56,4 +56,5 @@ export {
   serializeTeamsManifest,
 } from './manifest';
 export type { TeamsManifest } from './manifest';
+export { isComingSoon } from './comingSoon';
 export { TeamsProvider, useTeams } from './TeamsContext';
