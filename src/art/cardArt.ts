@@ -47,7 +47,7 @@ function castSprite(cast: Cast, n: CardTypeId, look: Look): HTMLCanvasElement {
   const known = cache.get(key);
   if (known) return known;
   if (cache.size >= MAX_SPRITES) cache.delete(cache.keys().next().value!);
-  const c = colourSprite(castIndex.get(cast)!, (cast.entries as Record<CardTypeId, Entry>)[n].b, look, cast.people[cast.cards[n]]);
+  const c = colourSprite(castIndex.get(cast)!, (cast.entries as Record<CardTypeId, Entry>)[n].b, look, cast.who?.people[cast.who.cards[n]]);
   cache.set(key, c);
   return c;
 }

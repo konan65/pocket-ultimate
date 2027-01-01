@@ -5,6 +5,8 @@
  */
 import atlasUrl from './players.webp';
 import atlas from './players.json';
+import kitAtlasUrl from './kitPlayers.webp';
+import kitAtlas from './kitPlayers.json';
 import { tr } from '../i18n';
 import { FONT, clamp, colourSprite, ink, letters, loadArtFont, loadAtlas, rnd, shade, type Atlas, type G, type Kit, type Look } from '../art/paint';
 
@@ -40,16 +42,24 @@ let cache = new Map<string, HTMLCanvasElement>();
 export function preloadGoalArt(): void {
   loading ??= Promise.all([loadAtlas(atlasUrl), loadArtFont()]).then(([a]) => { index = a; }, () => { loading = null; });
 }
+/** The same players wearing the kit with the grin, only for the teams that have it */
+let kitIndex: Atlas | null = null;
+let kitLoading: Promise<void> | null = null;
+export function preloadKitArt(): void {
+  kitLoading ??= loadAtlas(kitAtlasUrl, 3).then((a) => { kitIndex = a; }, () => { kitLoading = null; });
+}
+const inKit = (clip: Clip, look: Look): clip is keyof typeof kitAtlas => !!look.grin && kitIndex !== null && clip in kitAtlas;
+const place = (clip: Clip, i: number, look: Look): number[] => (inKit(clip, look) ? kitAtlas[clip][i] : atlas[clip][i]);
 export const isGoalArtReady = (): boolean => index !== null;
 export function forgetSprites(): void { cache = new Map(); }
 
 function sprite(clip: Clip, i: number, look: Look): HTMLCanvasElement {
-  const key = `${clip}${i}${look.main}${look.shorts}${look.accent}${look.skin}${look.hair}`;
+  const key = `${clip}${i}${look.main}${look.shorts}${look.accent}${look.skin}${look.hair}${inKit(clip, look)}`;
   let c = cache.get(key);
-  if (!c) cache.set(key, (c = colourSprite(index!, atlas[clip][i], look)));
+  if (!c) cache.set(key, (c = colourSprite(inKit(clip, look) ? kitIndex! : index!, place(clip, i, look), look)));
   return c;
 }
-function put(g: G, clip: Clip, i: number, x: number, y: number, s: number, look: Look, rot = 0) { const m = atlas[clip][i], c = sprite(clip, i, look); g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s); g.drawImage(c, m[4], m[5]); g.restore(); }
+function put(g: G, clip: Clip, i: number, x: number, y: number, s: number, look: Look, rot = 0) { const m = place(clip, i, look), c = sprite(clip, i, look); g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s); g.drawImage(c, m[4], m[5]); g.restore(); }
 const guy = (t: GoalSide): Look => ({ ...t, skin: 0, hair: 0 }), lady = (t: GoalSide): Look => ({ ...t, skin: 0, hair: 2 }), bear = (t: GoalSide): Look => ({ ...t, skin: 1, hair: 1 });
 
 // ---- painted scenery

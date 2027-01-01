@@ -10,6 +10,7 @@ import { AdminPage } from './components/AdminPage';
 import { PhotoSubmitPage } from './components/PhotoSubmitPage';
 import { DiscardModal } from './components/DiscardModal';
 import { Footer } from './components/Footer';
+import { getKit } from './art/casts';
 import { GoalCelebration } from './goal/GoalCelebration';
 import { useGoalCelebration, type Goal } from './goal/useGoalCelebration';
 import { GoalRollCloseUp } from './components/GoalRollCloseUp';
@@ -164,7 +165,7 @@ export const App: React.FC = () => {
     }
   }, [view]);
 
-  useGoalCelebration(view?.scores ?? null, match !== null, setGoal, (scorer) => {
+  useGoalCelebration(view?.scores ?? null, match !== null, teams.some((t) => getKit(t.id)?.grin), setGoal, (scorer) => {
     soundEffects.score();
     void confetti({
       particleCount: 90,

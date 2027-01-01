@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PlayerIndex } from '../engine/types';
-import { SCENE_NAMES, isGoalArtReady, preloadGoalArt, type SceneName } from './scenes';
+import { SCENE_NAMES, isGoalArtReady, preloadGoalArt, preloadKitArt, type SceneName } from './scenes';
 
 export interface Goal {
   scorer: PlayerIndex;
@@ -34,6 +34,8 @@ export function pickScene(random = Math.random): SceneName {
 export function useGoalCelebration(
   scores: Scores | null,
   active: boolean,
+  /** One of the teams has a kit of its own to download */
+  ownKit: boolean,
   setGoal: (goal: Goal | null) => void,
   onFallback: (scorer: PlayerIndex) => void,
 ): void {
@@ -50,8 +52,10 @@ export function useGoalCelebration(
   }
 
   useEffect(() => {
-    if (active) preloadGoalArt();
-  }, [active, scores]);
+    if (!active) return;
+    preloadGoalArt();
+    if (ownKit) preloadKitArt();
+  }, [active, ownKit, scores]);
 
   useEffect(() => {
     if (missed) onFallback(missed.scorer);

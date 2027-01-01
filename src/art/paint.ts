@@ -4,18 +4,20 @@
  * "material and tone" numbers, coloured here for each team.
  */
 import type { TeamConfig } from '../teams';
-import type { PersonColours } from './casts';
+import { getKit, type PersonColours } from './casts';
 import italicUrl from './rubik-latin-900-italic.woff2';
 import blackUrl from './rubik-latin-900-normal.woff2';
 
 export type G = CanvasRenderingContext2D;
 export type RGB = number[];
 /** Colours of a team, ready to be painted */
-export interface Kit { main: string; shorts: string; accent: string }
+export interface Kit { main: string; shorts: string; accent: string; grin?: boolean }
 export interface Look extends Kit { skin: number; hair: number }
 
 const isHex = (color: string) => /^#[0-9a-f]{6}$/i.test(color);
-export function toKit({ colors }: Pick<TeamConfig, 'colors'>): Kit {
+export function toKit({ id, colors }: Pick<TeamConfig, 'id' | 'colors'>): Kit {
+  const own = getKit(id);
+  if (own) return own;
   const primary = isHex(colors.primary) ? colors.primary.toLowerCase() : '#dc2626';
   const accent = isHex(colors.accent) ? colors.accent.toLowerCase() : '#fbbf24';
   const secondary = isHex(colors.secondary) ? colors.secondary.toLowerCase() : '#ffffff';
@@ -64,7 +66,8 @@ export async function loadAtlas(url: string, step = 5): Promise<Atlas> {
 /** Cuts a figure out of an atlas, in the colours of `look`. */
 export function colourSprite(atlas: Atlas, [x, y, w, h]: number[], look: Look, person?: PersonColours): HTMLCanvasElement {
   const pal = [...(person ? list(person.skin) : SKIN[look.skin]), ...ramp(look.main), ...WHITE, ...(person ? list(person.hair) : HAIR[look.hair]), ...(look.shorts === '#ffffff' ? WHITE : ramp(look.shorts)), ...DISC, ...list('2a120f 3a1a14 3a1a14 3a1a14 3a1a14'), ...ramp(look.accent), ...ramp(look.main)];
-  if (person) pal.push(...ramp(person.cap), ...ramp(person.cap), ...ramp(person.eyes), ...ramp(look.accent));
+  const cap = ramp(person?.cap ?? look.main);
+  pal.push(...cap, ...cap, ...ramp(person?.eyes ?? '#4a2c18'), ...ramp(look.accent));
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
