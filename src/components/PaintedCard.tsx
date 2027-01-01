@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { drawCard, isCardArtReady, loadCardArt } from '../art/cardArt';
+import { drawCard, isCardArtReady, loadTeamCardArt } from '../art/cardArt';
+import { getCast } from '../art/casts';
 import { toKit } from '../art/paint';
 import type { CardTypeId } from '../engine/types';
 import type { TeamConfig } from '../teams';
@@ -15,7 +16,10 @@ interface PaintedCardProps {
 /** The drawing of a card in team colours, painted again whenever its box changes shape. */
 export const PaintedCard: React.FC<PaintedCardProps> = ({ cardId, team, className = '', onError }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [ready, setReady] = useState(isCardArtReady);
+  const cast = getCast(team.id);
+  // Only asks for a new look once a download ends
+  const [, setLoaded] = useState(0);
+  const ready = isCardArtReady(cast);
   const { main, shorts, accent } = toKit(team);
   const kit = useMemo(() => ({ main, shorts, accent }), [main, shorts, accent]);
   const failed = useRef(onError);
@@ -26,14 +30,14 @@ export const PaintedCard: React.FC<PaintedCardProps> = ({ cardId, team, classNam
   useEffect(() => {
     if (ready) return;
     let mounted = true;
-    loadCardArt().then(
-      () => mounted && setReady(true),
+    loadTeamCardArt(cast).then(
+      () => mounted && setLoaded((n) => n + 1),
       () => mounted && failed.current?.(),
     );
     return () => {
       mounted = false;
     };
-  }, [ready]);
+  }, [ready, cast]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -47,7 +51,7 @@ export const PaintedCard: React.FC<PaintedCardProps> = ({ cardId, team, classNam
       if (!w || !h) return;
       canvas.width = w;
       canvas.height = h;
-      drawCard(g, w, h, cardId, kit);
+      drawCard(g, w, h, cardId, kit, cast);
     };
     paint();
     const observer = new ResizeObserver(() => {
@@ -61,7 +65,7 @@ export const PaintedCard: React.FC<PaintedCardProps> = ({ cardId, team, classNam
     });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [ready, cardId, kit]);
+  }, [ready, cardId, kit, cast]);
 
   return <canvas ref={canvasRef} aria-hidden className={`block h-full w-full ${className}`} />;
 };

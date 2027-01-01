@@ -8,11 +8,11 @@ import {
 } from './manifest';
 
 describe('teams manifest parser & serializer', () => {
-  it('parses public/teams/manifest.json cleanly with all 8 LSDF teams', () => {
+  it('parses public/teams/manifest.json cleanly with all 9 teams', () => {
     const parsed = parseTeamsManifest(rawManifest);
 
     expect(parsed).not.toBeNull();
-    expect(parsed).toHaveLength(8);
+    expect(parsed).toHaveLength(9);
     expect(parsed!.map((t) => t.id)).toEqual([
       'cotarica-grandes',
       'gremlins',
@@ -21,6 +21,7 @@ describe('teams manifest parser & serializer', () => {
       'cota-king',
       'cotequila',
       'bronx-in-love',
+      'festa-family',
       'lsdf-mix',
     ]);
 

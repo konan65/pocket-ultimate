@@ -1,3 +1,4 @@
+import { drawnPlayerName } from '../art/casts';
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
 import type { CardTypeId } from '../engine/types';
 import { normalizeCardArtEntries } from './manifest';
@@ -103,6 +104,7 @@ export function resolveCardArt(
     isCustom: false,
     badgeLabel: team.shortName,
     badgeColor: team.colors.primary,
+    playerName: drawnPlayerName(team.id, cardId),
   };
 }
 

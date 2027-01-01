@@ -9,9 +9,9 @@ import {
 import type { TeamConfig } from './types';
 
 describe('LSDF Teams Registry & Card Photo Resolver', () => {
-  it('registers all 7 LSDF teams with exact divisions plus LSDF Mix', () => {
+  it('registers all 7 LSDF teams with exact divisions plus Festa Family and LSDF Mix', () => {
     expect(LSDF_TEAMS).toHaveLength(7);
-    expect(TEAMS).toHaveLength(8);
+    expect(TEAMS).toHaveLength(9);
 
     const byName = Object.fromEntries(TEAMS.map((t) => [t.name, t.divisions]));
     expect(byName['Cotarica Grandes']).toEqual(['Open']);
@@ -25,6 +25,14 @@ describe('LSDF Teams Registry & Card Photo Resolver', () => {
 
     expect(getTeamById('cotarica').id).toBe('cotarica-grandes');
     expect(getTeamById('bronx-in-love').shortName).toBe('BRONX');
+  });
+
+  it('keeps the Festa Family players on their own cards only', () => {
+    const name = (id: string) => resolveCardArt(getTeamById(id), 'layout_d', 'x', TEAMS).playerName;
+    expect(name('festa-family')).toBe('Giacomo');
+    expect(name('cotarica-grandes')).toBeUndefined();
+    expect(name('lsdf-mix')).toBeUndefined();
+    expect(getTeamById('lsdf-mix').mixFromTeamIds).not.toContain('festa-family');
   });
 
   it('resolves single and multi-photo custom team art deterministically by cardUid', () => {

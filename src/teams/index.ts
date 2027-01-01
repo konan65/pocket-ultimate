@@ -2,6 +2,7 @@ import { bronxInLoveTeam } from './bronxInLove';
 import { cotaKingTeam } from './cotaKing';
 import { cotaricaGrandesTeam } from './cotaricaGrandes';
 import { cotequilaTeam } from './cotequila';
+import { festaFamilyTeam } from './festaFamily';
 import { gremlinsTeam } from './gremlins';
 import { lsdfMixTeam } from './lsdfMix';
 import { tequilaBoomBoomTeam } from './tequilaBoomBoom';
@@ -25,7 +26,7 @@ export const LSDF_TEAMS: TeamConfig[] = [
  * Registro completo selezionabile nella webapp:
  * le 7 squadre LSDF + la squadra speciale LSDF Mix che pesca le foto dalle altre.
  */
-export const TEAMS: TeamConfig[] = [...LSDF_TEAMS, lsdfMixTeam];
+export const TEAMS: TeamConfig[] = [...LSDF_TEAMS, festaFamilyTeam, lsdfMixTeam];
 
 export const DEFAULT_TEAM_P1 = cotaricaGrandesTeam;
 export const DEFAULT_TEAM_P2 = tequilaBoomBoomTeam;

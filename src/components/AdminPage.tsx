@@ -66,6 +66,7 @@ import {
 } from '../admin/githubApi';
 import { cartoonizeImageUrl, formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
 import { cardPictureUrl, isCardArtReady } from '../art/cardArt';
+import { getCast } from '../art/casts';
 import { toKit } from '../art/paint';
 import { deleteInboxSubmissionsBatch } from '../admin/inboxApi';
 import {
@@ -116,7 +117,7 @@ interface LightboxState {
 
 /** The drawing used when a team has no photo, as a picture for the enlarged view */
 function getDrawingUrl(cardId: CardTypeId, team: TeamConfig): string {
-  return isCardArtReady() ? cardPictureUrl(cardId, toKit(team)) : `./cards/default/${cardId}.jpg`;
+  return isCardArtReady(getCast(team.id)) ? cardPictureUrl(cardId, toKit(team), getCast(team.id)) : `./cards/default/${cardId}.jpg`;
 }
 
 const ALL_CARDS = [

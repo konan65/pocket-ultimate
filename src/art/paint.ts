@@ -4,6 +4,7 @@
  * "material and tone" numbers, coloured here for each team.
  */
 import type { TeamConfig } from '../teams';
+import type { PersonColours } from './casts';
 import italicUrl from './rubik-latin-900-italic.woff2';
 import blackUrl from './rubik-latin-900-normal.woff2';
 
@@ -42,7 +43,8 @@ export const WHITE = list('7f879f aeb5c9 d9dde8 f3f2f0 ffffff'), DISC = list('7d
 
 
 export interface Atlas { w: number; d: Uint8Array }
-export async function loadAtlas(url: string): Promise<Atlas> {
+/** `step`: distance between two numbers in the file */
+export async function loadAtlas(url: string, step = 5): Promise<Atlas> {
   const image = new Image();
   image.src = url;
   await image.decode();
@@ -53,15 +55,16 @@ export async function loadAtlas(url: string): Promise<Atlas> {
   g.drawImage(image, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height).data;
   const out = new Uint8Array(d.length / 4);
-  for (let i = 0; i < out.length; i += 1) out[i] = Math.round(d[i * 4] / 5);
+  for (let i = 0; i < out.length; i += 1) out[i] = Math.round(d[i * 4] / step);
   const w = c.width;
   c.width = c.height = 0;
   return { w, d: out };
 }
 
 /** Cuts a figure out of an atlas, in the colours of `look`. */
-export function colourSprite(atlas: Atlas, [x, y, w, h]: number[], look: Look): HTMLCanvasElement {
-  const pal = [...SKIN[look.skin], ...ramp(look.main), ...WHITE, ...HAIR[look.hair], ...(look.shorts === '#ffffff' ? WHITE : ramp(look.shorts)), ...DISC, ...list('2a120f 3a1a14 3a1a14 3a1a14 3a1a14'), ...ramp(look.accent), ...ramp(look.main)];
+export function colourSprite(atlas: Atlas, [x, y, w, h]: number[], look: Look, person?: PersonColours): HTMLCanvasElement {
+  const pal = [...(person ? list(person.skin) : SKIN[look.skin]), ...ramp(look.main), ...WHITE, ...(person ? list(person.hair) : HAIR[look.hair]), ...(look.shorts === '#ffffff' ? WHITE : ramp(look.shorts)), ...DISC, ...list('2a120f 3a1a14 3a1a14 3a1a14 3a1a14'), ...ramp(look.accent), ...ramp(look.main)];
+  if (person) pal.push(...ramp(person.cap), ...ramp(person.cap), ...ramp(person.eyes));
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
