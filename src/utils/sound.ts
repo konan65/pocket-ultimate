@@ -1,4 +1,10 @@
+/** Under the other sounds of the game */
+const SONG_VOLUME = 0.3;
+const SONG_FADE = 1.2;
+
 class SoundManager {
+  private song: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private readonly songs = new Map<string, Promise<AudioBuffer>>();
   private ctx: AudioContext | null = null;
   private _muted = false;
   /** Notes of the celebration on screen, to cut them if it is skipped */
@@ -10,6 +16,7 @@ class SoundManager {
 
   setMuted(value: boolean): void {
     this._muted = value;
+    if (this.song) this.song.gain.gain.value = value ? 0 : SONG_VOLUME;
   }
 
   private getContext(): AudioContext | null {
@@ -142,6 +149,53 @@ class SoundManager {
           // Already over
         }
       }
+    };
+  }
+
+  /**
+   * Plays a song from its first note, over and over. Returns how to end it: it goes on for
+   * `tail` seconds and then fades out.
+   */
+  playSong(url: string): (tail: number) => void {
+    let ended = false;
+    let started: typeof this.song = null;
+    const start = async () => {
+      const ctx = this.getContext();
+      if (!ctx) return;
+      let loading = this.songs.get(url);
+      if (!loading) {
+        loading = fetch(url)
+          .then((res) => res.arrayBuffer())
+          .then((data) => ctx.decodeAudioData(data));
+        loading.catch(() => this.songs.delete(url));
+        this.songs.set(url, loading);
+      }
+      const buffer = await loading;
+      if (ended) return;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      gain.gain.value = this._muted ? 0 : SONG_VOLUME;
+      source.connect(gain).connect(ctx.destination);
+      source.start();
+      started = { source, gain };
+      this.song = started;
+    };
+    start().catch(() => {
+      // No music: the match goes on
+    });
+    return (tail) => {
+      ended = true;
+      if (!started || !this.ctx) return;
+      const { source, gain } = started;
+      const from = this.ctx.currentTime + tail;
+      gain.gain.setValueAtTime(gain.gain.value, from);
+      gain.gain.linearRampToValueAtTime(0, from + SONG_FADE);
+      source.stop(from + SONG_FADE);
+      source.onended = () => {
+        if (this.song?.source === source) this.song = null;
+      };
     };
   }
 
