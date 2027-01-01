@@ -10,6 +10,8 @@ interface Die3DProps {
   rollMs?: number;
   /** The tumble is over */
   landed?: boolean;
+  /** At rest, but turned a little: it looks like something to pick up */
+  tilted?: boolean;
 }
 
 type Vec = readonly [number, number, number];
@@ -61,6 +63,7 @@ export const Die3D: React.FC<Die3DProps> = ({
   highlight = 'neutral',
   rollMs = 0,
   landed = rollMs === 0,
+  tilted = false,
 }) => {
   const faceRefs = useRef<Array<SVGGElement | null>>([]);
 
@@ -90,7 +93,8 @@ export const Die3D: React.FC<Die3DProps> = ({
 
     const target = FACE_TARGET_ROTATION[value] ? value : 1;
     if (!rollMs) {
-      show(target);
+      if (tilted) draw(FACE_TARGET_ROTATION[target].rx - 24, FACE_TARGET_ROTATION[target].ry + 32);
+      else show(target);
       return;
     }
 
@@ -115,7 +119,7 @@ export const Die3D: React.FC<Die3DProps> = ({
     };
     step(start);
     return () => cancelAnimationFrame(frame);
-  }, [value, rollMs]);
+  }, [value, rollMs, tilted]);
 
   return (
     <svg
@@ -126,6 +130,7 @@ export const Die3D: React.FC<Die3DProps> = ({
       style={{ margin: -size * 0.4 }}
       className="block shrink-0 select-none"
       // While it tumbles nobody should know the result, screen readers included
+      aria-hidden={tilted || undefined}
       aria-label={landed ? tr(`Dado: ${value}`, `Die: ${value}`) : tr('Il dado rotola', 'The die is rolling')}
       role="img"
     >

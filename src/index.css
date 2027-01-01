@@ -65,6 +65,17 @@ button {
   animation: shimmer-arrows 1.5s ease-in-out infinite;
 }
 
+/* The die calls the player: it blinks and trembles */
+@keyframes die-nudge {
+  0%, 55%, 100% { transform: rotate(0); opacity: 1; }
+  10%, 30%, 50% { transform: rotate(-11deg) scale(1.1); }
+  20%, 40% { transform: rotate(11deg) scale(1.1); opacity: 0.55; }
+}
+.animate-die-nudge {
+  display: block;
+  animation: die-nudge 1.1s ease-in-out infinite;
+}
+
 /* The steady ring stays visible even where the system asks for less motion */
 .animate-pulse-ring {
   box-shadow: 0 0 0 4px #fcd34d;

@@ -1,7 +1,7 @@
 import { tr } from '../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chooseBotAction } from '../engine/bot';
-import { getRollMs } from '../diceReveal';
+import { PULL_FLIGHT_MS, getRollMs } from '../diceReveal';
 import {
   applyAction,
   createInitialGameState,
@@ -142,7 +142,7 @@ export function useGameController() {
       try {
         const nextState = applyAction(current, action);
         lastRollMsRef.current =
-          nextState.lastRollEvent?.seq !== current.lastRollEvent?.seq ? getRollMs(current) : 0;
+          nextState.lastRollEvent?.seq !== current.lastRollEvent?.seq ? getRollMs(current) + (current.phase === 'PULL_ROLL' ? PULL_FLIGHT_MS : 0) : 0;
         commitHostState(nextState);
         setConnError(null);
 

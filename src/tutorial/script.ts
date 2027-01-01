@@ -51,7 +51,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     kind: 'play',
     action: 'ROLL_OFFENSE_THROW',
     roll: 5,
-    text: text('Ahi, è la difesa giusta: adesso ti serve 3 o più. Tira il dado!', 'Ouch, the right defense: now you need 3 or more. Roll the die!'),
+    text: text('Ahi, è la difesa giusta: adesso ti serve 3 o più. Tocca il dado!', 'Ouch, the right defense: now you need 3 or more. Tap the die!'),
   },
   {
     kind: 'play',
@@ -70,7 +70,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     kind: 'play',
     action: 'ROLL_PULL',
     roll: 4,
-    text: text('META! Difesa sbagliata, niente dado. Chi segna poi difende: lancia il Pull.', 'GOAL! Wrong defense, no roll needed. After scoring you defend: throw the pull.'),
+    text: text('META! Difesa sbagliata, niente dado. Chi segna poi difende: tocca il dado per il Pull.', 'GOAL! Wrong defense, no roll needed. After scoring you defend: tap the die to pull.'),
   },
   {
     kind: 'auto',

@@ -80,6 +80,14 @@ class SoundManager {
     if (goal) this.tone(130, end - 0.1, 'triangle', 0.05, 0, 420);
   }
 
+  /** The disc of a pull: a long whoosh, then it touches the ground. */
+  pullFlight(ms: number): void {
+    const end = ms / 1000;
+    this.tone(260, end * 0.5, 'sine', 0.07, 0, 620);
+    this.tone(620, end * 0.5, 'sine', 0.07, end * 0.5, 240);
+    this.tone(120, 0.14, 'triangle', 0.11, end, 60);
+  }
+
   success(): void {
     this.tone(523.25, 0.12, 'triangle', 0.08, 0);
     this.tone(659.25, 0.16, 'triangle', 0.09, 0.08);

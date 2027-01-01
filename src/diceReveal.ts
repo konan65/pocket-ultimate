@@ -7,6 +7,8 @@ const ROLL_MS = 1900;
 const GOAL_ROLL_MS = 3000;
 /** The verdict of the close-up fades out over the match, which is already going on. */
 const VERDICT_MS = 1000;
+/** The disc crosses the field once the die of the pull has stopped. */
+export const PULL_FLIGHT_MS = 1600;
 
 type RollContext = Pick<
   PublicPlayerView,
@@ -35,6 +37,8 @@ export interface RollReveal {
   event: LastRollEvent;
   ms: number;
   goal: boolean;
+  /** Rolled by who is looking at this screen */
+  mine: boolean;
 }
 
 /**
@@ -64,7 +68,7 @@ export function useDiceReveal<T extends { view: PublicPlayerView }>(latest: T | 
     }
     afterRoll.current = latest;
     setVerdict(null);
-    setRoll({ event, ms, goal: isGoalAttempt(shown.view) });
+    setRoll({ event, ms, goal: isGoalAttempt(shown.view), mine: event.roller === shown.view.myIndex });
   }, [latest, shown, roll, hold]);
 
   const finishRoll = useCallback(() => {

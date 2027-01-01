@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { PULL_FLIGHT_MS } from '../diceReveal';
+import { soundEffects } from '../utils/sound';
 import { tr } from '../i18n';
-import { motion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
+import { prefersReducedMotion } from '../useMediaQuery';
 import { ArrowLeft, ArrowRight, Flame, ShieldAlert, Target } from 'lucide-react';
 import type { FieldZone, PlayerIndex } from '../engine/types';
 import type { TeamConfig } from '../teams';
 
 interface FieldBoardProps {
   discZone: FieldZone;
-  prevDiscZone: FieldZone;
+  /** The defense still has to pull: the disc waits in its hands, at the other end */
+  pulling?: boolean;
   attacker: PlayerIndex;
   trapped: boolean;
   freeThrowActive: boolean;
@@ -33,7 +37,8 @@ export const ZONE_SPAN: Record<FieldZone, React.CSSProperties> = {
 };
 
 export const FieldBoard: React.FC<FieldBoardProps> = ({
-  discZone,
+  discZone: landingZone,
+  pulling = false,
   attacker,
   trapped,
   freeThrowActive,
@@ -44,6 +49,8 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
   const attackingTeam = teams[attacker];
   const defendingTeam = teams[attacker === 0 ? 1 : 0];
   const targetEzZone: FieldZone = attacker === 0 ? 3 : 0;
+  // The defense pulls from its own end zone
+  const discZone = pulling ? targetEzZone : landingZone;
   const zoneName =
     discZone === 0 || discZone === 3
       ? tr(
@@ -54,6 +61,21 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
           `metà campo ${teams[discZone === 1 ? 0 : 1].name}`,
           `${teams[discZone === 1 ? 0 : 1].name} half`,
         );
+  // The die of the pull has stopped: the disc flies to where the offense starts from
+  const [wasPulling, setWasPulling] = useState(pulling);
+  const [flying, setFlying] = useState(false);
+  if (pulling !== wasPulling) {
+    setWasPulling(pulling);
+    setFlying(!pulling);
+  }
+  useEffect(() => {
+    if (!flying) return;
+    soundEffects.pullFlight(PULL_FLIGHT_MS - 250);
+    const timer = window.setTimeout(() => setFlying(false), PULL_FLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [flying]);
+  // Until it lands it is still the disc of who threw it
+  const discTeam = pulling || flying ? defendingTeam : attackingTeam;
   const discX = ZONE_X_PERCENT[discZone];
   const discY = trapped ? (fluid ? 78 : 86) : 50;
 
@@ -200,7 +222,11 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
       )}
 
       {/* Animated 175g Frisbee Disc Token */}
+      {flying ? (
+        <PullFlight from={ZONE_X_PERCENT[targetEzZone]} to={discX} toY={discY} team={discTeam} />
+      ) : (
       <motion.div
+        initial={false}
         className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
         animate={{
           left: `${discX}%`,
@@ -215,57 +241,19 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
       >
         <div className="mx-auto flex flex-col items-center">
           <motion.div
-            key={`${discZone}-${attacker}-${trapped}`}
+            key={`${discZone}-${attacker}-${trapped}-${pulling}`}
             initial={{ scale: 0.78, rotateY: 0 }}
             animate={{ scale: 1, rotateY: 360 }}
             transition={{ duration: 0.55, ease: 'easeOut' }}
             className="relative flex h-14 w-14 items-center justify-center rounded-full shadow-2xl sm:h-16 sm:w-16 low:h-11 low:w-11 short:h-11 short:w-11"
             style={{
-              backgroundColor: attackingTeam.colors.discBg,
-              border: `3px solid ${attackingTeam.colors.primary}`,
+              backgroundColor: discTeam.colors.discBg,
+              border: `3px solid ${discTeam.colors.primary}`,
               boxShadow:
                 '0 12px 24px rgba(0,0,0,0.6), inset 0 2px 6px rgba(255,255,255,0.65)',
             }}
           >
-            <svg viewBox="0 0 64 64" className="h-full w-full">
-              <circle
-                cx="32"
-                cy="32"
-                r="25"
-                fill="none"
-                stroke={attackingTeam.colors.discText}
-                strokeWidth="1.5"
-                strokeOpacity="0.45"
-              />
-              <circle
-                cx="32"
-                cy="32"
-                r="20"
-                fill="none"
-                stroke={attackingTeam.colors.discText}
-                strokeWidth="1.2"
-                strokeOpacity="0.3"
-                strokeDasharray="3 2"
-              />
-              <circle
-                cx="32"
-                cy="32"
-                r="15"
-                fill={attackingTeam.colors.primary}
-                fillOpacity="0.16"
-              />
-              <text
-                x="32"
-                y="35"
-                textAnchor="middle"
-                fill={attackingTeam.colors.discText}
-                fontSize="10"
-                fontWeight="900"
-                fontFamily="sans-serif"
-              >
-                {attackingTeam.shortName}
-              </text>
-            </svg>
+            <DiscFace team={discTeam} />
           </motion.div>
 
           <span
@@ -279,6 +267,7 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
           </span>
         </div>
       </motion.div>
+      )}
     </div>
   );
 
@@ -332,6 +321,97 @@ export const FieldBoard: React.FC<FieldBoardProps> = ({
         {pitch}
       </div>
     </section>
+  );
+};
+
+const DiscFace: React.FC<{ team: TeamConfig }> = ({ team }) => (
+  <svg viewBox="0 0 64 64" className="h-full w-full">
+    <circle
+      cx="32"
+      cy="32"
+      r="25"
+      fill="none"
+      stroke={team.colors.discText}
+      strokeWidth="1.5"
+      strokeOpacity="0.45"
+    />
+    <circle
+      cx="32"
+      cy="32"
+      r="20"
+      fill="none"
+      stroke={team.colors.discText}
+      strokeWidth="1.2"
+      strokeOpacity="0.3"
+      strokeDasharray="3 2"
+    />
+    <circle
+      cx="32"
+      cy="32"
+      r="15"
+      fill={team.colors.primary}
+      fillOpacity="0.16"
+    />
+    <text
+      x="32"
+      y="35"
+      textAnchor="middle"
+      fill={team.colors.discText}
+      fontSize="10"
+      fontWeight="900"
+      fontFamily="sans-serif"
+    >
+      {team.shortName}
+    </text>
+  </svg>
+);
+
+const FLIGHT = { duration: (PULL_FLIGHT_MS - 250) / 1000 };
+
+/** Seen from above: the disc comes up towards the viewer, its shadow stays on the grass. */
+const PullFlight: React.FC<{ from: number; to: number; toY: number; team: TeamConfig }> = ({
+  from,
+  to,
+  toY,
+  team,
+}) => {
+  // "Reduce motion": the disc still crosses the field, or nobody would understand the pull,
+  // but straight, without spinning or coming closer
+  const calm = prefersReducedMotion();
+  return (
+  <MotionConfig reducedMotion="never">
+    <motion.span
+      className="pointer-events-none absolute z-10 h-5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/50 blur-[3px]"
+      initial={{ left: `${from}%`, top: '58%', opacity: 0.8 }}
+      animate={{ left: `${to}%`, top: [`58%`, '72%', `${toY + 6}%`], opacity: [0.8, 0.35, 0.9] }}
+      transition={{ ...FLIGHT, ease: 'linear' }}
+    />
+    <motion.span
+      // Dust where it lands
+      className="pointer-events-none absolute z-10 h-16 w-16 rounded-full border-4 border-white"
+      style={{ left: `${to}%`, top: `${toY}%`, x: '-50%', y: '-50%' }}
+      initial={{ opacity: 0, scale: 0.5 }}
+      animate={{ opacity: [0, 0.9, 0], scale: [0.5, 1, 1.9] }}
+      transition={{ duration: 0.25, delay: FLIGHT.duration - 0.02 }}
+    />
+    <motion.div
+      data-pull-flight
+      className="pointer-events-none absolute z-20"
+      style={{ x: '-50%', y: '-50%' }}
+      initial={{ left: `${from}%`, top: '50%' }}
+      animate={{ left: `${to}%`, top: ['50%', calm ? '50%' : '24%', `${toY}%`] }}
+      transition={{ left: { ...FLIGHT, ease: [0.25, 0.3, 0.6, 1] }, top: { ...FLIGHT, ease: ['easeOut', 'easeIn'] } }}
+    >
+      <motion.div
+        className="h-14 w-14 rounded-full shadow-2xl sm:h-16 sm:w-16 low:h-11 low:w-11 short:h-11 short:w-11"
+        style={{ backgroundColor: team.colors.discBg, border: `3px solid ${team.colors.primary}` }}
+        animate={calm ? undefined : { scale: [1, 1.55, 1], rotate: from < to ? 900 : -900 }}
+        transition={{ scale: { ...FLIGHT, ease: ['easeOut', 'easeIn'] }, rotate: { ...FLIGHT, ease: 'linear' } }}
+      >
+        <DiscFace team={team} />
+      </motion.div>
+    </motion.div>
+  </MotionConfig>
   );
 };
 

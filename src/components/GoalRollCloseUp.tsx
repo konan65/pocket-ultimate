@@ -16,7 +16,7 @@ interface GoalRollCloseUpProps {
 
 /** The roll that decides a goal takes the whole screen. */
 export const GoalRollCloseUp: React.FC<GoalRollCloseUpProps> = ({
-  roll: { event, ms },
+  roll: { event, ms, mine },
   landed,
   team,
   onSkip,
@@ -32,7 +32,9 @@ export const GoalRollCloseUp: React.FC<GoalRollCloseUpProps> = ({
       initial={{ opacity: 0 }}
       animate={landed ? { opacity: [1, 1, 0] } : { opacity: 1 }}
       transition={landed ? { duration: 1, times: [0, 0.65, 1] } : { duration: 0.15 }}
-      className={`fixed inset-0 z-[60] flex flex-col items-center justify-center gap-6 overflow-hidden bg-slate-950/90 px-4 text-center text-white short:gap-2 ${
+      className={`fixed inset-0 z-[60] flex items-center gap-6 overflow-hidden bg-slate-950/90 px-4 text-center text-white short:justify-center short:gap-2 ${
+        mine ? 'flex-col justify-end pb-[9vh] short:pb-0' : 'flex-col justify-start pt-[9vh] short:pt-0'
+      } ${
         landed ? 'pointer-events-none' : 'cursor-pointer'
       }`}
     >
@@ -51,22 +53,6 @@ export const GoalRollCloseUp: React.FC<GoalRollCloseUpProps> = ({
         </p>
       </div>
 
-      <motion.div
-        // Comes towards the viewer while it tumbles, then lands
-        initial={{ scale: 0.35 }}
-        animate={{ scale: [0.35, 1.15, 1.15, 1] }}
-        transition={{ duration: ms / 1000, times: [0, 0.35, 0.8, 1] }}
-        className="my-8 short:my-4"
-      >
-        <Die3D
-          value={event.value}
-          size={large ? 190 : short ? 84 : 140}
-          rollMs={ms}
-          landed={landed}
-          highlight={landed ? (success ? 'success' : 'fail') : 'neutral'}
-        />
-      </motion.div>
-
       <div>
         <p className="mb-2 text-base font-bold desk:text-xl">
           {needed === 6 ? tr('Serve 6', 'Needs a 6') : tr(`Serve ${needed} o più`, `Needs ${needed} or more`)}
@@ -84,6 +70,22 @@ export const GoalRollCloseUp: React.FC<GoalRollCloseUpProps> = ({
           ))}
         </div>
       </div>
+
+      <motion.div
+        // Comes towards the viewer while it tumbles, then lands
+        initial={{ scale: 0.35 }}
+        animate={{ scale: [0.35, 1.15, 1.15, 1] }}
+        transition={{ duration: ms / 1000, times: [0, 0.35, 0.8, 1] }}
+        className={`my-8 short:my-4 ${mine ? '' : '-order-1'}`}
+      >
+        <Die3D
+          value={event.value}
+          size={large ? 190 : short ? 84 : 140}
+          rollMs={ms}
+          landed={landed}
+          highlight={landed ? (success ? 'success' : 'fail') : 'neutral'}
+        />
+      </motion.div>
     </motion.div>
   );
 };

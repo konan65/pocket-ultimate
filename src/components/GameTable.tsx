@@ -8,6 +8,7 @@ import { useMediaQuery } from '../useMediaQuery';
 import { soundEffects } from '../utils/sound';
 import { ActionBar } from './ActionBar';
 import { ClashPanel } from './ClashPanel';
+import { DiceSpot } from './DiceSpot';
 import { Dialog } from './Dialog';
 import { FieldBoard } from './FieldBoard';
 import { getPlayAction, type SelectedCard, type TeamPair } from './gameText';
@@ -209,7 +210,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               <FieldBoard
                 fluid
                 discZone={view.discZone}
-                prevDiscZone={view.prevDiscZone}
+                pulling={view.phase === 'PULL_ROLL'}
                 attacker={view.attacker}
                 trapped={view.trapped}
                 freeThrowActive={view.freeThrowActive}
@@ -263,6 +264,15 @@ export const GameTable: React.FC<GameTableProps> = ({
       <p className="hidden shrink-0 text-center text-[11px] text-slate-400 desk:block">
         {tr('© Palladino Production — Tutti i diritti riservati', '© Palladino Production — All rights reserved')}
       </p>
+
+      <DiceSpot
+        view={view}
+        teams={teams}
+        rolling={rolling}
+        hidden={covered || offline || menuOpen}
+        urge={guide?.highlightAction}
+        onAction={onAction}
+      />
 
       {menuOpen && (
         <Dialog title="Pocket Ultimate" onDismiss={() => setMenuOpen(false)}>

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { PULL_FLIGHT_MS } from '../diceReveal';
 import { tr } from '../i18n';
 import { Dices, Hourglass } from 'lucide-react';
 import { getCardName } from '../engine/cards';
@@ -31,29 +32,6 @@ const SECONDARY =
 const IDLE =
   'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 px-3 text-sm font-semibold text-slate-400 short:h-10 desk:h-14 desk:text-lg';
 
-const RollButton: React.FC<{ label: string; onRoll: () => void }> = ({ label, onRoll }) => {
-  // The table takes over as soon as the roll comes back, which online can take a moment
-  const [rolling, setRolling] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  return (
-    <button
-      type="button"
-      disabled={rolling}
-      onClick={() => {
-        setRolling(true);
-        timer.current = window.setTimeout(() => setRolling(false), 2000);
-        onRoll();
-      }}
-      className={PRIMARY}
-    >
-      <Dices className={`h-5 w-5 shrink-0 ${rolling ? 'animate-spin' : ''}`} />
-      {rolling ? tr('Il dado rotola...', 'Rolling...') : label}
-    </button>
-  );
-};
-
 /** One fixed place, within thumb reach, for the prompt and every action of the match. */
 export const ActionBar: React.FC<ActionBarProps> = ({
   view,
@@ -68,7 +46,14 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onLeave,
 }) => {
   const me = view.myIndex;
-  const [pullSixOpen, setPullSixOpen] = useState(true);
+  const [pullSixOpen, setPullSixOpen] = useState(false);
+  // First let the pull land, then ask
+  const choosing = view.phase === 'PULL_6_CHOICE' && !rolling;
+  useEffect(() => {
+    if (!choosing) return;
+    const timer = window.setTimeout(() => setPullSixOpen(true), PULL_FLIGHT_MS + 200);
+    return () => window.clearTimeout(timer);
+  }, [choosing]);
   const acting = getActingPlayer(view);
 
   const selectedName = selected ? getCardName(selected.card.typeId) : null;
@@ -81,6 +66,12 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const tap = useMediaQuery('(hover: hover)') ? tr('clic', 'click') : tr('tocco', 'tap');
   let prompt = '';
   let controls: React.ReactNode;
+  const touchDie = (
+    <div className={IDLE}>
+      <Dices className="h-5 w-5 shrink-0" />
+      {tr('Tocca a te: tira il dado', 'Your turn: roll the die')}
+    </div>
+  );
 
   if (rolling) {
     controls = (
@@ -124,9 +115,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     switch (view.phase) {
       case 'PULL_ROLL':
         prompt = tr('1: parte vicino alla tua End Zone · 2: dalla sua metà · 3-5: dalla sua End Zone · 6: scegli tu', '1: they start near your end zone · 2: from their half · 3-5: from their end zone · 6: you choose');
-        controls = (
-          <RollButton label={tr('Lancia il Pull', 'Throw the pull')} onRoll={() => onAction({ type: 'ROLL_PULL', player: me })} />
-        );
+        controls = touchDie;
         break;
       case 'PULL_6_CHOICE':
         prompt = tr(
@@ -144,31 +133,14 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           `Con 3 o più prendi il disco e parti dalla tua End Zone. Con 1 o 2 cade: attacca ${teams[view.defender].name}, a un passo dalla meta.`,
           `On 3 or more you catch it and start from your end zone. On 1 or 2 you drop it: ${teams[view.defender].name} attacks, one step from the goal.`,
         );
-        controls = (
-          <RollButton
-            label={tr('Prendi il disco (3 o più)', 'Catch the disc (3 or more)')}
-            onRoll={() => onAction({ type: 'ROLL_PULL_CATCH', player: me })}
-          />
-        );
+        controls = touchDie;
         break;
       case 'OFFENSE_ROLL':
         prompt = tr(
           `Per completare il lancio serve ${view.pendingNeededRoll} o più.`,
           `You need ${view.pendingNeededRoll} or more to complete the throw.`,
         );
-        controls = (
-          <RollButton
-            label={
-              (view.pendingNeededRoll ?? 0) > 6
-                ? tr('Tira il dado', 'Roll the die')
-                : tr(
-                    `Tira il dado (${view.pendingNeededRoll} o più)`,
-                    `Roll the die (${view.pendingNeededRoll} or more)`,
-                  )
-            }
-            onRoll={() => onAction({ type: 'ROLL_OFFENSE_THROW', player: me })}
-          />
-        );
+        controls = touchDie;
         if ((view.pendingNeededRoll ?? 0) > 6) {
           prompt = tr('Il lancio non può riuscire: il dado decide solo dove avviene il turnover.', 'The throw can’t succeed: the die only decides where the turnover happens.');
         }
