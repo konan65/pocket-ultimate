@@ -16,12 +16,15 @@ import { getLang, pick, setLang, tr } from '../i18n';
 import type { TeamConfig } from '../teams';
 import { soundEffects } from '../utils/sound';
 import { CardFace } from './CardFace';
+import { DrawFlights, useDraws } from './draws';
 import { TableField } from './TableField';
 import type { SeriesInfo } from '../network/series';
 import type { GoalApproach } from '../diceReveal';
 import './tabletop.css';
 
 const DOUBLE_TAP_MS = 350;
+/** After a throw is cancelled or returned, the cards stay a moment (mine greyed) before the places empty */
+const CLASH_HOLD_MS = 1150;
 type Hand = 'offense' | 'defense';
 
 interface TabletopTableProps {
@@ -105,15 +108,19 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   }, [choosingPull]);
 
   const hand: Hand = manualHand ?? (attacking ? 'offense' : 'defense');
-  const cards: SelectedCard[] =
+  const root = useRef<HTMLDivElement>(null);
+  const draws = useDraws(view, covered || !!rolling || !!approach || pullOpen || view.phase === 'GAME_OVER', hand, root);
+  // The card drawn with two left is not in my hand until the action is resolved
+  const cards: SelectedCard[] = (
     hand === 'offense'
-      ? view.myHand.offense.map((card) => ({ deck: 'offense', card }))
-      : view.myHand.defense.map((card) => ({ deck: 'defense', card }));
+      ? view.myHand.offense.map((card): SelectedCard => ({ deck: 'offense', card }))
+      : view.myHand.defense.map((card): SelectedCard => ({ deck: 'defense', card }))
+  ).filter((item) => !draws.hidden.has(item.card.uid));
   // While the disc goes into the end zone nothing must cover it
   const selected = approach ? null : (cards.find((item) => item.card.uid === selectedUid) ?? null);
 
   const play = (item: SelectedCard): boolean => {
-    const action = rolling || approach ? null : getPlayAction(view, item);
+    const action = rolling || approach || holding ? null : getPlayAction(view, item);
     if (!action) return false;
     soundEffects.cardPlay();
     onAction(action);
@@ -138,7 +145,17 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   // My turn to attack: the empty places are the sign that a card is due
   const myAttack = view.phase === 'OFFENSE_PLAY' && acting === me;
   const newPoint = view.phase.startsWith('PULL');
-  const resolved = pending || myAttack || newPoint ? null : view.lastClash;
+  const clashId = view.lastClash ? `${view.lastClash.offenseUid ?? ''}|${view.lastClash.defenseUid ?? ''}` : null;
+  const [heldClash, setHeldClash] = useState<string | null>(null);
+  const [doneClash, setDoneClash] = useState<string | null>(null);
+  if (myAttack && clashId && heldClash !== clashId && doneClash !== clashId) setHeldClash(clashId);
+  const holding = myAttack && !!clashId && heldClash === clashId && doneClash !== clashId;
+  useEffect(() => {
+    if (!holding) return;
+    const timer = window.setTimeout(() => setDoneClash(clashId), CLASH_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [holding, clashId]);
+  const resolved = pending || (myAttack && !holding) || newPoint ? null : view.lastClash;
   const thrower = resolved?.attacker ?? view.attacker;
   const offenseCard: SelectedCard | null = pending
     ? { deck: 'offense', card: pending }
@@ -178,7 +195,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   const myTurnToPlay =
     acting === me && ((view.phase === 'OFFENSE_PLAY' && hand === 'offense') || (view.phase === 'DEFENSE_PLAY' && hand === 'defense'));
   const myThrow = selected?.deck === 'offense' && myTurnToPlay ? describeThrow(view, selected.card.typeId, selected.card.uid) : null;
-  const canPlay = selected !== null && !rolling && !approach && getPlayAction(view, selected) !== null;
+  const canPlay = selected !== null && !rolling && !approach && !holding && getPlayAction(view, selected) !== null;
 
   const rivalCards = attacking ? view.opponentDefenseCount : view.opponentOffenseCount;
   const menu = [
@@ -230,6 +247,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
       <button
         type="button"
         onClick={onOpenDiscards}
+        data-pile={deck}
         aria-label={tr(`Mazzo ${name}: ${count} carte. Vedi le carte giocate`, `${name} deck: ${count} cards. See the cards played`)}
         className="absolute right-[1.5%] z-[3] h-[calc(68*var(--u))] w-[calc(50*var(--u))]"
         style={{ top }}
@@ -266,7 +284,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   );
 
   return (
-    <div className="tabletop" data-tabletop>
+    <div className="tabletop" data-tabletop ref={root}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="tabletop-bg" aria-hidden>
         <defs>
           <linearGradient id="tt-bg" x1="0" y1="0" x2="0" y2="1">
@@ -378,6 +396,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
               <button
                 key={uid}
                 type="button"
+                data-hand-uid={uid}
                 data-blocked={dim || undefined}
                 aria-pressed={isSelected}
                 aria-label={getCardName(typeId, uid)}
@@ -388,6 +407,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
                 }`}
                 style={{
                   zIndex: isSelected ? 9 : highlighted ? 8 : i,
+                  visibility: draws.arriving.has(uid) ? 'hidden' : undefined,
                   // Spread on the real width of the column, which grows with wide screens
                   transform: `translateX(calc(-50% + ${at * spread} * (var(--wide) - 114 * var(--u)) / 4)) translateY(calc(${isSelected ? -16 : Math.abs(at) ** 2 * 1.5} * var(--u))) rotate(${isSelected ? 0 : at * 4}deg)`,
                 }}
@@ -472,11 +492,13 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
                 hand !== id ? 'text-pu-mut' : id === 'offense' ? 'bg-[#f0506e] text-white' : 'bg-[#3b82f6] text-white'
               }`}
             >
-              {id === 'offense' ? tr('Attacco', 'Offense') : tr('Difesa', 'Defense')} ({view.myHand[id].length})
+              {id === 'offense' ? tr('Attacco', 'Offense') : tr('Difesa', 'Defense')} ({view.myHand[id].length - draws.hiddenByDeck[id]})
             </button>
           ))}
         </div>
       </div>
+
+      <DrawFlights flights={draws.flights} view={view} team={teams[me]} onLanded={draws.landed} />
 
       {error && (
         <div role="alert" className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)+60*var(--u))] z-30 mx-auto flex max-w-md items-center justify-between rounded-lg bg-rose-700 pl-3 text-white">
