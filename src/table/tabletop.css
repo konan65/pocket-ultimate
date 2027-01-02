@@ -72,3 +72,8 @@
 .tabletop-moment p { font-size: calc(14 * var(--u)); }
 .tabletop-moment p:first-child { font-size: calc(33 * var(--u)); }
 .tabletop-moment p:nth-child(2) { font-size: calc(19 * var(--u)); }
+
+/* The tutorial has Giorgio where my opponent's hand would be */
+.tabletop-column.tabletop-guided {
+  padding-top: calc(env(safe-area-inset-top) + 56 * var(--u));
+}

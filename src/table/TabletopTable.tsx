@@ -4,6 +4,7 @@ import { BookOpen, History, Languages, LayoutPanelTop, LogOut, Menu, Trophy, Vol
 import { CardArt } from '../components/CardArt';
 import { DiceSpot } from '../components/DiceSpot';
 import { Dialog } from '../components/Dialog';
+import type { TableGuide } from '../components/GameTable';
 import { describeCard, describePlay, describeThrow, getPlayAction, withTeamNames, type SelectedCard, type TeamPair } from '../components/gameText';
 import { MomentBanner } from '../components/MomentBanner';
 import { PullSixDialog } from '../components/PullSixDialog';
@@ -40,6 +41,8 @@ interface TabletopTableProps {
   onLeave: () => void;
   /** The previous look, for this visit only */
   onUseClassic: () => void;
+  /** Tutorial: who explains, and what to touch next */
+  guide?: TableGuide;
 }
 
 const BUTTON = 'rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(9*var(--u))] text-[max(14px,calc(18*var(--u)))] leading-none transition active:scale-95';
@@ -63,6 +66,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   onOpenRules,
   onLeave,
   onUseClassic,
+  guide,
 }) => {
   const me = view.myIndex;
   const rival: PlayerIndex = me === 0 ? 1 : 0;
@@ -117,6 +121,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
       return;
     }
     setSelectedUid(selectedUid === uid ? null : uid);
+    guide?.onSelect(uid);
   };
 
   // Cards already resolved stay on the table until the next throw, each on its owner's side
@@ -254,9 +259,14 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
         <path d="M0 79 Q50 99 100 79 V84 Q50 104 0 84 Z" fill="#f0385a" />
       </svg>
 
-      <div className="tabletop-column">
+      <div className={`tabletop-column ${guide ? 'tabletop-guided' : ''}`}>
+        {guide && (
+          <div aria-live="polite" className="z-[9] mx-[calc(8*var(--u))] mb-[calc(8*var(--u))] min-h-20 shrink-0 overflow-hidden rounded-[calc(14*var(--u))] bg-amber-300 px-3 py-1.5 text-[max(15px,calc(17*var(--u)))] leading-[1.12] shadow-lg">
+            {guide.message}
+          </div>
+        )}
         {/* The cards in my opponent's hand */}
-        <div
+        {!guide && <div
           role="img"
           aria-label={tr(`${teams[rival].name} ha ${rivalCards} carte`, `${teams[rival].name} has ${rivalCards} cards`)}
           className="absolute top-[calc(env(safe-area-inset-top)+10*var(--u))] left-[37%] h-[calc(88*var(--u))]"
@@ -271,7 +281,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
               />
             );
           })}
-        </div>
+        </div>}
 
         <div className="relative min-h-0 flex-1 px-[calc(9*var(--u))]">
           <div className="relative h-full">
@@ -328,6 +338,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
             const at = i - (cards.length - 1) / 2;
             const isSelected = uid === selectedUid;
             const spread = Math.min(1, 4 / Math.max(1, cards.length - 1));
+            const highlighted = uid === guide?.highlightUid;
             const dim = myTurnToPlay && !allowed(item);
             return (
               <button
@@ -339,14 +350,20 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
                 onClick={() => tapCard(item)}
                 className={`tabletop-card absolute top-[calc(6*var(--u))] left-1/2 h-[calc(150*var(--u))] w-[calc(98*var(--u))] transition-transform duration-150 ${isSapuc(uid) ? 'sapuc-frame' : ''} ${
                   isSelected ? 'outline-[calc(4*var(--u))] outline-[#fcc419]' : ''
+                } ${highlighted ? 'animate-pulse-ring' : ''
                 }`}
                 style={{
-                  zIndex: isSelected ? 9 : i,
+                  zIndex: isSelected ? 9 : highlighted ? 8 : i,
                   // Spread on the real width of the column, which grows with wide screens
                   transform: `translateX(calc(-50% + ${at * spread} * (var(--wide) - 114 * var(--u)) / 4)) translateY(calc(${isSelected ? -16 : Math.abs(at) ** 2 * 1.5} * var(--u))) rotate(${isSelected ? 0 : at * 4}deg)`,
                 }}
               >
                 <CardFace view={view} item={item} team={teams[me]} />
+                {highlighted && (
+                  <span className="absolute inset-x-[calc(4*var(--u))] top-[46%] rounded-full bg-[#fcc419] py-[calc(3*var(--u))] text-center text-[max(12px,calc(15*var(--u)))] leading-none shadow-lg">
+                    {guide?.highlightHint}
+                  </span>
+                )}
                 {dim && !isSelected && <span className="absolute inset-0 bg-slate-500/60" />}
               </button>
             );
@@ -369,21 +386,29 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
               </>
             )}
             {canPlay && (
-              <button type="button" className={`${BUTTON} mt-[calc(8*var(--u))] w-full bg-[#fcc419] text-[#13213d]`} onClick={() => play(selected)}>
+              <button type="button" className={`${BUTTON} mt-[calc(8*var(--u))] w-full bg-[#fcc419] text-[#13213d] ${guide?.highlightAction ? 'animate-pulse-ring' : ''}`} onClick={() => play(selected)}>
                 {tr('Gioca', 'Play')} {getCardName(selected.card.typeId, selected.card.uid)}
               </button>
             )}
           </div>
         )}
 
-        <button
+        {guide ? (
+          <button
+            type="button"
+            onClick={guide.onSkip}
+            className="tabletop-corner top-[calc(env(safe-area-inset-top)+7*var(--u))] left-[calc(8*var(--u))] h-[max(36px,calc(40*var(--u)))] rounded-full px-[calc(18*var(--u))] text-[max(14px,calc(17*var(--u)))] shadow-lg"
+          >
+            {tr('Salta', 'Skip')}
+          </button>
+        ) : <button
           type="button"
           onClick={() => setMenuOpen(true)}
           aria-label="Menu"
           className="tabletop-corner top-[calc(env(safe-area-inset-top)+9*var(--u))] left-[calc(11*var(--u))] h-[calc(44*var(--u))] w-[calc(44*var(--u))] justify-center rounded-full shadow-lg"
         >
           <Menu className="h-[58%] w-[58%]" strokeWidth={3} />
-        </button>
+        </button>}
         <div className="tabletop-corner top-0 right-0 h-[calc(env(safe-area-inset-top)+49*var(--u))] max-w-[52%] flex-row-reverse gap-[calc(8*var(--u))] rounded-bl-[calc(14*var(--u))] pt-[env(safe-area-inset-top)] pr-[calc(10*var(--u))] pl-[calc(12*var(--u))]">
           {score(rival)}
         </div>
@@ -419,7 +444,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
         </div>
       )}
 
-      <DiceSpot view={view} teams={teams} rolling={rolling} hidden={covered || offline || menuOpen} onAction={onAction} />
+      <DiceSpot view={view} teams={teams} rolling={rolling} hidden={covered || offline || menuOpen} urge={guide?.highlightAction} rivalTop={guide && 'calc(env(safe-area-inset-top) + 62 * var(--u) + 6.5rem)'} onAction={onAction} />
 
       {choosingPull && pullOpen && (
         <PullSixDialog
