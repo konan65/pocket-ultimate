@@ -1,10 +1,13 @@
 /** The picture of each card, for teams that have no photo of their own. */
 import { DEFENSE_CARDS } from '../engine/cards';
 import type { CardTypeId } from '../engine/types';
-import { colourSprite, letters, loadArtFont, loadAtlas, rnd, shade, type Atlas, type G, type Kit, type Look } from './paint';
+import { FONT, colourSprite, letters, loadArtFont, loadAtlas, rnd, shade, type Atlas, type G, type Kit, type Look } from './paint';
 import type { Cast } from './casts';
 import atlasUrl from './cards.webp';
 import rawAtlas from './cards.json';
+
+/** Someone's photo in place of the drawn player */
+export interface PhotoPlayer { sticker: { canvas: HTMLCanvasElement; cutBottom: boolean }; place: { scale: number; dx: number; dy: number }; name: string }
 
 type Figure = CardTypeId | 'mark';
 type Point = [number, number];
@@ -74,9 +77,9 @@ const RIVAL: Look = { main: '#44546f', shorts: '#2a3650', accent: '#d9dde8', ski
 const PAD: Partial<Record<CardTypeId, number[]>> = { hammer: [40, 10, 200, 0], scoober: [230, 60, 40, 0], backhand: [150, 20, 30, 0], forehand: [30, 20, 130, 0], blade: [30, 20, 60, 0], huck: [20, 40, 250, 0], break_huck: [0, 60, 90, 0], break_backhand: [0, 30, 50, 0], break_forehand: [50, 30, 0, 0], reset: [40, 40, 110, 0], travel: [110, 10, 110, 0], stall_out: [0, 30, 0, 40], hammer_d: [60, 130, 0, 0], scoober_d: [0, 120, 90, 0], blade_d: [90, 10, 90, 0], backhand_d: [0, 20, 110, 0], forehand_d: [110, 20, 0, 0], lockdown_backhand_d: [40, 20, 120, 0], lockdown_forehand_d: [120, 20, 40, 0], layout_d: [0, 60, 80, 40] };
 const BOX: Partial<Record<CardTypeId, number[]>> = { break_backhand: [300, 200, 950, 800], break_forehand: [50, 200, 700, 800], break_huck: [60, 40, 960, 700], break_backhand_d: [250, 320, 850, 900], break_forehand_d: [150, 320, 750, 900], travel: [270, 130, 730, 680], reset: [270, 95, 840, 640] };
 /** Paints a card for the exact shape it is shown in. */
-export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, cast?: Cast): void {
+export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, cast?: Cast, photo?: PhotoPlayer): void {
   const D = cast ? (cast.entries as Record<CardTypeId, Entry>)[n] : atlas[n], L: Look = { ...kit, skin: LOOK[n][0], hair: LOOK[n][1] }, [R, Lf, Dc, Hd] = D.a, def = n in DEFENSE_CARDS, hue = HUE[family(n)], p = PAD[n] || [0, 0, 0, 0];
-  const [x0, y0, x1, y1] = BOX[n] || [D.f[0] - p[0] - 14, D.f[1] - p[1] - 14, D.f[2] + p[2] + 14, D.f[3] + p[3]], tilt = n === 'layout_d' && w / h < 1 ? .72 : 0, len = x1 - x0, hgt = y1 - y0, s = Math.min(w / (len * Math.cos(tilt) + hgt * Math.sin(tilt) * .6), h / (len * Math.sin(tilt) + hgt * Math.cos(tilt))), cx = (x0 + x1) / 2, cy = tilt ? (y0 + y1) / 2 : w / h < (x1 - x0) / (y1 - y0) ? (y0 + y1) / 2 + Math.min(120, (h / s - (y1 - y0)) * .22) : (y0 + y1) / 2;
+  const [x0, y0, x1, y1] = BOX[n] || [D.f[0] - p[0] - 14, D.f[1] - p[1] - 14, D.f[2] + p[2] + 14, D.f[3] + p[3]], tilt = !photo && n === 'layout_d' && w / h < 1 ? .72 : 0, len = x1 - x0, hgt = y1 - y0, s = Math.min(w / (len * Math.cos(tilt) + hgt * Math.sin(tilt) * .6), h / (len * Math.sin(tilt) + hgt * Math.cos(tilt))), cx = (x0 + x1) / 2, cy = tilt ? (y0 + y1) / 2 : w / h < (x1 - x0) / (y1 - y0) ? (y0 + y1) / 2 + Math.min(120, (h / s - (y1 - y0)) * .22) : (y0 + y1) / 2;
   g.save(); g.scale(s, s); g.translate(w / s / 2 - cx, h / s / 2 - cy); const X0 = cx - w / s / 2, X1 = cx + w / s / 2, Y0 = cy - h / s / 2, Y1 = cy + h / s / 2, hx = Hd[0], hy = Hd[1] + 130;
   // backdrop: sunny for throws, deep for defense
   const base = def ? shade(hue, -.5) : hue; g.fillStyle = base; g.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
@@ -85,7 +88,14 @@ export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, ca
   if (n !== 'layout_d') { blob(g, hx, hy + 20, 262, 300, 4, def ? shade(hue, -.12) : shade(hue, .55)); blob(g, hx, hy + 20, 214, 250, 9, def ? shade(hue, .12) : '#fff3d6'); }
   g.fillStyle = def ? 'rgba(10,4,24,.4)' : 'rgba(94,58,32,.4)'; if (n !== 'layout_d') { g.beginPath(); g.ellipse(500, G, 170, 15, 0, 0, 7); g.fill(); }
   const Y = '#ffd23f', W = 34, O = '#ffffff', mark = (dx: number, dy: number, k: number, flip = false) => { g.save(); if (flip) { g.translate(1000 + dx, 0); g.scale(-1, 1); fig(g, 'mark', RIVAL, 0, dy, k); } else fig(g, 'mark', RIVAL, dx, dy, k); g.restore(); };
-  const me = () => { if (cast) { const b = D.b; g.drawImage(castSprite(cast, n, L), b[4], b[5]); } else fig(g, n, L); };
+  const own = () => {
+    const { canvas: c, cutBottom } = photo!.sticker, { scale, dx, dy } = photo!.place, top = Math.max(Y0 + 24, Math.min(D.f[1], 170)), foot = cutBottom ? Y1 + 20 : Math.min(Y1 - 10, 920);
+    const k0 = Math.min((foot - top) / c.height, (X1 - X0) * .92 / c.width), k = k0 * scale;
+    // Grows around the face, and a body cut by the photo never ends in mid-air
+    const y = foot - c.height * k0 * .85 - c.height * k * .15 + dy;
+    g.drawImage(c, cx - c.width * k / 2 + dx, cutBottom ? Math.max(y, Y1 + 20 - c.height * k) : y, c.width * k, c.height * k);
+  };
+  const me = () => { if (photo) own(); else if (cast) { const b = D.b; g.drawImage(castSprite(cast, n, L), b[4], b[5]); } else fig(g, n, L); };
   if (tilt) { g.translate(cx, cy); g.rotate(-tilt); g.translate(-cx, -cy); }
   switch (n) {
     case 'backhand': arrow(g, [[Dc[0], Dc[1]], [Dc[0] - 20, 250], [470, 150], [310, 300]], W, Y); me(); break;
@@ -93,10 +103,10 @@ export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, ca
     case 'hammer': arrow(g, [[Dc[0] + 10, Dc[1]], [560, 40], [790, 130], [745, 600]], W, Y); me(); break;
     case 'scoober': arrow(g, [[Dc[0], Dc[1]], [Dc[0] - 40, 80], [330, 90], [300, 520]], W, Y); me(); break;
     case 'blade': me(); arrow(g, [[Dc[0] - 4, Dc[1] + 50], [Dc[0] - 40, 420], [Dc[0] - 40, 540], [Dc[0] + 30, 700]], W * .8, Y); break;
-    case 'huck': arrow(g, [[R[0], R[1]], [520, 90], [700, 90], [800, 330]], W * 1.15, Y, { tail: .05 }); me(); disc(g, 2, 775, 440, .72, L, .35); break;
+    case 'huck': arrow(g, [[R[0], R[1]], [520, 90], [700, 90], [800, 330]], W * 1.15, Y, { tail: .05 }); if (photo) { disc(g, 2, 775, 440, .72, L, .35); me(); } else { me(); disc(g, 2, 775, 440, .72, L, .35); } break;
     case 'break_backhand': mark(330, 60, .92); me(); arrow(g, [[Dc[0] + 20, Dc[1]], [930, 700], [960, 420], [860, 250]], W, Y); break;
     case 'break_forehand': mark(-330, 60, .92, true); me(); arrow(g, [[Dc[0] - 20, Dc[1]], [70, 700], [40, 420], [140, 250]], W, Y); break;
-    case 'break_huck': mark(280, 80, .9); arrow(g, [[R[0], R[1]], [330, 70], [700, 60], [890, 330]], W * 1.1, Y, { tail: .05 }); me(); disc(g, 2, 850, 455, .66, L, .35); break;
+    case 'break_huck': mark(280, 80, .9); arrow(g, [[R[0], R[1]], [330, 70], [700, 60], [890, 330]], W * 1.1, Y, { tail: .05 }); if (photo) { disc(g, 2, 850, 455, .66, L, .35); me(); } else { me(); disc(g, 2, 850, 455, .66, L, .35); } break;
     case 'backhand_d': arrow(g, [[X1 + 60, 190], [900, 220], [860, 330], [Lf[0] + 10, Lf[1] - 20]], W * .8, O, { head: false }); burst(g, Lf[0], Lf[1], 105, 1); disc(g, 1, Lf[0] + 26, Lf[1] - 62, .5, L, .3); me(); break;
     case 'forehand_d': arrow(g, [[X0 - 60, 190], [100, 220], [140, 330], [R[0] - 10, R[1] - 20]], W * .8, O, { head: false }); burst(g, R[0], R[1], 105, 2); disc(g, 1, R[0] - 26, R[1] - 62, .5, L, -.3); me(); break;
     case 'hammer_d': arrow(g, [[X1 + 60, 330], [760, 60], [560, 40], [R[0] + 30, R[1] - 40]], W * .8, O, { head: false }); burst(g, R[0], R[1] - 26, 105, 3); disc(g, 0, R[0] + 6, R[1] - 74, .5, L, .5); me(); break;
@@ -112,6 +122,10 @@ export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, ca
     case 'layout_d': { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? shade(hue, .3) : O; const y = D.f[1] + 40 + i * 34, x = D.f[0] - 260 + rnd(i) * 200; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 330, y - 60); g.lineTo(x + 334, y - 50); g.fill(); } const e = [Math.max(R[0], Lf[0]), R[1]]; burst(g, D.f[2] - 14, e[1], 120, 3); disc(g, 1, D.f[2] + 4, e[1] - 36, .56, L, .3); me(); break; }
   }
   g.restore();
+  if (photo?.name) {
+    const size = Math.min(w, h) * .1; g.save(); g.font = `italic 900 ${size}px ${FONT}, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left';
+    const tw = Math.min(w * .9, g.measureText(photo.name).width + size * 1.1), x = w * .04, y = h - size * 1.85; g.fillStyle = '#1d1030'; g.beginPath(); g.roundRect(x, y, tw, size * 1.5, size * .45); g.fill(); g.fillStyle = '#ffd23f'; g.fillText(photo.name, x + size * .5, y + size * .8, tw - size); g.restore();
+  }
 }
 
 /** For the few places that need a plain picture. Only after `loadCardArt`. */

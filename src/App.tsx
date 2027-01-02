@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
@@ -33,6 +33,10 @@ import { soundEffects } from './utils/sound';
 import { useMediaQuery } from './useMediaQuery';
 import { startsOnTabletop } from './table/look';
 import { TabletopTable } from './table/TabletopTable';
+import { setMyCard } from './mycard/store';
+
+/** Trial page, reached only from its link */
+const MyCardPage = lazy(() => import('./mycard/MyCardPage').then((m) => ({ default: m.MyCardPage })));
 
 function isAdminRouteActive(): boolean {
   const hash = window.location.hash.toLowerCase();
@@ -53,14 +57,19 @@ function isSubmitRouteActive(): boolean {
   return params.get('submit') === '1';
 }
 
+const isMyCardRouteActive = (): boolean => /^#\/?crea-carta/.test(window.location.hash.toLowerCase());
+
 export const App: React.FC = () => {
   // Every text is read while rendering: subscribing here refreshes the whole app
   useLang();
   const [adminMode, setAdminMode] = useState<boolean>(() => isAdminRouteActive());
   const [submitMode, setSubmitMode] = useState<boolean>(() => isSubmitRouteActive());
 
+  const [myCardMode, setMyCardMode] = useState(isMyCardRouteActive);
+
   useEffect(() => {
     const onHashChange = () => {
+      setMyCardMode(isMyCardRouteActive());
       setAdminMode(isAdminRouteActive());
       setSubmitMode(isSubmitRouteActive());
     };
@@ -83,6 +92,8 @@ export const App: React.FC = () => {
     }
     setAdminMode(false);
     setSubmitMode(false);
+    setMyCardMode(false);
+    setMyCard(null);
   };
 
   const {
@@ -128,7 +139,7 @@ export const App: React.FC = () => {
   const view = shown?.view ?? null;
 
   // Il caricamento con il logo si vede una volta sola, all'apertura (non con un invito a una stanza)
-  const [splash, setSplash] = useState(() => !getRoomFromUrl() && !isAdminRouteActive() && !isSubmitRouteActive());
+  const [splash, setSplash] = useState(() => !getRoomFromUrl() && !isAdminRouteActive() && !isSubmitRouteActive() && !isMyCardRouteActive());
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [discardsOpen, setDiscardsOpen] = useState(false);
@@ -254,6 +265,22 @@ export const App: React.FC = () => {
             startLocalOrCpuGame('cpu', SCORE_LIMIT, [teams[0].id, teams[1].id]);
           }}
         />
+      </div>
+    );
+  }
+
+  if (myCardMode && !match) {
+    return (
+      <div className="min-h-dvh bg-pu-bg">
+        <Suspense fallback={null}>
+          <MyCardPage
+            onExit={exitAdmin}
+            onPlay={(teamId, cardId) => {
+              const rival = teamId === DEFAULT_TEAM_P2.id ? DEFAULT_TEAM_P1.id : DEFAULT_TEAM_P2.id;
+              startLocalOrCpuGame('cpu', SCORE_LIMIT, [teamId, rival], 1, cardId);
+            }}
+          />
+        </Suspense>
       </div>
     );
   }

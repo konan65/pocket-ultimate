@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { drawCard, isCardArtReady, loadTeamCardArt } from '../art/cardArt';
 import { getCast } from '../art/casts';
 import { toKit } from '../art/paint';
+import { useMyCard } from '../mycard/store';
 import type { CardTypeId } from '../engine/types';
 import type { TeamConfig } from '../teams';
 
@@ -17,6 +18,7 @@ interface PaintedCardProps {
 export const PaintedCard: React.FC<PaintedCardProps> = ({ cardId, team, className = '', onError }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cast = getCast(team.id);
+  const mine = useMyCard(cardId, team.id);
   // Only asks for a new look once a download ends
   const [, setLoaded] = useState(0);
   const ready = isCardArtReady(cast);
@@ -51,7 +53,7 @@ export const PaintedCard: React.FC<PaintedCardProps> = ({ cardId, team, classNam
       if (!w || !h) return;
       canvas.width = w;
       canvas.height = h;
-      drawCard(g, w, h, cardId, kit, cast);
+      drawCard(g, w, h, cardId, kit, cast, mine ?? undefined);
     };
     paint();
     const observer = new ResizeObserver(() => {
@@ -65,7 +67,7 @@ export const PaintedCard: React.FC<PaintedCardProps> = ({ cardId, team, classNam
     });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [ready, cardId, kit, cast]);
+  }, [ready, cardId, kit, cast, mine]);
 
   return <canvas ref={canvasRef} aria-hidden className={`block h-full w-full ${className}`} />;
 };

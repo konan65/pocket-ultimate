@@ -9,6 +9,7 @@ import {
   sanitizeStateForPlayer,
 } from '../engine/engine';
 import type {
+  CardTypeId,
   GameState,
   PlayerAction,
   PlayerIndex,
@@ -211,9 +212,9 @@ export function useGameController() {
   }, [match, hostState, executeHostAction]);
 
   const startLocalOrCpuGame = useCallback(
-    (mode: 'cpu' | 'local', scoreLimit: number, teamIds: [string, string], bestOf: BestOf = 1) => {
+    (mode: 'cpu' | 'local', scoreLimit: number, teamIds: [string, string], bestOf: BestOf = 1, startWith?: CardTypeId) => {
       cleanupTransport();
-      const initial = createInitialGameState({ scoreLimit, startWithSapuc: isTryingSapuc() });
+      const initial = createInitialGameState({ scoreLimit, startWithSapuc: isTryingSapuc(), startWith });
       const newMatch: ActiveMatch = {
         mode,
         role: 'solo',
