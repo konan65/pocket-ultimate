@@ -49,9 +49,7 @@ data = {
     'giorgio': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio-head.webp'),
     'scene': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio.webp'),
 }
-font = 'data:font/woff2;base64,' + b64(f'{R}/src/table/barlow-condensed-latin-700-normal.woff2')
-css = (f"@font-face{{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url({font}) format('woff2')}}\n"
-       + open(f'{SRC}/style.css').read() + '\n' + open(f'{SRC}/panel.css').read())
+css = open(f'{SRC}/style.css').read() + '\n' + open(f'{SRC}/panel.css').read()
 engine = open(f'{GEN}/motore.js').read()
 js = open(f'{SRC}/app.js').read()
 
@@ -60,6 +58,7 @@ html = f'''<!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>Pocket Ultimate, prototipo</title>
 <meta name="claude:search" content="Prototipo cliccabile dell'app mobile di Pocket Ultimate, il gioco di carte sull'Ultimate Frisbee, nella grafica «tavolo» del gioco vero. Solo ruolo utente: scelta squadra, partita contro il computer, online con codice stanza, in due sullo stesso telefono, regole e tutorial. Telefono a sinistra, pannello di prova con attività e note a destra.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
 <style>{css}</style></head><body>
 <div id="stage">
 <div id="bar"><button type="button" class="pb solid" data-a="panel">Prova</button></div>
@@ -69,8 +68,9 @@ html = f'''<!DOCTYPE html>
 <details class="pd" open><summary><span>Cose da provare</span><span class="t2" id="tn"></span><i aria-hidden="true"></i></summary><div class="pdb"><ul class="tests" id="tests"></ul></div></details>
 <details class="pd"><summary><span>Parti da</span><i aria-hidden="true"></i></summary><div class="pdb"><div class="codes">{sc('L01','Lobby')}{sc('L02','Menu squadre')}{sc('L03','Online')}{sc('L04','In due')}{sc('L05','Partita in sospeso')}{sc('L07','Impara con Giorgio')}</div>
 <h2 class="s20 t2">Tavolo</h2><div class="codes">{sc('M01','Tira il pull')}{sc('M02','Attacchi')}{sc('M03','Carta scelta')}{sc('M04','Difendi')}{sc('M05','Lancio per la meta')}{sc('M06','Pull perfetto (6)')}{sc('G01','Meta segnata')}{sc('F01','Vittoria')}{sc('F02','Sconfitta')}{sc('H01','Passa il telefono')}</div>
+<h2 class="s20 t2">Al meglio delle 3</h2><div class="codes">{sc('B02','Partita 2 di 3')}{sc('B01','Partita vinta, serie aperta')}{sc('B03','Serie vinta')}{sc('B04','Serie persa')}</div>
 <h2 class="s20 t2">Online</h2><div class="codes">{sc('R01','Stanza creata')}{sc('R02','Avversario arrivato')}{sc('R03','Server non raggiungibile')}{sc('J01','Entro con PU-4821')}{sc('J02','Stanza piena')}{sc('J03','Stanza non trovata')}{sc('D02','Connessione persa')}</div>
-<p class="s20 t2">Partite ai 7 punti (ai 3 negli scenari di fine partita). Regole, bot e carte sono quelli del gioco vero; giocatori, stanze e connessione sono simulati.</p></div></details>
+<p class="s20 t2">Ogni partita si vince a 3 punti (singola o al meglio delle 3). Regole, bot e carte sono quelli del gioco vero; giocatori, stanze e connessione sono simulati.</p></div></details>
 <details class="pd"><summary><span>Simula</span><i aria-hidden="true"></i></summary><div class="pdb"><section><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>Senza connessione</h2><p class="s20 t2" style="margin:0">Prova la stanza online e la partita online quando la rete cade</p></div><button type="button" role="switch" class="sw" id="offl" aria-label="Senza connessione" aria-checked="false" data-a="offl"><i></i></button></div></section></div></details>
 <details class="pd"><summary><span>Dati di esempio</span><i aria-hidden="true"></i></summary><div class="pdb"><section><h2>Partita online</h2><div class="codes"><button type="button" class="pb" data-a="simOpp">Un avversario entra nella stanza</button></div><p class="s20 t2">Se hai creato una stanza, fa entrare un avversario. Per entrare tu in una stanza usa il codice PU-4821 (PU-9999 è piena, gli altri non esistono).</p></section></div></details>
 <details class="pd"><summary><span>Note</span><span class="t2" id="ncount"></span><i aria-hidden="true"></i></summary><div class="pdb"><label for="note" class="s20 t2">Nota su questa schermata</label><textarea id="note" rows="2" placeholder="Cosa cambieresti qui?"></textarea><div class="codes"><button type="button" class="pb solid" data-a="note">Aggiungi nota</button><span id="cn" hidden><button type="button" class="pb" data-a="copyNotes">Copia tutte</button></span></div><ul id="notes"></ul></div></details>

@@ -10,12 +10,15 @@ const t=(a,b)=>PU.tr(a,b);
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${D.icons[n]||''}</svg>`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const TEAMS=D.teams, team=id=>TEAMS.find(x=>x.id===id)||TEAMS[0];
-const KEY='pocket-ultimate-proto-2';
+const KEY='pocket-ultimate-proto-3';
+const LIM=3;   // punti massimi di una partita
+const fmtName=f=>f==='bo3'?t('Al meglio delle 3','Best of 3'):t('Partita singola','Single match');
+const fmtHint=f=>f==='bo3'?t('3 partite da 3 punti','3 matches of 3 points'):t('Si vince a 3 punti','First to 3 points');
 
 /* ---------- stato salvato ---------- */
-const fresh=()=>({v:2,lang:'it',seen:false,mode:'cpu',t1:'cotarica-grandes',t2:'tequila-boom-boom',lim:7,pend:false,offl:false,notes:[],done:{}});
+const fresh=()=>({v:3,lang:'it',seen:false,mode:'cpu',t1:'cotarica-grandes',t2:'tequila-boom-boom',fmt:'single',pend:false,offl:false,notes:[],done:{}});
 let S=fresh();
-try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.v===2)S={...S,...x}}catch{}
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.v===3)S={...S,...x}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 PU.setLang(S.lang||'it');
 const done=k=>{if(!S.done[k]){S.done[k]=1;save();tests()}};
@@ -49,10 +52,10 @@ const langSw=()=>`<div class="lang" role="group" aria-label="${t('Lingua','Langu
 const footer=()=>`<footer><div class="f1"><span style="display:inline-flex;gap:8px;align-items:center">${ic('shield-check')}${t('© Palladino Production — Tutti i diritti riservati','© Palladino Production — All rights reserved')}</span><em>${t('Pocket Ultimate · Gioco originale','Pocket Ultimate · Original game')} (Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004)</em></div>
 <p>${t('Opera originale certificata con data certa (deposito tramite raccomandata). È vietata qualsiasi riproduzione, appropriazione, distribuzione o sfruttamento commerciale non autorizzato del gioco, del regolamento, delle meccaniche e del concept originale senza consenso scritto di','Original work with certified date (registered mail deposit). Any unauthorised copying, appropriation, distribution or commercial use of the game, its rules, mechanics and original concept is forbidden without written consent from')} <strong>Palladino Production</strong>.</p>
 <p class="f3">${t('Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.','Default card photos: original action shots and pictures from international tournaments via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), replaceable with custom photos for each team.')}</p></footer>`;
-const header=(full=true)=>full?`<div class="hd"><div class="brand"><div class="logo"><img src="${team('lsdf-mix').logo||''}" alt="LSDF"></div><div><div class="kick">ASD Libera Società del Frisbee · Rimini</div><h1>Pocket Ultimate</h1><p>${t('Un gioco originale Palladino Production (Cotarica Rimini)','An original Palladino Production game (Cotarica Rimini)')}</p></div></div>
-<div class="hdr"><button type="button" class="tut" data-a="tut"><img src="${D.giorgio}" alt="" width="240" height="267"><span><b>${t('Consigliato','Recommended')}</b><strong>${S.seen?t('Rivedi il tutorial','Replay the tutorial'):t('Impara con Giorgio','Learn with Giorgio')}</strong></span></button>
-<div class="side"><button type="button" class="rb" data-a="rules">${ic('book-open')}${t('Regole','Rules')}</button>${langSw()}</div></div></div>`
-:`<div class="hd" style="align-items:center"><h1 style="font-size:20px;font-weight:900;color:#fff">Pocket Ultimate</h1><div style="display:flex;gap:8px"><button type="button" class="rb" data-a="rules" style="min-height:40px">${ic('book-open')}${t('Regole','Rules')}</button>${langSw()}</div></div>`;
+const header=(full=true)=>full?`<div class="hd"><div class="brand"><div class="logo"><img src="${team('lsdf-mix').logo||''}" alt="LSDF"></div><div class="bt2"><h1>Pocket Ultimate</h1><span class="chip">ASD Libera Società del Frisbee · Rimini</span></div><div class="side"><button type="button" class="rb" data-a="rules" aria-label="${t('Regole','Rules')}">${ic('book-open')}<span>${t('Regole','Rules')}</span></button>${langSw()}</div></div>
+<button type="button" class="tut" data-a="tut"><img src="${D.giorgio}" alt="" width="240" height="267"><span><strong>${S.seen?t('Rivedi il tutorial','Replay the tutorial'):t('Impara con Giorgio','Learn with Giorgio')}</strong><small>${t('Le regole in tre schede, così parti sicuro','The rules in three cards, so you start confident')}</small></span><i class="go" aria-hidden="true">${ic('chevron-down')}</i></button></div>`
+:`<div class="hd mini"><h1>Pocket Ultimate</h1><div class="mr"><button type="button" class="rb" data-a="rules" aria-label="${t('Regole','Rules')}">${ic('book-open')}<span>${t('Regole','Rules')}</span></button>${langSw()}</div></div>`;
+const fmtPick=()=>`<div><span class="lbl" id="fl">${t('Formato','Format')}</span><div class="fmt" role="group" aria-labelledby="fl">${['single','bo3'].map(f=>`<button type="button" data-a="fmt" data-v="${f}" aria-pressed="${S.fmt===f}"><b>${fmtName(f)}</b><small>${fmtHint(f)}</small>${f==='bo3'?`<span class="dots3" aria-hidden="true"><i></i><i></i><i></i></span>`:`<span class="dots3" aria-hidden="true"><i></i></span>`}</button>`).join('')}</div></div>`;
 
 function lobbyHTML(){
   const m=S.mode, modes=[['cpu',t('Da solo','Solo'),t('Contro il computer','Against the computer'),'bot'],['online','Online',t('Ognuno dal suo telefono','Each on your own phone'),'globe'],['local',t('In due','2 players'),t('Stesso dispositivo, a turno','Same device, taking turns'),'users']];
@@ -60,8 +63,8 @@ function lobbyHTML(){
   return `<div class="page"><div class="wrap"><div class="card">${header()}
   ${S.pend?`<div class="pend"><p>${t('Hai una partita online in sospeso.','You have an unfinished online match.')}</p><button type="button" class="go" data-a="resume">${t('Riprendi la partita','Resume the match')}</button><br><button type="button" class="no" data-a="forget">${t('No, lasciala perdere','No, forget it')}</button></div>`:''}
   <div class="modes" role="group" aria-labelledby="ml"><span class="lbl" id="ml">${t('Con chi vuoi giocare?','Who do you want to play with?')}</span>${modes.map(([i,l,h,c])=>`<button type="button" class="mode" aria-pressed="${m===i}" data-a="mode" data-v="${i}">${ic(c)}<b>${l}</b><small>${h}</small></button>`).join('')}</div>
-  <div class="sets"><div style="display:grid;gap:16px">${teamSelect('t1',m==='online'?t('La tua squadra LSDF','Your LSDF team'):t('Squadra 1 (tu)','Team 1 (you)'),S.t1,two?S.t2:null)}${m!=='online'?teamSelect('t2',m==='cpu'?t('Squadra 2 (computer)','Team 2 (computer)'):t('Squadra 2','Team 2'),S.t2,two?S.t1:null):''}</div>
-  <div><span class="lbl">${t('Si vince a','First to')}</span><div class="pts">${[5,7,11,15].map(p=>`<button type="button" data-a="lim" data-v="${p}" aria-pressed="${S.lim===p}">${p} ${t('punti','points')}</button>`).join('')}</div></div></div>
+  <div class="sets"><div class="tsg">${teamSelect('t1',m==='online'?t('La tua squadra LSDF','Your LSDF team'):t('Squadra 1 (tu)','Team 1 (you)'),S.t1,two?S.t2:null)}${m!=='online'?teamSelect('t2',m==='cpu'?t('Squadra 2 (computer)','Team 2 (computer)'):t('Squadra 2','Team 2'),S.t2,two?S.t1:null):''}</div>
+  ${fmtPick()}</div>
   ${U.err?`<div class="err" role="alert">${esc(U.err)}</div>`:''}
   <div class="acts">${m==='cpu'?`<button type="button" class="cta" data-a="startCpu">${t('Inizia contro il computer','Start against the computer')}</button>`:''}
   ${m==='local'?`<button type="button" class="cta" data-a="startLocal">${t('Inizia in due su questo dispositivo','Start with two players here')}</button>`:''}
@@ -71,42 +74,42 @@ function lobbyHTML(){
 }
 
 /* ---- stanza online: chi crea (R.role host) e chi entra (R.role guest) ---- */
-const LEAVE=()=>`<button type="button" data-a="leaveRoom" style="margin-top:12px;height:44px;width:100%;border-radius:12px;font-size:14px;font-weight:700;color:#cbd5e1">${t('Annulla e torna al menu','Cancel and back to the menu')}</button>`;
+const LEAVE=()=>`<button type="button" class="lv" data-a="leaveRoom">${t('Annulla e torna al menu','Cancel and back to the menu')}</button>`;
 function roomHTML(){
-  const wrap=b=>`<div class="page"><div class="wrap"><div class="card">${header(false)}<div style="padding-top:16px;text-align:center">${b}</div></div></div>${footer()}</div>`;
-  if(R.err)return wrap(`<p role="alert" style="border-radius:12px;background:rgba(244,63,94,.15);padding:12px;font-size:14px;font-weight:600;color:#fecdd3">${esc(R.err)}</p>${LEAVE()}`);
+  const wrap=b=>`<div class="page"><div class="wrap"><div class="card">${header(false)}<div class="rm">${b}</div></div></div>${footer()}</div>`;
+  if(R.err)return wrap(`<p role="alert" class="bad">${esc(R.err)}</p>${LEAVE()}`);
   if(R.role==='host'){
     const arr=R.arrived;
-    return wrap(`<h1 style="font-size:20px;font-weight:900;color:#fff">${t('La tua stanza è pronta!','Your room is ready!')}</h1>
-<p style="margin-top:4px;font-size:14px;color:#cbd5e1">${t(`L’hai creata tu: ora manda il link all’avversario. Si vince a ${R.lim}.`,`You created it: now send your opponent the link. First to ${R.lim}.`)}</p>
-<div style="margin-top:12px;text-align:left">${teamSelect('t1',t('La tua squadra (puoi ancora cambiarla)','Your team (you can still change it)'),S.t1,null)}</div>
-<div aria-live="polite" class="wait" style="margin-top:16px;gap:10px;font-weight:800;${arr?'background:#34d399;color:#020617':''}">${arr?ic('circle-check'):ic('loader-circle','spin')}${arr?t('È arrivato! Sta scegliendo la squadra...','They’re here, picking a team...'):t('Aspetto il tuo avversario...','Waiting for your opponent...')}</div>
-<div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-<button type="button" data-a="chat" data-v="WhatsApp" style="display:inline-flex;height:56px;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:#25d366;font-size:14px;font-weight:800;color:#020617">${ic('message-circle')}WhatsApp</button>
-<button type="button" data-a="chat" data-v="Telegram" style="display:inline-flex;height:56px;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:#2aabee;font-size:14px;font-weight:800;color:#020617">${ic('send')}Telegram</button>
-<button type="button" data-a="copy" style="display:inline-flex;height:44px;align-items:center;justify-content:center;gap:6px;border-radius:12px;border:1px solid #475569;font-size:14px;font-weight:700;${U.copied?'background:#34d399;color:#020617;border-color:#34d399':'color:#f1f5f9'}">${U.copied?ic('check'):ic('copy')}${U.copied?t('Copiato!','Copied!'):t('Copia link','Copy link')}</button>
-<button type="button" data-a="share" style="display:inline-flex;height:44px;align-items:center;justify-content:center;gap:6px;border-radius:12px;border:1px solid #475569;font-size:14px;font-weight:700;color:#f1f5f9">${ic('share-2')}${t('Altre app','Other apps')}</button></div>
-<p style="margin-top:16px;font-size:14px;color:#e2e8f0">${t('Dopo l’invio torna su questa pagina: la partita parte da sola appena l’avversario ha scelto la squadra.','Then come back to this page: the match starts by itself as soon as your opponent has picked a team.')}</p>
-<p style="margin-top:8px;font-size:12px;color:#94a3b8">${t('Codice della stanza:','Room code:')} <strong style="color:#e2e8f0">${R.code}</strong></p>${LEAVE()}`);
+    return wrap(`<h1 class="rt">${t('La tua stanza è pronta!','Your room is ready!')}</h1>
+<p class="rs">${t(`L’hai creata tu: ora manda il link all’avversario. ${fmtName(R.fmt)}, ${fmtHint(R.fmt).toLowerCase()}.`,`You created it: now send your opponent the link. ${fmtName(R.fmt)}, ${fmtHint(R.fmt).toLowerCase()}.`)}</p>
+<div class="tl">${teamSelect('t1',t('La tua squadra (puoi ancora cambiarla)','Your team (you can still change it)'),S.t1,null)}</div>
+<div aria-live="polite" class="wait ${arr?'ok':''}">${arr?ic('circle-check'):ic('loader-circle','spin')}${arr?t('È arrivato! Sta scegliendo la squadra...','They’re here, picking a team...'):t('Aspetto il tuo avversario...','Waiting for your opponent...')}</div>
+<div class="shr">
+<button type="button" class="wa" data-a="chat" data-v="WhatsApp">${ic('message-circle')}WhatsApp</button>
+<button type="button" class="tg" data-a="chat" data-v="Telegram">${ic('send')}Telegram</button>
+<button type="button" class="o2 ${U.copied?'on':''}" data-a="copy">${U.copied?ic('check'):ic('copy')}${U.copied?t('Copiato!','Copied!'):t('Copia link','Copy link')}</button>
+<button type="button" class="o2" data-a="share">${ic('share-2')}${t('Altre app','Other apps')}</button></div>
+<p class="rs2">${t('Dopo l’invio torna su questa pagina: la partita parte da sola appena l’avversario ha scelto la squadra.','Then come back to this page: the match starts by itself as soon as your opponent has picked a team.')}</p>
+<p class="code">${t('Codice della stanza:','Room code:')} <strong>${R.code}</strong></p>${LEAVE()}`);
   }
   // chi entra con un codice
   const host=team(R.hostTeam), taken=R.known?host.id:null, tid=R.tid||(taken==='tequila-boom-boom'?TEAMS.find(x=>x.id!==taken).id:'tequila-boom-boom'), isTaken=tid===taken;
-  return wrap(`${R.known?`<div style="display:flex;justify-content:center">${avatar(host)}</div><h1 style="margin-top:8px;font-size:20px;font-weight:900;color:#fff">${t(`${host.name} ti sfida!`,`${host.name} challenges you!`)}</h1><p style="margin-top:4px;font-size:14px;color:#cbd5e1">${t(`Si vince a ${R.lim} punti.`,`First to ${R.lim} points.`)}</p>`:`<h1 style="font-size:20px;font-weight:900;color:#fff">${t('Sei stato sfidato!','You’ve been challenged!')}</h1>`}
-<div style="margin-top:16px;text-align:left">${teamSelect('t1',t('Scegli la tua squadra','Pick your team'),tid,taken)}</div>
-${isTaken?`<p role="alert" style="margin-top:8px;border-radius:12px;background:rgba(244,63,94,.15);padding:10px;font-size:14px;font-weight:600;color:#fecdd3">${t(`${host.name} l’ha già presa il tuo avversario: scegline un’altra.`,`Your opponent already has ${host.name}: pick another team.`)}</p>`:''}
-${R.ready&&!isTaken?`<div class="wait" style="min-height:56px;margin-top:16px;gap:10px;background:#34d399;color:#020617;font-size:16px;font-weight:800">${ic('loader-circle','spin')}${R.known?t('Si parte...','Here we go...'):t('Pronto! Manca solo l’avversario','Ready! Just waiting for your opponent')}</div>`:`<button type="button" class="cta" style="margin-top:16px;height:56px;font-size:18px" data-a="guestGo" ${isTaken?'disabled':''}>${t('Gioca','Play')}</button>`}
-${!R.known?`<p aria-live="polite" style="margin-top:12px;font-size:14px;color:#cbd5e1">${R.failed?t(`Chi ti ha invitato non è sulla pagina del gioco (stanza ${R.code}). Tieni aperta questa pagina: appena torna, la partita parte da sola.`,`Whoever invited you isn’t on the game page (room ${R.code}). Keep this page open: the match starts by itself as soon as they’re back.`):t('Mi collego alla stanza...','Connecting to the room...')}</p>`:''}${LEAVE()}`);
+  return wrap(`${R.known?`<div class="hav">${avatar(host)}</div><h1 class="rt">${t(`${host.name} ti sfida!`,`${host.name} challenges you!`)}</h1><p class="rs">${fmtName(R.fmt)}: ${fmtHint(R.fmt).toLowerCase()}.</p>`:`<h1 class="rt">${t('Sei stato sfidato!','You’ve been challenged!')}</h1>`}
+<div class="tl">${teamSelect('t1',t('Scegli la tua squadra','Pick your team'),tid,taken)}</div>
+${isTaken?`<p role="alert" class="bad">${t(`${host.name} l’ha già presa il tuo avversario: scegline un’altra.`,`Your opponent already has ${host.name}: pick another team.`)}</p>`:''}
+${R.ready&&!isTaken?`<div class="wait ok big">${ic('loader-circle','spin')}${R.known?t('Si parte...','Here we go...'):t('Pronto! Manca solo l’avversario','Ready! Just waiting for your opponent')}</div>`:`<button type="button" class="cta big" data-a="guestGo" ${isTaken?'disabled':''}>${t('Gioca','Play')}</button>`}
+${!R.known?`<p aria-live="polite" class="rs2">${R.failed?t(`Chi ti ha invitato non è sulla pagina del gioco (stanza ${R.code}). Tieni aperta questa pagina: appena torna, la partita parte da sola.`,`Whoever invited you isn’t on the game page (room ${R.code}). Keep this page open: the match starts by itself as soon as they’re back.`):t('Mi collego alla stanza...','Connecting to the room...')}</p>`:''}${LEAVE()}`);
 }
-const tutHTML=()=>{const P=[[t('Lo scopo','The goal'),t('Porta il disco nella End Zone avversaria e segna la meta. Si vince a 5, 7, 11 o 15 punti: scegli tu nella lobby.','Carry the disc into your opponent’s end zone and score. First to 5, 7, 11 or 15 points: you choose in the lobby.')],[t('Il Pull e il dado','The pull and the die'),t('Ogni punto parte dal Pull: tocca il dado. Dal risultato dipende da dove parte l’attacco. Con un 6 decidi tu come parte l’avversario.','Each point starts with the pull: tap the die. The result decides where the offense starts. On a 6 you decide how your opponent starts.')],[t('Attacco e difesa','Offense and defense'),t('Chi attacca gioca una carta Attacco e poi tira il dado: serve il numero indicato sulla carta. Chi difende risponde con una carta Difesa giusta e alza il numero da fare.','The attacker plays an offense card and rolls: the number on the card is needed. The defender answers with the right defense card and raises the number to roll.')]];
+const tutHTML=()=>{const P=[[t('Lo scopo','The goal'),t('Porta il disco nella End Zone avversaria e segna la meta. Una partita si vince a 3 punti. Puoi giocarne una sola o farla al meglio delle 3.','Carry the disc into your opponent’s end zone and score. A match is won at 3 points. Play a single one or best of 3.')],[t('Il Pull e il dado','The pull and the die'),t('Ogni punto parte dal Pull: tocca il dado. Dal risultato dipende da dove parte l’attacco. Con un 6 decidi tu come parte l’avversario.','Each point starts with the pull: tap the die. The result decides where the offense starts. On a 6 you decide how your opponent starts.')],[t('Attacco e difesa','Offense and defense'),t('Chi attacca gioca una carta Attacco e poi tira il dado: serve il numero indicato sulla carta. Chi difende risponde con una carta Difesa giusta e alza il numero da fare.','The attacker plays an offense card and rolls: the number on the card is needed. The defender answers with the right defense card and raises the number to roll.')]];
   const i=T.tut??0, p=P[i]; return `<div class="tutp" role="dialog" aria-modal="true" aria-label="Giorgio"><div class="sc"><img src="${D.scene}" alt=""></div><h2>${i+1}/3 · ${p[0]}</h2><p>${p[1]}</p><div class="dots">${P.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div><div style="display:flex;gap:8px"><button type="button" class="p2" data-a="tutClose">${t('Salta','Skip')}</button><button type="button" class="p1" data-a="tutNext" data-k="tn">${i<2?t('Avanti','Next'):t('Ora gioca','Play now')}</button></div></div>`};
 
 /* ======================= DADO 3D (disegnato a mano, come Die3D) ======================= */
 const FT={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
 const FACES=[[1,[1,0,0],[0,1,0],[0,0,1]],[2,[1,0,0],[0,0,1],[0,-1,0]],[3,[0,0,-1],[0,1,0],[1,0,0]],[4,[0,0,1],[0,1,0],[-1,0,0]],[5,[1,0,0],[0,0,-1],[0,1,0]],[6,[-1,0,0],[0,1,0],[0,0,-1]]];
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-const STK={neutral:'#94a3b8',success:'#34d399',fail:'#f43f5e'};
+const STK={neutral:'#b9b0cf',success:'#2fc58f',fail:'#f0506e'};
 const rot=([x,y,z],rx,ry)=>{const[sx,cx,sy,cy]=[Math.sin(rx),Math.cos(rx),Math.sin(ry),Math.cos(ry)],x1=x*cy+z*sy,z1=z*cy-x*sy;return[x1,y*cx-z1*sx,y*sx+z1*cx]};
-const dieSVG=(v,size,hl='neutral',ms=0,tilt=false)=>`<svg class="dieb" data-die3d data-v="${v}" data-ms="${ms}" data-tilt="${tilt?1:''}" viewBox="-90 -90 180 180" width="${size*1.8}" height="${size*1.8}" style="margin:${-size*.4}px" role="img" ${tilt?'aria-hidden="true"':''} aria-label="${ms?t('Il dado rotola','The die is rolling'):t(`Dado: ${v}`,`Die: ${v}`)}">${FACES.map(([n])=>`<g data-f="${n}"><rect x="-50" y="-50" width="100" height="100" rx="14" fill="#cbd5e1"/><rect x="-48" y="-48" width="96" height="96" rx="14" fill="#f8fafc" stroke="${STK[hl]}" stroke-width="${hl==='neutral'?2:6}"/>${PIPS[n].map(c=>`<circle cx="${(c%3-1)*26}" cy="${(Math.floor(c/3)-1)*26}" r="${n===1?14:10}" fill="${n===1?'#e11d48':'#0f172a'}"/>`).join('')}<rect data-sh x="-50" y="-50" width="100" height="100" rx="14" fill="#0f172a" opacity="0"/></g>`).join('')}</svg>`;
+const dieSVG=(v,size,hl='neutral',ms=0,tilt=false)=>`<svg class="dieb" data-die3d data-v="${v}" data-ms="${ms}" data-tilt="${tilt?1:''}" viewBox="-90 -90 180 180" width="${size*1.8}" height="${size*1.8}" style="margin:${-size*.4}px" role="img" ${tilt?'aria-hidden="true"':''} aria-label="${ms?t('Il dado rotola','The die is rolling'):t(`Dado: ${v}`,`Die: ${v}`)}">${FACES.map(([n])=>`<g data-f="${n}"><rect x="-50" y="-50" width="100" height="100" rx="14" fill="#cbd5e1"/><rect x="-48" y="-48" width="96" height="96" rx="14" fill="#f8fafc" stroke="${STK[hl]}" stroke-width="${hl==='neutral'?2:6}"/>${PIPS[n].map(c=>`<circle cx="${(c%3-1)*26}" cy="${(Math.floor(c/3)-1)*26}" r="${n===1?14:10}" fill="${n===1?'#f0506e':'#2c2140'}"/>`).join('')}<rect data-sh x="-50" y="-50" width="100" height="100" rx="14" fill="#0f172a" opacity="0"/></g>`).join('')}</svg>`;
 function startDice(root=document){
   $$('svg[data-die3d]',root).forEach(svg=>{
     if(svg._on)return; svg._on=1;
@@ -127,16 +130,22 @@ const rollMs=b=>isGoalAttempt(b)?GOAL_MS:ROLL_MS;
 const viewOf=(st,me)=>PU.sanitizeStateForPlayer(st,me);
 const clearT=g=>{if(!g)return;[g.botT,g.rollT,g.verT,g.landT,g.goalT,g.connT].forEach(clearTimeout)};
 
-function newGame(mode,lim,ids,o={}){
+function newGame(mode,fmt,ids,o={}){
   clearT(G);clearTT();
-  const st=o.st||PU.createInitialGameState({scoreLimit:lim});
+  const lim=LIM, st=o.st||PU.createInitialGameState({scoreLimit:lim});
   const first=PU.getActingPlayer(st);
-  G={mode,lim,st,me:mode==='local'&&first!==null?first:0,teams:ids.map(team),role:o.role||'solo',hot:mode==='local',roll:null,verdict:null,landed:null,goal:null,after:null,hold:false,err:null,lastMs:0,connShow:false};
-  G.latest=viewOf(st,G.me);G.shown=G.latest;G.scoreSeen=G.shown.scores.slice();
+  G={mode,lim,fmt,series:fmt==='bo3'?{wins:o.wins?o.wins.slice():[0,0],n:o.game||1}:null,counted:false,st,me:mode==='local'&&first!==null?first:0,teams:ids.map(team),role:o.role||'solo',hot:mode==='local',roll:null,verdict:null,landed:null,goal:null,after:null,hold:false,err:null,lastMs:0,connShow:false};
+  G.latest=viewOf(st,G.me);G.shown=G.latest;G.scoreSeen=G.shown.scores.slice();countGame();
   T={step:null,sel:null,manual:null,moment:null,seen:G.shown.log[0]?.id??0,slotUid:{},dkey:'',muted:false,flying:false,pullPrev:G.shown.phase==='PULL_ROLL'};
   scr='table';O=[];U.dd=null;
   show();scheduleBot();
 }
+/* serie al meglio delle 3: a fine partita si somma una vittoria, la serie finisce a 2 */
+function countGame(){
+  if(!G||!G.series||G.counted||G.shown.phase!=='GAME_OVER'||G.shown.winner===null)return;
+  G.counted=true;G.series.wins[G.shown.winner]++;
+}
+const seriesOver=()=>!!G.series&&(G.series.wins[0]>=2||G.series.wins[1]>=2);
 function apply(a){
   if(!G)return;
   try{
@@ -195,14 +204,14 @@ function shownChanged(){
     if(m){T.moment={...m,id};clearTimeout(T.momT);T.momT=setTimeout(()=>{T.moment=null;T.momKey='';rMoment()},SHOW_MOMENT)}
     else if(v.phase==='DEFENSE_PLAY'&&v.attacker===v.myIndex)T.moment=null;
     T.momKey=''}
-  if(v.phase==='GAME_OVER'&&v.winner!==null)done('win');
+  if(v.phase==='GAME_OVER'&&v.winner!==null){countGame();done('win')}
   goalCheck();
   renderAll();
 }
 function renderAll(){ if(scr==='table'){renderTable();renderOv()}else render() }
 
 /* ======================= TAVOLO ======================= */
-const TBG=`<svg class="bg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="#2f6fec"/><ellipse cx="50" cy="52" rx="92" ry="51" fill="#4b85f5"/><ellipse cx="50" cy="56" rx="90" ry="51" fill="#6f9eff"/><path d="M0 31 Q50 12 100 31 V100 H0 Z" fill="#f0385a"/><path d="M0 35 Q50 16 100 35 V84 Q50 103 0 84 Z" fill="#fb6a80"/><path d="M0 79 Q50 99 100 79 V84 Q50 104 0 84 Z" fill="#f0385a"/></svg>`;
+const TBG=`<svg class="bg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bgg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3dbf8"/><stop offset="1" stop-color="#f3f0fb"/></linearGradient></defs><rect width="100" height="100" fill="url(#bgg)"/><circle cx="12" cy="20" r="26" fill="#d6cbf4" opacity=".7"/><circle cx="92" cy="44" r="30" fill="#f7f4fe" opacity=".9"/><circle cx="70" cy="8" r="14" fill="#c9bbf0" opacity=".6"/><path d="M0 79 Q50 70 100 79 V100 H0 Z" fill="#8a5cf2"/><path d="M0 86 Q50 77 100 86 V100 H0 Z" fill="#6b35dc"/></svg>`;
 const ZN={0:{top:80,bottom:100,disc:90},1:{top:47,bottom:80,disc:62},2:{top:16,bottom:47,disc:33},3:{top:0,bottom:16,disc:8}};
 const OUT='M9 0 H91 Q94.6 0 94.8 3 L100 96.5 Q100 100 96 100 H4 Q0 100 0 96.5 L5.2 3 Q5.4 0 9 0 Z';
 const laneX=y=>19-y*.03;
@@ -212,12 +221,12 @@ function mountTable(){
   e.innerHTML=`${TBG}<div class="tt-col" id="tcol"><div class="rh" id="rh"></div>
 <div class="tt-fl"><div class="tt-in"><div class="field" id="field"><div id="fsvg"></div><div id="disc" class="disc"></div></div><div id="slots"></div><div class="mom" id="mom"></div><div id="actn"></div></div></div>
 <section class="hand" id="hand" aria-label="${t('Le tue carte','Your cards')}"></section><div id="selp"></div>
-<button type="button" class="tc c-menu" data-a="menu" aria-label="Menu" data-k="menu">${ic('menu')}</button><div class="tc c-top" id="ctop"></div><div class="tc c-me" id="cme"></div><div class="tc c-hd" id="chd"></div></div>
+<button type="button" class="tc c-menu" data-a="menu" aria-label="Menu" data-k="menu">${ic('menu')}</button><div class="tc c-top" id="ctop"></div><div class="ser" id="ser" hidden></div><div class="tc c-me" id="cme"></div><div class="tc c-hd" id="chd"></div></div>
 <div id="terr"></div><div id="dspot"></div>`;
   $('#phone').insertBefore(e,$('#ov'));
 }
 const tlogo=tm=>tm.logo?`<img class="tlogo" src="${tm.logo}" alt="">`:`<span class="tlogo" aria-hidden="true" style="background:${tm.colors.primary}">${esc(tm.shortName)}</span>`;
-const scoreHTML=(v,i)=>{const tm=G.teams[i];return `${tlogo(tm)}<span class="sco" aria-label="${esc(tm.name)}: ${v.scores[i]}">${v.scores[i]}</span><span style="min-width:0"><span class="tn">${esc(tm.name)}</span>${v.scoreLimit<=7?`<span class="pips" aria-hidden="true">${Array.from({length:v.scoreLimit},(_,k)=>`<i class="${k<v.scores[i]?'on':''}"></i>`).join('')}</span>`:`<span class="tfirst">${t('si vince a','first to')} ${v.scoreLimit}</span>`}</span>`};
+const scoreHTML=(v,i)=>{const tm=G.teams[i];return `${tlogo(tm)}<span class="sco" aria-label="${esc(tm.name)}: ${v.scores[i]}">${v.scores[i]}</span><span style="min-width:0"><span class="tn">${esc(tm.name)}</span><span class="pips" aria-hidden="true">${Array.from({length:v.scoreLimit},(_,k)=>`<i class="${k<v.scores[i]?'on':''}"></i>`).join('')}</span></span>`};
 /* le immagini delle carte sono disegnate in canvas: una per carta, riusata a ogni aggiornamento */
 const CV=new Map();
 const cv=(ctx,item,tm,extra='')=>{const {uid,typeId}=item.card;return `<canvas data-ck="${esc(`${ctx}:${uid||typeId}:${tm.id}`)}" data-cid="${typeId}" data-tm="${tm.id}" ${extra} aria-hidden="true"></canvas>`};
@@ -274,6 +283,7 @@ function renderTable(){
 
   $('#rh').setAttribute('role','img');$('#rh').setAttribute('aria-label',t(`${tm[rival].name} ha ${rivalCards} carte`,`${tm[rival].name} has ${rivalCards} cards`));
   $('#rh').innerHTML=Array.from({length:rivalCards},(_,i)=>{const at=i-(rivalCards-1)/2;return `<span class="tback" style="transform:translateX(calc(${at*26-30}*var(--u))) translateY(calc(${-Math.abs(at)*1.5}*var(--u))) rotate(${-at*6.5}deg)"></span>`}).join('');
+  $('#ser').innerHTML=G.series?`${ic('trophy')}<span>${t(`Partita ${G.series.n} di 3`,`Match ${G.series.n} of 3`)}</span><b>${G.series.wins[me]}-${G.series.wins[rival]}</b>`:'';$('#ser').hidden=!G.series;
   $('#ctop').innerHTML=scoreHTML(v,rival);$('#cme').innerHTML=scoreHTML(v,me);
   $('#chd').innerHTML=['offense','defense'].map(id=>`<button type="button" class="${id==='offense'?'o':'d'}" aria-pressed="${c.hand===id}" data-a="hand" data-v="${id}" data-k="h-${id}">${id==='offense'?t('Attacco','Offense'):t('Difesa','Defense')} (${v.myHand[id].length})</button>`).join('');
   rField(c);
@@ -289,7 +299,9 @@ function renderTable(){
   $('#slots').innerHTML=slot('rival')+slot('mine')+pile('offense','11%')+pile('defense','66%')+(v.lastRollEvent&&!c.rolling&&!over?`<span class="fdie" role="img" aria-label="${t(`Ultimo dado: ${v.lastRollEvent.value}`,`Last roll: ${v.lastRollEvent.value}`)}">${Array.from({length:9},(_,i)=>`<i class="${PIPS[v.lastRollEvent.value]?.includes(i)?'on':''}"></i>`).join('')}</span>`:'');
   mountCv($('#slots'));
   rMoment();
-  $('#actn').innerHTML=over?`<section class="over" aria-live="polite">${ic('trophy')}<h2>${esc(t(`${tm[v.winner].name} vince la partita!`,`${tm[v.winner].name} wins the match!`))}</h2><p class="sc">${v.scores[me]} - ${v.scores[rival]}</p><div class="bt"><button type="button" class="tbtn g" data-a="toLobby">${t('Torna alla lobby','Back to lobby')}</button><button type="button" class="tbtn" data-a="rematch">${t('Rivincita','Rematch')}</button></div></section>`
+  const ser=G.series, sOver=seriesOver(), wn=over?tm[v.winner].name:'';
+  const serLine=ser?`<p class="srs">${t('Serie','Series')} ${ser.wins[me]} - ${ser.wins[rival]}</p>`:'';
+  $('#actn').innerHTML=over?`<section class="over" aria-live="polite">${ic('trophy')}<h2>${esc(ser&&!sOver?t(`${wn} vince la partita ${ser.n}!`,`${wn} wins match ${ser.n}!`):sOver?t(`${wn} vince la serie!`,`${wn} wins the series!`):t(`${wn} vince la partita!`,`${wn} wins the match!`))}</h2><p class="sc">${v.scores[me]} - ${v.scores[rival]}</p>${serLine}<div class="bt"><button type="button" class="tbtn g" data-a="toLobby">${t('Torna alla lobby','Back to lobby')}</button>${ser&&!sOver?`<button type="button" class="tbtn" data-a="nextGame" data-k="ng">${t(`Partita ${ser.n+1}`,`Match ${ser.n+1}`)}</button>`:`<button type="button" class="tbtn" data-a="rematch">${ser?t('Nuova serie','New series'):t('Rivincita','Rematch')}</button>`}</div></section>`
    :`<section class="acts2" aria-label="${t('Azioni','Actions')}" aria-live="polite"><div class="bub">${headline?`<p class="a">${esc(headline)}</p>`:''}${threat?`<p class="b">${esc(threat.needs)}</p>`:''}${prompt?`<p class="c">${esc(prompt)}</p>`:''}</div>
    ${acting===me&&v.phase==='DEFENSE_PLAY'&&v.isFreeThrowClash&&!c.rolling?`<button type="button" class="tbtn" data-a="passFT" data-k="pft">${t('Passa','Pass')}</button>`:''}
    ${choosingPull&&!T.pullOpen?`<button type="button" class="tbtn" data-a="pullOpen" data-k="po">${t('Scegli: Trap o Ricezione','Choose: Trap or Catch test')}</button>`:''}</section>`;
@@ -334,8 +346,8 @@ function rField(c){
   f.setAttribute('aria-label',t(`Campo: disco a ${G.teams[v.attacker].name}, ${zone===0||zone===3?'in una End Zone':zone===1?'nella tua metà':'nella metà avversaria'}`,`Field: ${G.teams[v.attacker].name} with the disc, ${zone===0||zone===3?'in an end zone':zone===1?'in your half':'in the opponent’s half'}`));
   if(T.fkey!==key){
     T.fkey=key;
-    $('#fsvg').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="pitch"><path d="${OUT}"/></clipPath></defs><g clip-path="url(#pitch)"><rect width="100" height="100" fill="#14a262"/>${[21,31,41.5,52,63,74].map((tp,i)=>`<rect y="${tp}" width="100" height="${5+i*.3}" fill="#109058"/>`).join('')}<rect width="100" height="16" fill="#1d4b80"/><rect y="80" width="100" height="20" fill="#9f2f42"/><ellipse cx="50" cy="48" rx="28.5" ry="24" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3" vector-effect="non-scaling-stroke"/>${tr!==null?`<rect y="${ZN[tr].top}" width="100" height="${ZN[tr].bottom-ZN[tr].top}" fill="#fcc419" fill-opacity=".38"/>`:''}<path d="M0 16 H100 M0 80 H100" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke"/><path d="M0 47 H100" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-dasharray="9 6" vector-effect="non-scaling-stroke"/><path d="M${laneX(6)} 6 L${laneX(95)} 95" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-dasharray="0.1 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${trapped?`<path d="M5 0 L0 100" stroke="#ff2d55" stroke-width="26" stroke-opacity=".75" vector-effect="non-scaling-stroke"/>`:''}</g><path d="${OUT}" fill="none" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke"/><path d="${goal===3?'M6.6 14.8 L7 1.6 H93 L93.4 14.8 Z':'M1.8 81.4 H98.2 L98.6 98.8 H1.4 Z'}" fill="none" stroke="#fcc419" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${aim!==null&&aim!==y?`<path class="aim" d="M${x} ${y} L${laneX(aim)} ${aim} M${laneX(aim)-5} ${aim+(up?4:-4)} L${laneX(aim)} ${aim} L${laneX(aim)+5} ${aim+(up?4:-4)}" fill="none" stroke="#fcc419" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`:''}</svg>
-<span class="flab" style="background:#fcc419;color:#13213d;${goal===3?'left:8.5%;top:2.5%':'left:3%;bottom:2.5%'}">${t('Meta','Goal')}</span><span class="flab" style="background:#0b5638;color:#fff;left:7%;top:18%">${mineToScore?t('Metà difesa','Defense half'):t('Metà attacco','Offense half')}</span><span class="flab" style="background:#0b5638;color:#fff;left:4%;bottom:22%">${mineToScore?t('Metà attacco','Offense half'):t('Metà difesa','Defense half')}</span>`;
+    $('#fsvg').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="pitch"><path d="${OUT}"/></clipPath></defs><g clip-path="url(#pitch)"><rect width="100" height="100" fill="#3fbf8c"/>${[21,31,41.5,52,63,74].map((tp,i)=>`<rect y="${tp}" width="100" height="${5+i*.3}" fill="#37b282"/>`).join('')}<rect width="100" height="16" fill="#5a2fc2"/><rect y="80" width="100" height="20" fill="#ff7f5c"/><ellipse cx="50" cy="48" rx="28.5" ry="24" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3" vector-effect="non-scaling-stroke"/>${tr!==null?`<rect y="${ZN[tr].top}" width="100" height="${ZN[tr].bottom-ZN[tr].top}" fill="#ffc53d" fill-opacity=".4"/>`:''}<path d="M0 16 H100 M0 80 H100" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke"/><path d="M0 47 H100" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-dasharray="9 6" vector-effect="non-scaling-stroke"/><path d="M${laneX(6)} 6 L${laneX(95)} 95" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-dasharray="0.1 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${trapped?`<path d="M5 0 L0 100" stroke="#f0506e" stroke-width="26" stroke-opacity=".75" vector-effect="non-scaling-stroke"/>`:''}</g><path d="${OUT}" fill="none" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke"/><path d="${goal===3?'M6.6 14.8 L7 1.6 H93 L93.4 14.8 Z':'M1.8 81.4 H98.2 L98.6 98.8 H1.4 Z'}" fill="none" stroke="#ffc53d" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${aim!==null&&aim!==y?`<path class="aim" d="M${x} ${y} L${laneX(aim)} ${aim} M${laneX(aim)-5} ${aim+(up?4:-4)} L${laneX(aim)} ${aim} L${laneX(aim)+5} ${aim+(up?4:-4)}" fill="none" stroke="#ffc53d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`:''}</svg>
+<span class="flab" style="background:#ffc53d;color:#2c2140;${goal===3?'left:8.5%;top:2.5%':'left:3%;bottom:2.5%'}">${t('Meta','Goal')}</span><span class="flab" style="background:rgba(44,33,64,.78);color:#fff;left:7%;top:18%">${mineToScore?t('Metà difesa','Defense half'):t('Metà attacco','Offense half')}</span><span class="flab" style="background:rgba(44,33,64,.78);color:#fff;left:4%;bottom:22%">${mineToScore?t('Metà attacco','Offense half'):t('Metà difesa','Defense half')}</span>`;
   }
   const d=$('#disc');
   if(!T.flying)$$('.pullfly,.shadowpull',f).forEach(e=>e.remove());
@@ -390,11 +402,11 @@ function ovHTML(o){
   const v=G?.shown, tm=G?.teams;
   switch(o.k){
   case 'rules':{const r=D.rules[PU.getLang()];return sheet(r.title,`<div class="rules">${r.body}</div>`,t('Chiudi regolamento','Close rules'))}
-  case 'leave':return dlg(t('Vuoi uscire?','Leave the match?'),`<p class="tx">${t('La partita in corso andrà persa.','The current match will be lost.')}</p><div class="bt"><button type="button" class="p2" data-a="leaveYes">${t('Esci','Leave')}</button><button type="button" class="p1" data-a="close" data-k="stay">${t('Resta','Stay')}</button></div>`);
+  case 'leave':return dlg(t('Vuoi uscire?','Leave the match?'),`<p class="tx">${G?.series?t('La serie in corso andrà persa.','The current series will be lost.'):t('La partita in corso andrà persa.','The current match will be lost.')}</p><div class="bt"><button type="button" class="p2" data-a="leaveYes">${t('Esci','Leave')}</button><button type="button" class="p1" data-a="close" data-k="stay">${t('Resta','Stay')}</button></div>`);
   case 'menu':return dlg('Pocket Ultimate',`<div class="menu">${[['rules',t('Regolamento','Rules'),'book-open'],['log',t('Cronologia','Match log'),'history'],['mute',T.muted?t('Attiva i suoni','Sound on'):t('Disattiva i suoni','Sound off'),T.muted?'volume-x':'volume-2'],['lang2',PU.getLang()==='it'?'English':'Italiano','languages'],['leave',t('Esci dalla partita','Leave match'),'log-out']].map(([a,l,i])=>`<button type="button" data-a="m-${a}">${ic(i)}${l}</button>`).join('')}</div><div class="bt"><button type="button" class="p1" data-a="close" data-k="back">${t('Torna al gioco','Back to the game')}</button></div>`);
-  case 'log':return sheet(t('Cronologia partita','Match log'),v.log.length?v.log.map(e=>`<div class="lg"><div class="t"><i class="k-${e.type}">${esc(PU.pick(LOGT[e.type]))}</i><span>${t('Punto','Point')} ${e.pointNumber}</span></div><p>${esc(PU.withTeamNames(e.text,tm))}</p></div>`).join(''):`<p style="font-size:12px;color:#64748b">${t('Nessuna azione registrata.','Nothing yet.')}</p>`,t('Chiudi cronologia','Close match log'));
-  case 'discards':{const lst=(arr,deck,i)=>arr.length?`<ul>${[...arr].reverse().map((cd,k)=>`<li><span>${cv('d'+deck+k,{deck,card:cd},tm[i])}${esc(PU.getCardName(cd.typeId,cd.uid))}</span><em>${esc(deck==='offense'?PU.describeOffenseShort(cd.typeId):PU.describeDefenseShort(cd.typeId))}</em></li>`).join('')}</ul>`:`<p style="font-size:12px;color:#64748b">${deck==='offense'?t('Nessuna carta attacco scartata finora.','No offense cards discarded yet.'):t('Nessuna carta difesa scartata finora.','No defense cards discarded yet.')}</p>`;
-    return sheet(t('Carte già giocate (Scarti)','Cards already played (discards)'),`<p style="font-size:12px;color:#94a3b8;margin:0 0 8px">${t(`In ordine dalla più recente · Mazzi rimasti: ${v.offenseDeckCount} Attacco / ${v.defenseDeckCount} Difesa`,`Most recent first · Left in the decks: ${v.offenseDeckCount} offense / ${v.defenseDeckCount} defense`)}</p><div class="dc"><div class="o"><h4><span>${t('Scarti Attacco','Offense discards')} (${v.offenseDiscard.length})</span><span>${t('Nel mazzo:','In the deck:')} ${v.offenseDeckCount}</span></h4>${lst(v.offenseDiscard,'offense',0)}</div><div class="d"><h4><span>${t('Scarti Difesa','Defense discards')} (${v.defenseDiscard.length})</span><span>${t('Nel mazzo:','In the deck:')} ${v.defenseDeckCount}</span></h4>${lst(v.defenseDiscard,'defense',1)}</div></div>`,t('Chiudi carte giocate','Close played cards'))}
+  case 'log':return sheet(t('Cronologia partita','Match log'),v.log.length?v.log.map(e=>`<div class="lg"><div class="t"><i class="k-${e.type}">${esc(PU.pick(LOGT[e.type]))}</i><span>${t('Punto','Point')} ${e.pointNumber}</span></div><p>${esc(PU.withTeamNames(e.text,tm))}</p></div>`).join(''):`<p class="muted">${t('Nessuna azione registrata.','Nothing yet.')}</p>`,t('Chiudi cronologia','Close match log'));
+  case 'discards':{const lst=(arr,deck,i)=>arr.length?`<ul>${[...arr].reverse().map((cd,k)=>`<li><span>${cv('d'+deck+k,{deck,card:cd},tm[i])}${esc(PU.getCardName(cd.typeId,cd.uid))}</span><em>${esc(deck==='offense'?PU.describeOffenseShort(cd.typeId):PU.describeDefenseShort(cd.typeId))}</em></li>`).join('')}</ul>`:`<p class="muted">${deck==='offense'?t('Nessuna carta attacco scartata finora.','No offense cards discarded yet.'):t('Nessuna carta difesa scartata finora.','No defense cards discarded yet.')}</p>`;
+    return sheet(t('Carte già giocate (Scarti)','Cards already played (discards)'),`<p class="muted" style="margin:0 0 8px">${t(`In ordine dalla più recente · Mazzi rimasti: ${v.offenseDeckCount} Attacco / ${v.defenseDeckCount} Difesa`,`Most recent first · Left in the decks: ${v.offenseDeckCount} offense / ${v.defenseDeckCount} defense`)}</p><div class="dc"><div class="o"><h4><span>${t('Scarti Attacco','Offense discards')} (${v.offenseDiscard.length})</span><span>${t('Nel mazzo:','In the deck:')} ${v.offenseDeckCount}</span></h4>${lst(v.offenseDiscard,'offense',0)}</div><div class="d"><h4><span>${t('Scarti Difesa','Defense discards')} (${v.defenseDiscard.length})</span><span>${t('Nel mazzo:','In the deck:')} ${v.defenseDeckCount}</span></h4>${lst(v.defenseDiscard,'defense',1)}</div></div>`,t('Chiudi carte giocate','Close played cards'))}
   case 'zoomc':{const nm=PU.getCardName(o.item.card.typeId,o.item.card.uid), r=v.lastClash&&!v.pendingOffenseCard?v.lastClash:null, last=v.lastResolution;
     return dlg(nm,`<div style="margin-top:12px;aspect-ratio:4/3;width:100%;border-radius:12px;overflow:hidden;background:#e2e8f0">${cv('z',o.item,o.team,'style="width:100%;height:100%;display:block"')}</div>${r?`<p class="tx" style="font-size:14px">${esc(PU.pick(r.badge))}${last?` · ${esc(PU.withTeamNames(last.detail,tm))}`:''}</p>`:''}<div class="bt"><button type="button" class="p1" data-a="close" data-k="cl">${t('Chiudi','Close')}</button></div>`)}
   case 'pull':{const opp=tm[v.attacker].name, brk=v.myHand.offense.filter(c=>PU.OFFENSE_CARDS[c.typeId].isBreakMark).length;
@@ -402,7 +414,7 @@ function ovHTML(o){
     return dlg(t('Pull perfetto: è uscito 6!','Perfect pull: you rolled a 6!'),`<p class="tx" style="font-size:14px;margin-top:8px">${t(`Decidi tu come parte ${opp}:`,`You decide how ${opp} starts:`)}</p><div class="ps"><section><div class="hh"><h3>Trap</h3><button type="button" data-a="pull" data-v="TRAP_IN_ENDZONE" data-k="trap">${t('Scelgo Trap','Choose Trap')}</button></div><p class="sm">${t('Li blocchi: possono giocare solo una carta Buco.','You trap them: they can only play a Break card.')}</p><ul>${li(t('Se hanno un Buco','If they have a Break'),t('Lo giocano dalla loro End Zone, ma è un lancio difficile.','They play it from their end zone, but it’s a hard throw.'))}${li(t('Se non ce l’hanno','If they don’t'),brk>0?t('Il disco è tuo, a un passo dalla meta! Anche tu dovrai giocare un Buco: ce l’hai.','You get the disc, one step from the goal! You’ll have to play a Break too: you have one.'):t('Servirebbe un Buco anche a te, ma non ce l’hai: il disco torna a loro, senza Trap.','You would need a Break too, but you don’t have one: they get the disc back, with no Trap.'),brk>0)}</ul></section>
 <section><div class="hh"><h3>${t('Ricezione','Catch test')}</h3><button type="button" data-a="pull" data-v="DROP_PULL_ROLL">${t('Scelgo Ricezione','Choose Catch test')}</button></div><p class="sm">${t('Devono prendere il disco tirando il dado.','They must roll the die to catch the disc.')}</p><ul>${li(t('Se fanno 1 o 2','If they roll 1 or 2'),t('Il disco cade ed è tuo, a un passo dalla meta! Puoi giocare qualsiasi lancio.','They drop it and it’s yours, one step from the goal! You can play any throw.'),true)}${li(t('Se fanno da 3 a 6','If they roll 3 to 6'),t('Lo prendono e partono dalla loro End Zone, liberi di giocare qualsiasi lancio.','They catch it and start from their end zone, free to play any throw.'))}</ul></section></div><button type="button" class="lk" data-a="pullLook">${t('Prima guardo le mie carte','Let me see my cards first')}</button>`,{wide:true})}
   case 'conn':{const guest=G.role==='guest';
-    return dlg(t('Connessione persa','Connection lost'),`<p class="wait">${ic('loader-circle','spin')}${guest?t('Ti ricollego da solo...','Getting you back in...'):t('Aspetto che rientri...','Waiting for them to come back...')}</p><p class="tx">${guest?t('La partita è salva e riprende da dove eravate. Tieni aperta questa pagina.','The match is safe and goes on from where you were. Keep this page open.'):t('La partita è salva. Se il tuo avversario ha chiuso la pagina, rimandagli il link:','The match is safe. If your opponent closed the page, send them the link again:')}</p>${guest?'':`<div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" data-a="chat" data-v="WhatsApp" style="height:44px;border-radius:12px;background:#25d366;font-size:14px;font-weight:800;color:#020617">WhatsApp</button><button type="button" data-a="chat" data-v="Telegram" style="height:44px;border-radius:12px;background:#2aabee;font-size:14px;font-weight:800;color:#020617">Telegram</button></div>`}<div class="bt"><button type="button" class="p2" data-a="leaveAsk">${t('Esci','Leave')}</button>${guest?`<button type="button" class="p1" data-a="retry">${t('Riprova ora','Try now')}</button>`:''}</div>`)}
+    return dlg(t('Connessione persa','Connection lost'),`<p class="wait">${ic('loader-circle','spin')}${guest?t('Ti ricollego da solo...','Getting you back in...'):t('Aspetto che rientri...','Waiting for them to come back...')}</p><p class="tx">${guest?t('La partita è salva e riprende da dove eravate. Tieni aperta questa pagina.','The match is safe and goes on from where you were. Keep this page open.'):t('La partita è salva. Se il tuo avversario ha chiuso la pagina, rimandagli il link:','The match is safe. If your opponent closed the page, send them the link again:')}</p>${guest?'':`<div class="shr"><button type="button" data-a="chat" data-v="WhatsApp" class="wa sm2">WhatsApp</button><button type="button" data-a="chat" data-v="Telegram" class="tg sm2">Telegram</button></div>`}<div class="bt"><button type="button" class="p2" data-a="leaveAsk">${t('Esci','Leave')}</button>${guest?`<button type="button" class="p1" data-a="retry">${t('Riprova ora','Try now')}</button>`:''}</div>`)}
   }
   return '';
 }
@@ -438,7 +450,7 @@ function renderOv(){
   if($('#ov-h').dataset.k!==hk){$('#ov-h').dataset.k=hk;
     if(!hk)$('#ov-h').innerHTML='';
     else{const tmn=G.teams[G.shown.myIndex],role=({PULL_ROLL:t('Eseguire il Pull (Difesa)','Throw the pull (defense)'),PULL_6_CHOICE:t('Scegliere come usare il Pull (Difesa)','Choose how to use the pull (defense)'),PULL_6_CATCH_ROLL:t('Ricevere il Pull (Attacco)','Catch the pull (offense)'),OFFENSE_PLAY:t('Giocare una carta Attacco','Play an offense card'),DEFENSE_PLAY:t('Giocare una carta Difesa','Play a defense card'),OFFENSE_ROLL:t('Tirare il dado per completare il lancio','Roll to complete the throw')})[G.shown.phase]||'';
-      $('#ov-h').innerHTML=`<div class="hot"><div class="dlg" role="dialog" aria-modal="true" aria-label="${t('Passa il telefono','Pass the phone')}" tabindex="-1"><div class="ico" style="background:linear-gradient(135deg,${tmn.colors.primary},${tmn.colors.secondary})">${ic('shield-check')}</div><div class="kick">${t('Modalità Locale 2 Giocatori','Two players, same device')}</div><h2>${esc(t(`Passa il dispositivo a ${tmn.name}`,`Pass the device to ${tmn.name}`))}</h2><p class="tx">${t('Prossima azione:','Next action:')} <strong style="color:#fff">${role}</strong>. ${t('Assicurati che l’avversario non guardi le tue carte!','Make sure your opponent isn’t looking at your cards!')}</p><button type="button" class="p1" data-a="unlock" data-k="unlock">${ic('eye')}${t('Sono pronto — Mostra le mie carte','I’m ready — show my cards')}</button></div></div>`;$('[data-k=unlock]',$('#ov-h'))?.focus()}}
+      $('#ov-h').innerHTML=`<div class="hot"><div class="dlg" role="dialog" aria-modal="true" aria-label="${t('Passa il telefono','Pass the phone')}" tabindex="-1"><div class="ico" style="background:linear-gradient(135deg,${tmn.colors.primary},${tmn.colors.secondary})">${ic('shield-check')}</div><div class="kick">${t('Modalità Locale 2 Giocatori','Two players, same device')}</div><h2>${esc(t(`Passa il dispositivo a ${tmn.name}`,`Pass the device to ${tmn.name}`))}</h2><p class="tx">${t('Prossima azione:','Next action:')} <strong style="color:var(--ink)">${role}</strong>. ${t('Assicurati che l’avversario non guardi le tue carte!','Make sure your opponent isn’t looking at your cards!')}</p><button type="button" class="p1" data-a="unlock" data-k="unlock">${ic('eye')}${t('Sono pronto — Mostra le mie carte','I’m ready — show my cards')}</button></div></div>`;$('[data-k=unlock]',$('#ov-h'))?.focus()}}
 }
 
 /* ======================= AZIONI ======================= */
@@ -448,7 +460,7 @@ const invite=()=>`https://konan65.github.io/pocket-ultimate/?room=${R?.code||'PU
 function leaveToLobby(){clearT(G);clearTT();G=null;$('#tt')?.remove();scr='lobby';R=null;O=[];U.err=null;U.dd=null;$('#ov').innerHTML='';show()}
 function startOnline(host){
   const a=host?S.t1:R.tid||'tequila-boom-boom', b=host?(R.opp||'tequila-boom-boom'):R.hostTeam;
-  newGame('online',R.lim,[a,b],{role:host?'host':'guest'});
+  newGame('online',R.fmt,[a,b],{role:host?'host':'guest'});
 }
 function playCard(it){const v=G.shown,a=G.roll?null:PU.getPlayAction(v,it);if(!a)return false;done(it.deck==='defense'?'defend':'pick');apply(a);return true}
 function restoreFocus(){if(!T.focus)return;const f=$(`[data-k="${T.focus}"]`);T.focus=null;f?.focus()}
@@ -458,15 +470,15 @@ const A={
   pick:e=>{const w=e.dataset.w,id=e.dataset.v;if(scr==='room'&&w==='t1')S.t1=id;else if(scr==='join')R.tid=id;else S[w]=id;U.dd=null;if(S.mode==='local'&&S.t1===S.t2)S.t2=TEAMS.find(x=>x.id!==S.t1).id;save();done('team');render()},
   lang:e=>{S.lang=e.dataset.v;PU.setLang(S.lang);save();done('lang');renderAll();tests();panelText()},
   mode:e=>{S.mode=e.dataset.v;U.dd=null;U.err=null;if(S.mode==='local'&&S.t1===S.t2)S.t2=TEAMS.find(x=>x.id!==S.t1).id;save();render()},
-  lim:e=>{S.lim=+e.dataset.v;save();render()},
-  startCpu:()=>{done('cpu');newGame('cpu',S.lim,[S.t1,S.t2])},
-  startLocal:()=>{done('hot');newGame('local',S.lim,[S.t1,S.t2])},
-  create:()=>{U.err=null;R={role:'host',code:roomCode(),lim:S.lim,arrived:false};if(S.offl)R.err=t('Server di collegamento non raggiungibile. Controlla la connessione e riprova.','Connection server unreachable. Check your connection and try again.');else done('create');scr='room';render()},
+  fmt:e=>{S.fmt=e.dataset.v;if(S.fmt==='bo3')done('fmt');save();render()},
+  startCpu:()=>{done('cpu');if(S.fmt==='bo3')done('fmt');newGame('cpu',S.fmt,[S.t1,S.t2])},
+  startLocal:()=>{done('hot');newGame('local',S.fmt,[S.t1,S.t2])},
+  create:()=>{U.err=null;R={role:'host',code:roomCode(),fmt:S.fmt,arrived:false};if(S.offl)R.err=t('Server di collegamento non raggiungibile. Controlla la connessione e riprova.','Connection server unreachable. Check your connection and try again.');else done('create');scr='room';render()},
   rules:()=>{O.push({k:'rules'});done('rules');renderOv();if(scr!=='table')render()},
   tut:()=>{T.tut=0;$('#ov-t')?.remove();const d=document.createElement('div');d.id='ov-t';d.innerHTML=tutHTML();$('#phone').append(d);$('#app').inert=true;done('tut');$('[data-k=tn]',d).focus()},
   tutNext:()=>{if((T.tut??0)>=2)return A.tutClose(true);T.tut=(T.tut??0)+1;$('#ov-t').innerHTML=tutHTML();$('[data-k=tn]').focus()},
   tutClose:play=>{$('#ov-t')?.remove();$('#app').inert=false;S.seen=true;save();render();if(play===true)A.startCpu()},
-  resume:()=>{S.pend=false;save();R={role:'host',code:'PU-4K9M',lim:7,arrived:true};newGame('online',7,[S.t1,'tequila-boom-boom'],{role:'host'})},
+  resume:()=>{S.pend=false;save();R={role:'host',code:'PU-4K9M',fmt:'single',arrived:true};newGame('online','single',[S.t1,'tequila-boom-boom'],{role:'host'})},
   forget:()=>{S.pend=false;save();render()},
   chat:e=>toast(t(`Nel prototipo il link non si apre: qui si aprirebbe ${e.dataset.v} con l’invito già scritto.`,`In the prototype the link doesn’t open: ${e.dataset.v} would open here with the invite written.`)),
   copy:()=>{try{navigator.clipboard?.writeText(invite()).catch(()=>{})}catch{}U.copied=true;render();clearTimeout(A.ct);A.ct=setTimeout(()=>{U.copied=false;if(scr==='room')render()},1800)},
@@ -496,7 +508,8 @@ const A={
   bk:(e,ev)=>{if(ev&&ev.target===e&&O.length&&O[O.length-1].k!=='leave'){O.pop();renderOv()}},
   errx:()=>{G.err=null;renderTable()},
   toLobby:()=>leaveToLobby(),
-  rematch:()=>{done('rematch');newGame(G.mode,G.lim,G.teams.map(x=>x.id),{role:G.role})},
+  rematch:()=>{done('rematch');newGame(G.mode,G.fmt,G.teams.map(x=>x.id),{role:G.role})},
+  nextGame:()=>{done('series');newGame(G.mode,G.fmt,G.teams.map(x=>x.id),{role:G.role,wins:G.series.wins,game:G.series.n+1})},
   unlock:()=>{G.hot=false;T.step=null;renderAll()},
   skipRoll:()=>finishRoll(),
   skipGoal:()=>{clearTimeout(G.goalT);G.goal=null;renderAll()},
@@ -526,9 +539,9 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('submit',ev=>{const f=ev.target.closest('form[data-a=joinForm]');if(!f)return;ev.preventDefault();
   const code=normCode(U.code);if(!code){U.err=t('Inserisci un codice stanza valido.','Enter a valid room code.');render();return}
-  U.err=null;R={role:'guest',code,lim:S.lim,known:false,failed:false,ready:false,hostTeam:'gremlins'};scr='join';render();
+  U.err=null;R={role:'guest',code,fmt:S.fmt,known:false,failed:false,ready:false,hostTeam:'gremlins'};scr='join';render();
   setTimeout(()=>{if(!R||scr!=='join'||R.code!==code)return;
-    if(code==='PU-4821'){R.known=true;R.hostTeam='gremlins';R.lim=7}
+    if(code==='PU-4821'){R.known=true;R.hostTeam='gremlins';R.fmt='bo3'}
     else if(code==='PU-9999')R.err=t('In questa stanza si sta già giocando. Se eri tu, resta qui: ti ricollego da solo.','A match is already being played in this room. If it was you, stay here: you’ll be back in a moment.');
     else R.failed=true;
     render()},code==='PU-4821'?900:1400)});
@@ -543,13 +556,13 @@ document.addEventListener('keydown',ev=>{
 });
 
 /* ======================= PANNELLO DI PROVA ======================= */
-const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['lang','Passa all’inglese']];
+const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['lang','Passa all’inglese']];
 function tests(){
   const n=TESTS.filter(([k])=>S.done[k]).length;
   $('#tests').innerHTML=TESTS.map(([k,l])=>`<li class="${S.done[k]?'ok':''}"><span class="bx">${S.done[k]?'✓':''}</span><span>${l}</span></li>`).join('');
   $('#tn').textContent=n+'/'+TESTS.length;
 }
-const NAMES={L01:'Lobby',L02:'Menu squadre aperto',L03:'Lobby, online',L04:'Lobby, in due',L05:'Lobby, partita in sospeso',L06:'Regole',L07:'Impara con Giorgio',R01:'Stanza creata',R02:'Avversario arrivato',R03:'Server non raggiungibile',J01:'Entri in una stanza',J02:'Stanza piena',J03:'Stanza non trovata',M01:'Tavolo, tira il pull',M02:'Tavolo, attacchi',M03:'Carta scelta',M04:'Tavolo, difendi',M05:'Lancio per la meta',M06:'Pull perfetto',M07:'Menu della partita',M08:'Carte già giocate',M09:'Cronologia',M10:'Carta ingrandita',G01:'Meta',F01:'Fine partita, vittoria',F02:'Fine partita, sconfitta',H01:'Passa il telefono',D01:'Vuoi uscire?',D02:'Connessione persa'};
+const NAMES={L01:'Lobby',L02:'Menu squadre aperto',L03:'Lobby, online',L04:'Lobby, in due',L05:'Lobby, partita in sospeso',L06:'Regole',L07:'Impara con Giorgio',R01:'Stanza creata',R02:'Avversario arrivato',R03:'Server non raggiungibile',J01:'Entri in una stanza',J02:'Stanza piena',J03:'Stanza non trovata',M01:'Tavolo, tira il pull',M02:'Tavolo, attacchi',M03:'Carta scelta',M04:'Tavolo, difendi',M05:'Lancio per la meta',M06:'Pull perfetto',M07:'Menu della partita',M08:'Carte già giocate',M09:'Cronologia',M10:'Carta ingrandita',G01:'Meta',F01:'Fine partita, vittoria',F02:'Fine partita, sconfitta',B01:'Serie, partita vinta',B02:'Serie, partita 2 di 3',B03:'Serie vinta',B04:'Serie persa',H01:'Passa il telefono',D01:'Vuoi uscire?',D02:'Connessione persa'};
 let curCode='L01';
 function panelText(){$('#where').textContent=curCode+' '+(NAMES[curCode]||'')}
 function whereNow(){
@@ -565,7 +578,7 @@ function whereNow(){
   if(G.goal)return 'G01';
   if(G.roll?.goal||G.verdict)return 'M05';
   const v=G.shown;
-  if(v.phase==='GAME_OVER')return v.winner===v.myIndex?'F01':'F02';
+  if(v.phase==='GAME_OVER'){const w=v.winner===v.myIndex;return G.series?(seriesOver()?(w?'B03':'B04'):'B01'):(w?'F01':'F02')}
   if(v.phase==='PULL_6_CHOICE')return 'M06';
   if(v.phase==='OFFENSE_ROLL'&&PU.getActingPlayer(v)===v.myIndex&&isGoalAttempt(v))return 'M05';
   if(T.sel)return 'M03';
@@ -595,7 +608,7 @@ const PA={
 document.addEventListener('click',ev=>{const e=ev.target.closest('#panel [data-a],#bar [data-a]');if(e&&PA[e.dataset.a])PA[e.dataset.a](e)});
 
 /* ======================= SCENARI E COLLEGAMENTI (#CODICE) ======================= */
-const ff=(pred,{lim=7,win=null,scores=null}={})=>{ // fa giocare i bot fino a una situazione precisa
+const ff=(pred,{lim=LIM,win=null,scores=null}={})=>{ // fa giocare i bot fino a una situazione precisa
   for(let tries=0;tries<80;tries++){
     let st=PU.createInitialGameState({scoreLimit:lim});if(scores)st={...st,scores:scores.slice()};
     for(let i=0;i<4000;i++){
@@ -611,14 +624,16 @@ const ff=(pred,{lim=7,win=null,scores=null}={})=>{ // fa giocare i bot fino a un
 const force6=fn=>{const r=Math.random;Math.random=()=>.99;try{return fn()}finally{Math.random=r}};
 const mine=st=>PU.getActingPlayer(st)===0;
 const SC={
-  cpu:()=>newGame('cpu',S.lim,[S.t1,S.t2]),
-  attack:()=>newGame('cpu',7,[S.t1,S.t2],{st:ff((v,st)=>st.phase==='OFFENSE_PLAY'&&mine(st)&&!!v.lastRollEvent)}),
-  defense:()=>newGame('cpu',7,[S.t1,S.t2],{st:ff((v,st)=>st.phase==='DEFENSE_PLAY'&&mine(st))}),
-  goalroll:()=>newGame('cpu',7,[S.t1,S.t2],{st:ff((v,st)=>st.phase==='OFFENSE_ROLL'&&mine(st)&&isGoalAttempt(v))}),
-  six:()=>{const st=ff((v,st)=>st.phase==='PULL_ROLL'&&mine(st));const p=force6(()=>PU.applyAction(st,{type:'ROLL_PULL',player:0}));newGame('cpu',7,[S.t1,S.t2],{st:p})},
-  decisive:()=>{newGame('cpu',5,[S.t1,S.t2],{st:ff((v,st)=>st.phase==='PULL_ROLL'&&mine(st),{lim:5,scores:[3,2]})});G.goal={scorer:0,before:[2,2]};G.scoreSeen=[3,2];renderAll();done('goal');clearTimeout(G.goalT);G.goalT=setTimeout(()=>{if(G){G.goal=null;renderAll()}},3600)},
-  win:()=>newGame('cpu',3,[S.t1,S.t2],{st:ff((v,st)=>st.phase==='GAME_OVER',{lim:3,win:0})}),
-  lose:()=>newGame('cpu',3,[S.t1,S.t2],{st:ff((v,st)=>st.phase==='GAME_OVER',{lim:3,win:1})}),
+  cpu:()=>newGame('cpu',S.fmt,[S.t1,S.t2]),
+  attack:()=>newGame('cpu','single',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='OFFENSE_PLAY'&&mine(st)&&!!v.lastRollEvent)}),
+  defense:()=>newGame('cpu','single',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='DEFENSE_PLAY'&&mine(st))}),
+  goalroll:()=>newGame('cpu','single',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='OFFENSE_ROLL'&&mine(st)&&isGoalAttempt(v))}),
+  six:()=>{const st=ff((v,st)=>st.phase==='PULL_ROLL'&&mine(st));const p=force6(()=>PU.applyAction(st,{type:'ROLL_PULL',player:0}));newGame('cpu','single',[S.t1,S.t2],{st:p})},
+  decisive:()=>{newGame('cpu','single',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='PULL_ROLL'&&mine(st),{scores:[2,1]})});G.goal={scorer:0,before:[1,1]};G.scoreSeen=[2,1];renderAll();done('goal');clearTimeout(G.goalT);G.goalT=setTimeout(()=>{if(G){G.goal=null;renderAll()}},3600)},
+  win:()=>newGame('cpu','single',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='GAME_OVER',{win:0})}),
+  lose:()=>newGame('cpu','single',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='GAME_OVER',{win:1})}),
+  serie:(w,n,win)=>newGame('cpu','bo3',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='GAME_OVER',{win}),wins:w,game:n}),
+  serieMid:()=>newGame('cpu','bo3',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='PULL_ROLL'&&mine(st),{scores:[0,0]}),wins:[1,0],game:2}),
 };
 async function go(k){
   clearT(G);clearTT();G=null;$('#tt')?.remove();$('#ov-t')?.remove();$('#app').inert=false;O=[];U={dd:null,flt:'Tutte',code:'',err:null,copied:false};R=null;scr='lobby';S.pend=false;
@@ -647,9 +662,13 @@ async function go(k){
   case 'G01':SC.decisive();return;
   case 'F01':SC.win();return;
   case 'F02':SC.lose();return;
-  case 'H01':newGame('local',7,[S.t1,S.t2]);return;
+  case 'B01':SC.serie([0,0],1,0);return;
+  case 'B02':SC.serieMid();return;
+  case 'B03':SC.serie([1,1],3,0);return;
+  case 'B04':SC.serie([0,1],2,1);return;
+  case 'H01':newGame('local',S.fmt,[S.t1,S.t2]);return;
   case 'D01':SC.attack();O.push({k:'leave'});renderOv();return;
-  case 'D02':S.mode='online';R={role:'host',code:'PU-4K9M',lim:7,arrived:true};newGame('online',7,[S.t1,'gremlins'],{role:'host'});S.offl=true;syncOffline();return;
+  case 'D02':S.mode='online';R={role:'host',code:'PU-4K9M',fmt:'single',arrived:true};newGame('online','single',[S.t1,'gremlins'],{role:'host'});S.offl=true;syncOffline();return;
   case 'first':S=fresh();PU.setLang('it');break;
   default:SC.cpu();return}
   save();show();syncOffline();
