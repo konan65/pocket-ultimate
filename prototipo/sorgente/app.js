@@ -25,7 +25,8 @@ const done=k=>{if(!S.done[k]){S.done[k]=1;save();tests()}};
 
 /* ---------- interfaccia ---------- */
 let scr='lobby', R=null;            // schermata: lobby | room | join | table; R = stanza online
-let U={dd:null,flt:'Tutte',code:'',err:null,copied:false};
+const U0=()=>({dd:null,flt:'Tutte',code:'',err:null,copied:false,tab:'play',setup:false,join:false});
+let U=U0();
 let O=[];                           // finestre aperte (la più recente sopra)
 let G=null;                         // partita
 let T={};                           // interfaccia del tavolo
@@ -52,31 +53,80 @@ const langSw=()=>`<div class="lang" role="group" aria-label="${t('Lingua','Langu
 const footer=()=>`<footer><div class="f1"><span style="display:inline-flex;gap:8px;align-items:center">${ic('shield-check')}${t('© Palladino Production — Tutti i diritti riservati','© Palladino Production — All rights reserved')}</span><em>${t('Pocket Ultimate · Gioco originale','Pocket Ultimate · Original game')} (Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004)</em></div>
 <p>${t('Opera originale certificata con data certa (deposito tramite raccomandata). È vietata qualsiasi riproduzione, appropriazione, distribuzione o sfruttamento commerciale non autorizzato del gioco, del regolamento, delle meccaniche e del concept originale senza consenso scritto di','Original work with certified date (registered mail deposit). Any unauthorised copying, appropriation, distribution or commercial use of the game, its rules, mechanics and original concept is forbidden without written consent from')} <strong>Palladino Production</strong>.</p>
 <p class="f3">${t('Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.','Default card photos: original action shots and pictures from international tournaments via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), replaceable with custom photos for each team.')}</p></footer>`;
-const header=(full=true)=>full?`<div class="hd"><div class="brand"><div class="logo"><img src="${team('lsdf-mix').logo||''}" alt="LSDF"></div><div class="bt2"><h1>Pocket Ultimate</h1><span class="chip">ASD Libera Società del Frisbee · Rimini</span></div><div class="side"><button type="button" class="rb" data-a="rules" aria-label="${t('Regole','Rules')}">${ic('book-open')}<span>${t('Regole','Rules')}</span></button>${langSw()}</div></div>
-<button type="button" class="tut" data-a="tut"><img src="${D.giorgio}" alt="" width="240" height="267"><span><strong>${S.seen?t('Rivedi il tutorial','Replay the tutorial'):t('Impara con Giorgio','Learn with Giorgio')}</strong><small>${t('Le regole in tre schede, così parti sicuro','The rules in three cards, so you start confident')}</small></span><i class="go" aria-hidden="true">${ic('chevron-down')}</i></button></div>`
-:`<div class="hd mini"><h1>Pocket Ultimate</h1><div class="mr"><button type="button" class="rb" data-a="rules" aria-label="${t('Regole','Rules')}">${ic('book-open')}<span>${t('Regole','Rules')}</span></button>${langSw()}</div></div>`;
+const topbar=(title,back)=>`<div class="tb">${back?`<button type="button" class="back" data-a="${back}" aria-label="${t('Indietro','Back')}">${ic('arrow-left')}</button>`:''}<h1>${title}</h1></div>`;
+const brand=()=>`<div class="brand"><div class="logo"><img src="${D.logo}" alt="LSDF"></div><div class="bt2"><h1>Pocket Ultimate</h1><span class="chip">ASD Libera Società del Frisbee · Rimini</span></div></div>`;
+const giorgio=()=>`<button type="button" class="tut" data-a="tut"><img src="${D.giorgio}" alt="" width="240" height="267"><span><strong>${S.seen?t('Rivedi il tutorial','Replay the tutorial'):t('Impara con Giorgio','Learn with Giorgio')}</strong><small>${t('Le regole in tre schede, così parti sicuro','The rules in three cards, so you start confident')}</small></span><i class="go" aria-hidden="true">${ic('chevron-right')}</i></button>`;
 const fmtPick=()=>`<div><span class="lbl" id="fl">${t('Formato','Format')}</span><div class="fmt" role="group" aria-labelledby="fl">${['single','bo3'].map(f=>`<button type="button" data-a="fmt" data-v="${f}" aria-pressed="${S.fmt===f}"><b>${fmtName(f)}</b><small>${fmtHint(f)}</small>${f==='bo3'?`<span class="dots3" aria-hidden="true"><i></i><i></i><i></i></span>`:`<span class="dots3" aria-hidden="true"><i></i></span>`}</button>`).join('')}</div></div>`;
 
-function lobbyHTML(){
-  const m=S.mode, modes=[['cpu',t('Da solo','Solo'),t('Contro il computer','Against the computer'),'bot'],['online','Online',t('Ognuno dal suo telefono','Each on your own phone'),'globe'],['local',t('In due','2 players'),t('Stesso dispositivo, a turno','Same device, taking turns'),'users']];
-  const two=m==='local';
-  return `<div class="page"><div class="wrap"><div class="card">${header()}
-  ${S.pend?`<div class="pend"><p>${t('Hai una partita online in sospeso.','You have an unfinished online match.')}</p><button type="button" class="go" data-a="resume">${t('Riprendi la partita','Resume the match')}</button><br><button type="button" class="no" data-a="forget">${t('No, lasciala perdere','No, forget it')}</button></div>`:''}
-  <div class="modes" role="group" aria-labelledby="ml"><span class="lbl" id="ml">${t('Con chi vuoi giocare?','Who do you want to play with?')}</span>${modes.map(([i,l,h,c])=>`<button type="button" class="mode" aria-pressed="${m===i}" data-a="mode" data-v="${i}">${ic(c)}<b>${l}</b><small>${h}</small></button>`).join('')}</div>
-  <div class="sets"><div class="tsg">${teamSelect('t1',m==='online'?t('La tua squadra LSDF','Your LSDF team'):t('Squadra 1 (tu)','Team 1 (you)'),S.t1,two?S.t2:null)}${m!=='online'?teamSelect('t2',m==='cpu'?t('Squadra 2 (computer)','Team 2 (computer)'):t('Squadra 2','Team 2'),S.t2,two?S.t1:null):''}</div>
-  ${fmtPick()}</div>
-  ${U.err?`<div class="err" role="alert">${esc(U.err)}</div>`:''}
-  <div class="acts">${m==='cpu'?`<button type="button" class="cta" data-a="startCpu">${t('Inizia contro il computer','Start against the computer')}</button>`:''}
-  ${m==='local'?`<button type="button" class="cta" data-a="startLocal">${t('Inizia in due su questo dispositivo','Start with two players here')}</button>`:''}
-  ${m==='online'?`<div class="room2"><div class="box"><h3>${t('Crea una nuova stanza','Create a new room')}</h3><p>${t('Poi mandi il link al tuo avversario con WhatsApp o Telegram.','Then send your opponent the link on WhatsApp or Telegram.')}</p><button type="button" class="btn" data-a="create">${t('Crea Stanza Online','Create online room')}</button></div>
-  <div class="box"><h3>${t('Unisciti a una stanza','Join a room')}</h3><p>${t('Hai un codice (es. PU-4K9M)? Scrivilo qui: la squadra la scegli dopo.','Got a code (e.g. PU-4K9M)? Type it here: you’ll pick your team next.')}</p><form class="jn" data-a="joinForm"><input type="text" id="jc" value="${esc(U.code)}" placeholder="PU-XXXX" aria-label="${t('Codice stanza','Room code')}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" ${U.code.trim()?'':'disabled'}>${t('Entra','Join')}</button></form></div></div>`:''}</div>
-  </div></div>${footer()}</div>`;
+
+const MODES=()=>[['cpu',t('Da solo','Solo'),t('Contro il computer','Against the computer'),'bot'],['online','Online',t('Ognuno dal suo telefono','Each on their own phone'),'globe'],['local',t('In due','Two players'),t('Stesso telefono, a turno','Same phone, taking turns'),'users']];
+const legal=()=>`<div class="f1">${ic('shield-check')}<span>${t('© Palladino Production — Tutti i diritti riservati','© Palladino Production — All rights reserved')}</span></div><p class="f2">${t('Pocket Ultimate · Gioco originale','Pocket Ultimate · Original game')} (Giò #14, Mauri #27, Cris #30 — Cotarica Rimini, 2004)</p>
+<p>${t('Opera originale certificata con data certa (deposito tramite raccomandata). È vietata qualsiasi riproduzione, appropriazione, distribuzione o sfruttamento commerciale non autorizzato del gioco, del regolamento, delle meccaniche e del concept originale senza consenso scritto di','Original work with certified date (registered mail deposit). Any unauthorised copying, appropriation, distribution or commercial use of the game, its rules, mechanics and original concept is forbidden without written consent from')} <strong>Palladino Production</strong>.</p>
+<p class="f3">${t('Foto predefinite delle carte: fotografie originali di azione e scatti di tornei internazionali via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), sostituibili con foto personalizzate per ciascuna squadra.','Default card photos: original action shots and pictures from international tournaments via Wikimedia Commons (CC BY / CC BY-SA 2.0–4.0), replaceable with custom photos for each team.')}</p>`;
+
+/* Home: solo la scelta di come giocare. Il resto sta nelle altre schede o nel passo successivo. */
+function homeHTML(){
+  return `<div class="page"><div class="wrap">${brand()}
+  ${S.pend?`<div class="pend"><p>${t('Hai una partita online in sospeso.','You have an unfinished online match.')}</p><button type="button" class="go" data-a="resume">${t('Riprendi la partita','Resume the match')}</button><button type="button" class="no" data-a="forget">${t('No, lasciala perdere','No, forget it')}</button></div>`:''}
+  ${!S.seen?giorgio():''}
+  <h2 class="sec">${t('Come vuoi giocare?','How do you want to play?')}</h2>
+  <div class="plist">${MODES().map(([i,l,h,c])=>`<button type="button" class="pm" data-a="mode" data-v="${i}" data-k="pm-${i}"><span class="pi">${ic(c)}</span><span class="pt"><b>${l}</b><small>${h}</small></span>${ic('chevron-right','cv')}</button>`).join('')}</div>
+  </div></div>`;
+}
+/* Passo 2: squadre e formato, con il bottone sempre in vista in basso */
+function setupHTML(){
+  const m=S.mode, two=m==='local', name=MODES().find(x=>x[0]===m)[1];
+  let body,cta='';
+  if(m==='online'&&U.join){
+    body=`<div class="box"><h3>${t('Hai un codice?','Got a code?')}</h3><p>${t('Scrivilo qui (es. PU-4K9M): la squadra la scegli dopo.','Type it here (e.g. PU-4K9M): you’ll pick your team next.')}</p><form class="jn" data-a="joinForm"><input type="text" id="jc" value="${esc(U.code)}" placeholder="PU-XXXX" aria-label="${t('Codice stanza','Room code')}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" ${U.code.trim()?'':'disabled'}>${t('Entra','Join')}</button></form></div>${U.err?`<div class="err" role="alert">${esc(U.err)}</div>`:''}`;
+  }else{
+    body=`<div class="tsg">${teamSelect('t1',m==='online'?t('La tua squadra','Your team'):t('Squadra 1 (tu)','Team 1 (you)'),S.t1,two?S.t2:null)}${m!=='online'?teamSelect('t2',m==='cpu'?t('Avversario (computer)','Opponent (computer)'):t('Squadra 2','Team 2'),S.t2,two?S.t1:null):''}</div>${fmtPick()}`;
+    cta=`<div class="stick"><button type="button" class="cta" data-a="${m==='cpu'?'startCpu':m==='local'?'startLocal':'create'}">${m==='cpu'?t('Gioca','Play'):m==='local'?t('Gioca in due','Play with two'):t('Crea stanza online','Create online room')}</button></div>`;
+  }
+  return `<div class="page"><div class="wrap">${topbar(name,'back')}
+  ${m==='online'?`<div class="seg2" role="group" aria-label="${t('Online','Online')}"><button type="button" data-a="joinTog" data-v="0" aria-pressed="${!U.join}">${t('Crea stanza','Create room')}</button><button type="button" data-a="joinTog" data-v="1" aria-pressed="${U.join}">${t('Entra con un codice','Join with a code')}</button></div>`:''}
+  <div class="sets">${body}</div></div>${cta}</div>`;
+}
+function learnHTML(){
+  return `<div class="page"><div class="wrap">${topbar(t('Impara','Learn'))}
+  ${giorgio()}
+  <button type="button" class="lc" data-a="rules"><span class="pi">${ic('book-open')}</span><span class="pt"><b>${t('Regolamento','Rules')}</b><small>${t('Mazzi, pull, lanci, difese e tutte le 63 carte','Decks, pull, throws, defenses and all 63 cards')}</small></span>${ic('chevron-right','cv')}</button></div></div>`;
+}
+function moreHTML(){
+  return `<div class="page"><div class="wrap">${topbar(t('Altro','More'))}
+  <div class="box"><h3>${t('Lingua','Language')}</h3><div class="lgrow">${langSw()}</div></div>
+  <div class="box legal">${legal()}</div></div></div>`;
+}
+function lobbyHTML(){return U.setup?setupHTML():U.tab==='learn'?learnHTML():U.tab==='more'?moreHTML():homeHTML()}
+function navSync(){
+  let n=$('#nav');
+  if(!n){n=document.createElement('nav');n.id='nav';$('#phone').insertBefore(n,$('#ov'))}
+  const vis=scr==='lobby'&&!U.setup&&!SPL;
+  n.hidden=!vis;n.setAttribute('aria-label',t('Navigazione','Navigation'));
+  n.innerHTML=vis?[['play',t('Gioca','Play'),'gamepad-2'],['learn',t('Impara','Learn'),'graduation-cap'],['more',t('Altro','More'),'settings']].map(([k,l,i])=>`<button type="button" data-a="tab" data-v="${k}" ${U.tab===k?'aria-current="page"':''}>${ic(i)}<span>${l}</span></button>`).join(''):'';
+  $('#app').classList.toggle('hasnav',vis);
+}
+/* schermata di caricamento con il logo */
+let SPL=false;
+function splash(){
+  SPL=true;$('#splash')?.remove();
+  const d=document.createElement('div');d.id='splash';d.setAttribute('role','status');
+  d.innerHTML=`<div class="sp-in"><div class="sp-logo"><img src="${D.logo}" alt="LSDF"></div><h1>Pocket Ultimate</h1><p>${t('Carte e frisbee','Cards and frisbee')}</p><div class="sp-bar"><i></i></div><small>${t('Caricamento…','Loading…')}</small></div>`;
+  $('#phone').append(d);$('#app').inert=true;navSync();
+  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  clearTimeout(U.spT);U.spT=setTimeout(endSplash,calm?500:2000);
+  d.addEventListener('click',endSplash);
+}
+function endSplash(){
+  const d=$('#splash');if(!d||d.classList.contains('out'))return;
+  clearTimeout(U.spT);d.classList.add('out');
+  setTimeout(()=>{d.remove();SPL=false;$('#app').inert=false;navSync();render()},300);
 }
 
 /* ---- stanza online: chi crea (R.role host) e chi entra (R.role guest) ---- */
-const LEAVE=()=>`<button type="button" class="lv" data-a="leaveRoom">${t('Annulla e torna al menu','Cancel and back to the menu')}</button>`;
+const LEAVE=()=>'';
 function roomHTML(){
-  const wrap=b=>`<div class="page"><div class="wrap"><div class="card">${header(false)}<div class="rm">${b}</div></div></div>${footer()}</div>`;
+  const wrap=b=>`<div class="page"><div class="wrap">${topbar(R.role==='host'&&!R.err?t('La tua stanza','Your room'):R.err?t('Stanza online','Online room'):t('Entra in una stanza','Join a room'),'leaveRoom')}<div class="rm">${b}</div></div></div>`;
   if(R.err)return wrap(`<p role="alert" class="bad">${esc(R.err)}</p>${LEAVE()}`);
   if(R.role==='host'){
     const arr=R.arrived;
@@ -433,7 +483,7 @@ function renderOv(){
     $('[data-k="stay"],[data-k="back"],[data-k="cl"],[data-k="trap"],[role=dialog]',d)?.focus();
     if(!stack.length&&focusBack){try{focusBack.focus()}catch{}focusBack=null}
   }
-  $('#app').inert=stack.length>0&&scr!=='table';if($('#tt'))$('#tt').inert=stack.length>0;
+  $('#app').inert=SPL||(stack.length>0&&scr!=='table');if($('#nav'))$('#nav').inert=stack.length>0||SPL;if($('#tt'))$('#tt').inert=stack.length>0;
   // primo piano del dado per la meta
   const cu=G&&scr==='table'?(G.roll?.goal?G.roll:G.verdict):null, cuk=cu?`${cu.event.seq}${G.roll?'r':'l'}`:'';
   if($('#ov-cu').dataset.k!==cuk){$('#ov-cu').dataset.k=cuk;
@@ -457,7 +507,7 @@ function renderOv(){
 const roomCode=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return 'PU-'+Array.from({length:4},()=>c[Math.random()*c.length|0]).join('')};
 const normCode=s=>{const c=s.trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');return!c?'':c.startsWith('PU-')?c:'PU-'+c};
 const invite=()=>`https://konan65.github.io/pocket-ultimate/?room=${R?.code||'PU-XXXX'}&grafica=tavolo`;
-function leaveToLobby(){clearT(G);clearTT();G=null;$('#tt')?.remove();scr='lobby';R=null;O=[];U.err=null;U.dd=null;$('#ov').innerHTML='';show()}
+function leaveToLobby(){clearT(G);clearTT();G=null;$('#tt')?.remove();scr='lobby';R=null;O=[];U.err=null;U.dd=null;U.setup=false;U.join=false;U.tab='play';$('#ov').innerHTML='';show()}
 function startOnline(host){
   const a=host?S.t1:R.tid||'tequila-boom-boom', b=host?(R.opp||'tequila-boom-boom'):R.hostTeam;
   newGame('online',R.fmt,[a,b],{role:host?'host':'guest'});
@@ -469,7 +519,10 @@ const A={
   flt:e=>{U.flt=e.dataset.v;render()},
   pick:e=>{const w=e.dataset.w,id=e.dataset.v;if(scr==='room'&&w==='t1')S.t1=id;else if(scr==='join')R.tid=id;else S[w]=id;U.dd=null;if(S.mode==='local'&&S.t1===S.t2)S.t2=TEAMS.find(x=>x.id!==S.t1).id;save();done('team');render()},
   lang:e=>{S.lang=e.dataset.v;PU.setLang(S.lang);save();done('lang');renderAll();tests();panelText()},
-  mode:e=>{S.mode=e.dataset.v;U.dd=null;U.err=null;if(S.mode==='local'&&S.t1===S.t2)S.t2=TEAMS.find(x=>x.id!==S.t1).id;save();render()},
+  mode:e=>{S.mode=e.dataset.v;U.dd=null;U.err=null;U.setup=true;U.join=false;if(S.mode==='local'&&S.t1===S.t2)S.t2=TEAMS.find(x=>x.id!==S.t1).id;save();render();$('#app').scrollTop=0;$('.back')?.focus()},
+  back:()=>{U.setup=false;U.join=false;U.dd=null;U.err=null;render();$('#app').scrollTop=0;$(`[data-k="pm-${S.mode}"]`)?.focus()},
+  joinTog:e=>{U.join=e.dataset.v==='1';U.err=null;U.dd=null;render()},
+  tab:e=>{U.tab=e.dataset.v;U.dd=null;done('nav');render();$('#app').scrollTop=0},
   fmt:e=>{S.fmt=e.dataset.v;if(S.fmt==='bo3')done('fmt');save();render()},
   startCpu:()=>{done('cpu');if(S.fmt==='bo3')done('fmt');newGame('cpu',S.fmt,[S.t1,S.t2])},
   startLocal:()=>{done('hot');newGame('local',S.fmt,[S.t1,S.t2])},
@@ -483,7 +536,7 @@ const A={
   chat:e=>toast(t(`Nel prototipo il link non si apre: qui si aprirebbe ${e.dataset.v} con l’invito già scritto.`,`In the prototype the link doesn’t open: ${e.dataset.v} would open here with the invite written.`)),
   copy:()=>{try{navigator.clipboard?.writeText(invite()).catch(()=>{})}catch{}U.copied=true;render();clearTimeout(A.ct);A.ct=setTimeout(()=>{U.copied=false;if(scr==='room')render()},1800)},
   share:()=>toast(t('La condivisione del telefono non c’è nel prototipo.','Phone sharing is not in the prototype.')),
-  leaveRoom:()=>{R=null;scr='lobby';U.err=null;render()},
+  leaveRoom:()=>{R=null;scr='lobby';U.err=null;show()},
   guestGo:()=>{R.tid=R.tid||'tequila-boom-boom';R.ready=true;render();if(R.known){clearTimeout(R.gt);R.gt=setTimeout(()=>{if(scr==='join'&&R){done('join');startOnline(false)}},1100)}},
   /* tavolo */
   card:e=>{const uid=e.dataset.u,c=tableCtx(),it=c.cards.find(x=>x.card.uid===uid);if(!it)return;const now=Date.now(),dbl=T.last?.uid===uid&&now-T.last.time<350;T.last={uid:dbl?'':uid,time:now};
@@ -518,7 +571,7 @@ const A={
 
 /* ======================= DISEGNO E EVENTI ======================= */
 function show(){
-  $('#app').style.display=scr==='table'?'none':'';
+  $('#app').style.display=scr==='table'?'none':'';if(scr==='table'){const n=$('#nav');if(n)n.hidden=true}
   if(scr!=='table'){$('#tt')?.remove();render()}else{mountTable();renderTable()}
   renderOv();panelText();
 }
@@ -529,7 +582,7 @@ function render(){
   app.scrollTop=y;if(fk)$(`[data-k="${fk}"]`,app)?.focus();
   if(scr==='lobby'&&U.focusJc){const i=$('#jc');if(i){i.focus();i.setSelectionRange(99,99)}}
   app.style.display='';
-  renderOv();panelText();
+  navSync();renderOv();panelText();
 }
 document.addEventListener('click',ev=>{
   const e=ev.target.closest('[data-a]');
@@ -556,19 +609,20 @@ document.addEventListener('keydown',ev=>{
 });
 
 /* ======================= PANNELLO DI PROVA ======================= */
-const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['lang','Passa all’inglese']];
+const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['nav','Cambia scheda in basso (Impara, Altro)'],['lang','Passa all’inglese (scheda Altro)']];
 function tests(){
   const n=TESTS.filter(([k])=>S.done[k]).length;
   $('#tests').innerHTML=TESTS.map(([k,l])=>`<li class="${S.done[k]?'ok':''}"><span class="bx">${S.done[k]?'✓':''}</span><span>${l}</span></li>`).join('');
   $('#tn').textContent=n+'/'+TESTS.length;
 }
-const NAMES={L01:'Lobby',L02:'Menu squadre aperto',L03:'Lobby, online',L04:'Lobby, in due',L05:'Lobby, partita in sospeso',L06:'Regole',L07:'Impara con Giorgio',R01:'Stanza creata',R02:'Avversario arrivato',R03:'Server non raggiungibile',J01:'Entri in una stanza',J02:'Stanza piena',J03:'Stanza non trovata',M01:'Tavolo, tira il pull',M02:'Tavolo, attacchi',M03:'Carta scelta',M04:'Tavolo, difendi',M05:'Lancio per la meta',M06:'Pull perfetto',M07:'Menu della partita',M08:'Carte già giocate',M09:'Cronologia',M10:'Carta ingrandita',G01:'Meta',F01:'Fine partita, vittoria',F02:'Fine partita, sconfitta',B01:'Serie, partita vinta',B02:'Serie, partita 2 di 3',B03:'Serie vinta',B04:'Serie persa',H01:'Passa il telefono',D01:'Vuoi uscire?',D02:'Connessione persa'};
+const NAMES={L00:'Caricamento',L01:'Home',L02:'Squadre, menu aperto',L03:'Online, crea stanza',J00:'Online, entra con codice',L04:'In due, squadre e formato',L10:'Da solo, squadre e formato',L08:'Scheda Impara',L09:'Scheda Altro',L05:'Home, partita in sospeso',L06:'Regole',L07:'Impara con Giorgio',R01:'Stanza creata',R02:'Avversario arrivato',R03:'Server non raggiungibile',J01:'Entri in una stanza',J02:'Stanza piena',J03:'Stanza non trovata',M01:'Tavolo, tira il pull',M02:'Tavolo, attacchi',M03:'Carta scelta',M04:'Tavolo, difendi',M05:'Lancio per la meta',M06:'Pull perfetto',M07:'Menu della partita',M08:'Carte già giocate',M09:'Cronologia',M10:'Carta ingrandita',G01:'Meta',F01:'Fine partita, vittoria',F02:'Fine partita, sconfitta',B01:'Serie, partita vinta',B02:'Serie, partita 2 di 3',B03:'Serie vinta',B04:'Serie persa',H01:'Passa il telefono',D01:'Vuoi uscire?',D02:'Connessione persa'};
 let curCode='L01';
 function panelText(){$('#where').textContent=curCode+' '+(NAMES[curCode]||'')}
 function whereNow(){
+  if(SPL)return 'L00';
   if($('#ov-t'))return 'L07';
   const top=O[O.length-1];
-  if(scr==='lobby'){if(top?.k==='rules')return 'L06';if(U.dd)return 'L02';if(S.pend)return 'L05';return S.mode==='online'?'L03':S.mode==='local'?'L04':'L01'}
+  if(scr==='lobby'){if(top?.k==='rules')return 'L06';if(U.setup){if(U.dd)return 'L02';return S.mode==='online'?(U.join?'J00':'L03'):S.mode==='local'?'L04':'L10'}if(U.tab==='learn')return 'L08';if(U.tab==='more')return 'L09';return S.pend?'L05':'L01'}
   if(scr==='room')return R?.err?'R03':R?.arrived?'R02':'R01';
   if(scr==='join')return R?.err?'J02':R?.failed?'J03':'J01';
   if(!G)return 'M01';
@@ -603,7 +657,7 @@ const PA={
   simOpp:()=>{if(!(scr==='room'&&R?.role==='host'&&!R.err)){toast('Crea prima una stanza online dalla lobby (con la connessione attiva).');return}$('#panel').classList.remove('open');R.arrived=true;render();setTimeout(()=>{if(scr==='room'&&R&&R.arrived){R.opp='gremlins';startOnline(true)}},1800)},
   note:()=>{const v=$('#note').value.trim();if(!v)return;S.notes.push({t:v,c:curCode,at:new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})});$('#note').value='';save();notes()},
   copyNotes:()=>{const s=S.notes.map(n=>`[${n.c}] ${n.t}`).join('\n');try{navigator.clipboard.writeText(s).catch(()=>{})}catch{}toast('Note copiate')},
-  reset:()=>{clearT(G);clearTT();G=null;S=fresh();PU.setLang('it');save();$('#tt')?.remove();$('#ov').innerHTML='';O=[];R=null;scr='lobby';U={dd:null,flt:'Tutte',code:'',err:null,copied:false};$('#ov-t')?.remove();$('#app').inert=false;syncOffline();tests();notes();show();history.replaceState(null,'',location.pathname+location.search)},
+  reset:()=>{setTimeout(splash,0);clearT(G);clearTT();G=null;S=fresh();PU.setLang('it');save();$('#tt')?.remove();$('#ov').innerHTML='';O=[];R=null;scr='lobby';U=U0();$('#ov-t')?.remove();$('#app').inert=false;syncOffline();tests();notes();show();history.replaceState(null,'',location.pathname+location.search)},
 };
 document.addEventListener('click',ev=>{const e=ev.target.closest('#panel [data-a],#bar [data-a]');if(e&&PA[e.dataset.a])PA[e.dataset.a](e)});
 
@@ -636,19 +690,24 @@ const SC={
   serieMid:()=>newGame('cpu','bo3',[S.t1,S.t2],{st:ff((v,st)=>st.phase==='PULL_ROLL'&&mine(st),{scores:[0,0]}),wins:[1,0],game:2}),
 };
 async function go(k){
-  clearT(G);clearTT();G=null;$('#tt')?.remove();$('#ov-t')?.remove();$('#app').inert=false;O=[];U={dd:null,flt:'Tutte',code:'',err:null,copied:false};R=null;scr='lobby';S.pend=false;
+  clearT(G);clearTT();G=null;$('#tt')?.remove();$('#ov-t')?.remove();$('#app').inert=false;O=[];U=U0();R=null;scr='lobby';S.pend=false;clearTimeout(U.spT);$('#splash')?.remove();SPL=false;
   switch(k){
+  case 'L00':show();splash();return;
   case 'L01':S.mode='cpu';break;
-  case 'L02':S.mode='cpu';U.dd='t1';break;
-  case 'L03':S.mode='online';break;
-  case 'L04':S.mode='local';break;
+  case 'L10':S.mode='cpu';U.setup=true;break;
+  case 'L02':S.mode='cpu';U.setup=true;U.dd='t1';break;
+  case 'L03':S.mode='online';U.setup=true;break;
+  case 'J00':S.mode='online';U.setup=true;U.join=true;break;
+  case 'L04':S.mode='local';U.setup=true;break;
   case 'L05':S.mode='cpu';S.pend=true;break;
+  case 'L08':U.tab='learn';break;
+  case 'L09':U.tab='more';break;
   case 'L06':S.mode='cpu';show();A.rules();return;
   case 'L07':S.mode='cpu';show();A.tut();return;
   case 'R01':S.mode='online';show();A.create();return;
   case 'R02':S.mode='online';show();A.create();R.arrived=true;render();return;
   case 'R03':S.mode='online';S.offl=true;syncOffline();show();A.create();return;
-  case 'J01':case 'J02':case 'J03':{S.mode='online';U.code=k==='J01'?'PU-4821':k==='J02'?'PU-9999':'PU-0000';show();$('form[data-a=joinForm]').requestSubmit();return}
+  case 'J01':case 'J02':case 'J03':{S.mode='online';U.setup=true;U.join=true;U.code=k==='J01'?'PU-4821':k==='J02'?'PU-9999':'PU-0000';show();$('form[data-a=joinForm]').requestSubmit();return}
   case 'M01':SC.cpu();return;
   case 'M02':SC.attack();return;
   case 'M03':SC.attack();{const c=tableCtx(),it=c.cards.find(x=>PU.isOffenseCardPlayable(x.card.typeId,c.v.trapped));if(it){T.sel=it.card.uid;renderTable()}}return;
@@ -681,5 +740,5 @@ addEventListener('hashchange',deep);
 const fit=()=>{const p=$('#phone');p.style.zoom=innerWidth<=480?'':Math.min(1,(innerHeight-($('#bar').offsetHeight||0)-40)/844)};
 addEventListener('resize',fit);fit();
 tests();notes();show();syncOffline();
-if(location.hash.length>1)deep();
+if(location.hash.length>1)deep();else splash();
 })();

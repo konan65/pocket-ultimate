@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-const NOMI = ['bot','globe','users','book-open','chevron-down','check','camera','sparkles','shield-check','lock','menu','rotate-ccw-clock','languages','layout-panel-top','log-out','volume-2','volume-x','x','trophy','loader-circle','circle-check','message-circle','send','copy','share-2','eye','layers','shield','swords','dices'];
+const NOMI = ['bot','globe','users','book-open','chevron-down','check','camera','sparkles','shield-check','lock','menu','rotate-ccw-clock','languages','layout-panel-top','log-out','volume-2','volume-x','x','trophy','loader-circle','circle-check','message-circle','send','copy','share-2','eye','layers','shield','swords','dices','arrow-left','chevron-right','gamepad-2','graduation-cap','settings'];
 const out = {};
 for (const n of NOMI) {
   const m = await import(pathToFileURL(resolve(`node_modules/lucide-react/dist/esm/icons/${n}.mjs`)).href);

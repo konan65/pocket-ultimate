@@ -46,6 +46,7 @@ data = {
     'teams': teams,
     'icons': json.load(open(f'{GEN}/icone.json')),
     'rules': json.load(open(f'{GEN}/regole.json')),
+    'logo': thumb(f'{R}/public/teams/lsdf-mix/logo.png', 360),
     'giorgio': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio-head.webp'),
     'scene': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio.webp'),
 }
@@ -66,7 +67,7 @@ html = f'''<!DOCTYPE html>
 <aside id="panel" aria-label="Pannello di prova">
 <div style="display:flex;justify-content:space-between;align-items:center"><div><h1>Prova Pocket Ultimate</h1><p class="t2" style="margin:0">Schermata: <b class="mono" style="color:var(--tx)" id="where"></b></p></div><button type="button" class="pb only-m" data-a="panel">Chiudi</button></div>
 <details class="pd" open><summary><span>Cose da provare</span><span class="t2" id="tn"></span><i aria-hidden="true"></i></summary><div class="pdb"><ul class="tests" id="tests"></ul></div></details>
-<details class="pd"><summary><span>Parti da</span><i aria-hidden="true"></i></summary><div class="pdb"><div class="codes">{sc('L01','Lobby')}{sc('L02','Menu squadre')}{sc('L03','Online')}{sc('L04','In due')}{sc('L05','Partita in sospeso')}{sc('L07','Impara con Giorgio')}</div>
+<details class="pd"><summary><span>Parti da</span><i aria-hidden="true"></i></summary><div class="pdb"><div class="codes">{sc('L00','Caricamento')}{sc('L01','Home')}{sc('L10','Da solo, squadre')}{sc('L02','Menu squadre')}{sc('L03','Online, crea')}{sc('J00','Online, entra')}{sc('L04','In due')}{sc('L08','Scheda Impara')}{sc('L09','Scheda Altro')}{sc('L05','Partita in sospeso')}{sc('L07','Impara con Giorgio')}{sc('L06','Regole')}</div>
 <h2 class="s20 t2">Tavolo</h2><div class="codes">{sc('M01','Tira il pull')}{sc('M02','Attacchi')}{sc('M03','Carta scelta')}{sc('M04','Difendi')}{sc('M05','Lancio per la meta')}{sc('M06','Pull perfetto (6)')}{sc('G01','Meta segnata')}{sc('F01','Vittoria')}{sc('F02','Sconfitta')}{sc('H01','Passa il telefono')}</div>
 <h2 class="s20 t2">Al meglio delle 3</h2><div class="codes">{sc('B02','Partita 2 di 3')}{sc('B01','Partita vinta, serie aperta')}{sc('B03','Serie vinta')}{sc('B04','Serie persa')}</div>
 <h2 class="s20 t2">Online</h2><div class="codes">{sc('R01','Stanza creata')}{sc('R02','Avversario arrivato')}{sc('R03','Server non raggiungibile')}{sc('J01','Entro con PU-4821')}{sc('J02','Stanza piena')}{sc('J03','Stanza non trovata')}{sc('D02','Connessione persa')}</div>
