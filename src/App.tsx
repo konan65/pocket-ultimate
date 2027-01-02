@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
@@ -28,6 +28,10 @@ import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from './teams';
 import { Tutorial } from './tutorial/Tutorial';
 import { isTutorialSeen, markTutorialSeen } from './tutorial/progress';
 import { soundEffects } from './utils/sound';
+import { useMediaQuery } from './useMediaQuery';
+import { startsOnTabletop } from './table/look';
+
+const TabletopTable = lazy(() => import('./table/TabletopTable').then((m) => ({ default: m.TabletopTable })));
 
 function isAdminRouteActive(): boolean {
   const hash = window.location.hash.toLowerCase();
@@ -129,6 +133,9 @@ export const App: React.FC = () => {
   const [tutorialSeen, setTutorialSeen] = useState(isTutorialSeen);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [tabletop, setTabletop] = useState(startsOnTabletop);
+  // Made for upright screens: a phone on its side keeps the usual table
+  const tallEnough = useMediaQuery('(min-height: 501px)');
 
   const lastClashSeqRef = useRef<number>(0);
   const lastPendingUidRef = useRef<string | null>(null);
@@ -316,26 +323,34 @@ export const App: React.FC = () => {
   const offline = match.mode === 'online' && connStatus !== 'connected' && !isOver;
   const requestLeave = () => (isOver ? leaveToLobby() : setConfirmLeave(true));
 
+  const table = {
+    view,
+    teams,
+    rolling: roll,
+    covered: verdict !== null || goal !== null || (match.mode === 'local' && hotseatLocked),
+    offline,
+    error: offline ? null : connError,
+    muted,
+    onAction: dispatchAction,
+    onRematch: requestRematch,
+    onBackToLobby: leaveToLobby,
+    onDismissError: clearError,
+    onToggleMute: handleToggleMute,
+    onOpenDiscards: () => setDiscardsOpen(true),
+    onOpenLog: () => setLogOpen(true),
+    onOpenRules: () => setRulesOpen(true),
+    onLeave: requestLeave,
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
-      <GameTable
-        view={view}
-        teams={teams}
-        rolling={roll}
-        covered={verdict !== null || goal !== null || (match.mode === 'local' && hotseatLocked)}
-        offline={offline}
-        error={offline ? null : connError}
-        muted={muted}
-        onAction={dispatchAction}
-        onRematch={requestRematch}
-        onBackToLobby={leaveToLobby}
-        onDismissError={clearError}
-        onToggleMute={handleToggleMute}
-        onOpenDiscards={() => setDiscardsOpen(true)}
-        onOpenLog={() => setLogOpen(true)}
-        onOpenRules={() => setRulesOpen(true)}
-        onLeave={requestLeave}
-      />
+      {tabletop && tallEnough ? (
+        <Suspense fallback={null}>
+          <TabletopTable {...table} onUseClassic={() => setTabletop(false)} />
+        </Suspense>
+      ) : (
+        <GameTable {...table} />
+      )}
 
       {(roll?.goal ? roll : verdict) && (
         <GoalRollCloseUp
