@@ -12,6 +12,7 @@ import {
 import {
   applyAction,
   createInitialGameState,
+  getActingPlayer,
   fromRelZone,
   getPlayableDefenseCardUids,
   getPlayableOffenseCardUids,
@@ -635,5 +636,43 @@ describe('Sapuc, the rare card', () => {
   it('stays in hand in a Sideline Trap, like every Huck', () => {
     const { state } = play(0);
     expect(getPlayableOffenseCardUids({ ...state, trapped: true })).not.toContain(sapuc.uid);
+  });
+});
+
+describe('the disc flip before the first pull', () => {
+  const start = (caller: 0 | 1 = 0) => createInitialGameState({ flipCaller: caller });
+  /** Numbers below 0.5 land right side up */
+  const discs = (a: boolean, b: boolean) => seqRng([a ? 0.1 : 0.9, b ? 0.1 : 0.9]);
+
+  it('opens every match, unless the first attacker is already known', () => {
+    expect(start().phase).toBe('FLIP_CALL');
+    expect(getActingPlayer(start(1))).toBe(1);
+    expect(createInitialGameState({ startingAttacker: 1 })).toMatchObject({ phase: 'PULL_ROLL', attacker: 1 });
+  });
+
+  it.each([
+    ['same', true, true, 0],
+    ['same', false, false, 0],
+    ['same', true, false, 1],
+    ['different', false, true, 0],
+    ['different', true, true, 1],
+  ] as const)('calling %s with discs %s/%s makes player %i choose', (call, a, b, winner) => {
+    const next = applyAction(start(), { type: 'CALL_FLIP', player: 0, call }, discs(a, b));
+    expect(next).toMatchObject({ phase: 'FLIP_CHOICE', flip: { up: [a, b], winner } });
+    expect(getActingPlayer(next)).toBe(winner);
+  });
+
+  it.each([['attack', 1, 0], ['defend', 0, 1]] as const)('the winner can %s', (choice, attacker, defender) => {
+    const landed = applyAction(start(), { type: 'CALL_FLIP', player: 0, call: 'same' }, discs(true, false));
+    const next = applyAction(landed, { type: 'CHOOSE_START', player: 1, choice });
+    expect(next).toMatchObject({ phase: 'PULL_ROLL', attacker, defender, discZone: fromRelZone(0, attacker) });
+    expect(getActingPlayer(next)).toBe(defender);
+  });
+
+  it('only listens to who has to call or choose', () => {
+    expect(() => applyAction(start(), { type: 'CALL_FLIP', player: 1, call: 'same' })).toThrow();
+    expect(() => applyAction(start(), { type: 'ROLL_PULL', player: 1 })).toThrow();
+    const landed = applyAction(start(), { type: 'CALL_FLIP', player: 0, call: 'same' }, discs(true, true));
+    expect(() => applyAction(landed, { type: 'CHOOSE_START', player: 1, choice: 'attack' })).toThrow();
   });
 });

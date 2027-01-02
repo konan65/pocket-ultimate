@@ -32,6 +32,8 @@ import { isTutorialSeen, markTutorialSeen } from './tutorial/progress';
 import { soundEffects } from './utils/sound';
 import { useMediaQuery } from './useMediaQuery';
 import { startsOnTabletop } from './table/look';
+import { DiscFlip } from './flip/DiscFlip';
+import { useFlipStage } from './flip/useFlipStage';
 import { TabletopTable } from './table/TabletopTable';
 
 function isAdminRouteActive(): boolean {
@@ -130,6 +132,8 @@ export const App: React.FC = () => {
   // On the new table a goal first shows the disc entering the end zone
   const { shown, roll, verdict, approach, finishRoll } = useDiceReveal(latest, goal !== null, tabletop && tallEnough ? GOAL_APPROACH_MS : 0);
   const view = shown?.view ?? null;
+
+  const flip = useFlipStage(view);
 
   // Il caricamento con il logo si vede una volta sola, all'apertura (non con un invito a una stanza)
   const [splash, setSplash] = useState(() => !getRoomFromUrl() && !isAdminRouteActive() && !isSubmitRouteActive());
@@ -305,6 +309,9 @@ export const App: React.FC = () => {
 
   const actingRoleLabel = (() => {
     switch (view.phase) {
+      case 'FLIP_CALL':
+      case 'FLIP_CHOICE':
+        return tr('Decidere chi comincia', 'Decide who starts');
       case 'PULL_ROLL':
         return tr('Eseguire il Pull (Difesa)', 'Throw the pull (defense)');
       case 'PULL_6_CHOICE':
@@ -330,7 +337,7 @@ export const App: React.FC = () => {
     view,
     teams,
     rolling: roll,
-    covered: verdict !== null || goal !== null || approach !== null || (match.mode === 'local' && hotseatLocked),
+    covered: verdict !== null || goal !== null || approach !== null || flip !== null || (match.mode === 'local' && hotseatLocked),
     offline,
     error: offline ? null : connError,
     muted,
@@ -352,6 +359,18 @@ export const App: React.FC = () => {
         <TabletopTable {...table} approach={approach} onUseClassic={() => setTabletop(false)} />
       ) : (
         <GameTable {...table} />
+      )}
+
+      {flip && (
+        <DiscFlip
+          stage={flip}
+          view={view}
+          teams={teams}
+          hotseat={match.mode === 'local'}
+          overTable={tabletop && tallEnough}
+          blocked={offline}
+          onAction={dispatchAction}
+        />
       )}
 
       {(roll?.goal ? roll : verdict) && (
@@ -383,7 +402,7 @@ export const App: React.FC = () => {
         <LeaveDialog onLeave={leaveToLobby} onStay={() => setConfirmLeave(false)} />
       )}
 
-      {match.mode === 'local' && hotseatLocked && !roll && !verdict && view.phase !== 'GAME_OVER' && (
+      {match.mode === 'local' && hotseatLocked && !flip && !roll && !verdict && view.phase !== 'GAME_OVER' && (
         <HotseatGate
           activeTeam={teams[me]}
           roleLabel={actingRoleLabel}

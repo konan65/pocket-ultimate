@@ -55,9 +55,13 @@ export function fromRelZone(relZone: RelativeZone, attacker: PlayerIndex): Field
 
 /** Player expected to act in the current phase, or null when the match is over. */
 export function getActingPlayer(
-  state: Pick<GameState, 'phase' | 'attacker' | 'defender'>,
+  state: Pick<GameState, 'phase' | 'attacker' | 'defender' | 'flip'>,
 ): PlayerIndex | null {
   switch (state.phase) {
+    case 'FLIP_CALL':
+      return state.flip?.caller ?? null;
+    case 'FLIP_CHOICE':
+      return state.flip?.winner ?? null;
     case 'PULL_ROLL':
     case 'PULL_6_CHOICE':
     case 'DEFENSE_PLAY':
@@ -173,7 +177,10 @@ function appendLog(
 
 export interface CreateGameOptions {
   scoreLimit?: number;
+  /** Known already: no disc flip, straight to the pull */
   startingAttacker?: PlayerIndex;
+  /** Who calls the disc flip, at random if not given */
+  flipCaller?: PlayerIndex;
   rng?: Rng;
   /** To try the rare card: the first player finds it in the opening hand */
   startWithSapuc?: boolean;
@@ -182,8 +189,12 @@ export interface CreateGameOptions {
 export function createInitialGameState(options: CreateGameOptions = {}): GameState {
   const rng = options.rng ?? Math.random;
   const scoreLimit = options.scoreLimit ?? 7;
-  const startingAttacker: PlayerIndex =
-    options.startingAttacker ?? (rng() < 0.5 ? 0 : 1);
+  const flip: GameState['flip'] =
+    options.startingAttacker === undefined
+      ? { caller: options.flipCaller ?? (rng() < 0.5 ? 0 : 1), call: null, up: null, winner: null }
+      : undefined;
+  // Only a placeholder until the discs have landed
+  const startingAttacker: PlayerIndex = options.startingAttacker ?? 0;
   const startingDefender = otherPlayer(startingAttacker);
 
   let offenseDeck = dealSapuc(shuffle(buildOffenseDeck(), rng), rng);
@@ -215,7 +226,8 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
     trapped: false,
     trapStallCount: 0,
     freeThrowActive: false,
-    phase: 'PULL_ROLL',
+    phase: flip ? 'FLIP_CALL' : 'PULL_ROLL',
+    ...(flip && { flip }),
     offenseDeck,
     offenseDiscard: [],
     defenseDeck,
@@ -231,7 +243,9 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
     lastPullRoll: null,
     lastResolution: {
       title: text('Inizio partita', 'Match start'),
-      detail: text(`Si gioca a ${scoreLimit}. La difesa esegue il Pull iniziale.`, `First to ${scoreLimit}. The defense throws the opening pull.`),
+      detail: flip
+        ? text(`Si gioca a ${scoreLimit}. I due dischi decidono chi comincia.`, `First to ${scoreLimit}. Two discs decide who starts.`)
+        : text(`Si gioca a ${scoreLimit}. La difesa esegue il Pull iniziale.`, `First to ${scoreLimit}. The defense throws the opening pull.`),
       outcome: 'info',
     },
     lastRollEvent: null,
@@ -242,6 +256,7 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
     nextLogId: 1,
   };
 
+  if (flip) return initial;
   return appendLog(
     initial,
     'pull',
@@ -717,6 +732,69 @@ export function applyAction(
   }
 
   switch (action.type) {
+    case 'CALL_FLIP': {
+      const { flip } = inputState;
+      if (inputState.phase !== 'FLIP_CALL' || !flip) {
+        throw new Error(tr('I dischi sono già stati lanciati.', 'The discs have already been flipped.'));
+      }
+      if (action.player !== flip.caller) {
+        throw new Error(tr('Non tocca a te chiamare i dischi.', 'It isn’t your call.'));
+      }
+      const up: [boolean, boolean] = [rng() < 0.5, rng() < 0.5];
+      const same = up[0] === up[1];
+      const winner = (action.call === 'same') === same ? flip.caller : otherPlayer(flip.caller);
+      const n = winner + 1;
+      return appendLog(
+        {
+          ...inputState,
+          phase: 'FLIP_CHOICE',
+          flip: { ...flip, call: action.call, up, winner },
+          lastResolution: {
+            title: same ? text('Dischi uguali!', 'Same!') : text('Dischi diversi!', 'Different!'),
+            detail: text(`Squadra ${n} sceglie se attaccare o difendere.`, `Team ${n} chooses to attack or defend.`),
+            outcome: 'info',
+          },
+        },
+        'rule',
+        text(
+          `Lancio dei dischi: Squadra ${flip.caller + 1} chiama ${action.call === 'same' ? 'uguali' : 'diversi'}, escono ${same ? 'uguali' : 'diversi'}. Sceglie Squadra ${n}.`,
+          `Disc flip: Team ${flip.caller + 1} calls ${action.call}, they land ${same ? 'the same' : 'different'}. Team ${n} chooses.`,
+        ),
+      );
+    }
+
+    case 'CHOOSE_START': {
+      const { flip } = inputState;
+      if (inputState.phase !== 'FLIP_CHOICE' || !flip || flip.winner === null) {
+        throw new Error(tr('Non è il momento di scegliere come cominciare.', 'It isn’t time to choose how to start.'));
+      }
+      if (action.player !== flip.winner) {
+        throw new Error(tr('Sceglie chi ha vinto il lancio dei dischi.', 'The winner of the disc flip chooses.'));
+      }
+      const attacker = action.choice === 'attack' ? flip.winner : otherPlayer(flip.winner);
+      const startZone = fromRelZone(0, attacker);
+      const n = flip.winner + 1;
+      return appendLog(
+        {
+          ...inputState,
+          attacker,
+          defender: otherPlayer(attacker),
+          discZone: startZone,
+          prevDiscZone: startZone,
+          phase: 'PULL_ROLL',
+          lastResolution: {
+            title: action.choice === 'attack'
+              ? text(`Squadra ${n} sceglie di attaccare`, `Team ${n} chooses to attack`)
+              : text(`Squadra ${n} sceglie di difendere`, `Team ${n} chooses to defend`),
+            detail: text(`Squadra ${otherPlayer(attacker) + 1} esegue il Pull iniziale.`, `Team ${otherPlayer(attacker) + 1} throws the opening pull.`),
+            outcome: 'info',
+          },
+        },
+        'pull',
+        text(`Punto 1 — Squadra ${attacker + 1} riceve il Pull iniziale.`, `Point 1 — Team ${attacker + 1} receives the opening pull.`),
+      );
+    }
+
     case 'ROLL_PULL': {
       if (inputState.phase !== 'PULL_ROLL') {
         throw new Error(tr('Non è il momento di eseguire il Pull.', 'It isn’t time to pull.'));
@@ -1345,6 +1423,7 @@ export function sanitizeStateForPlayer(
     trapStallCount: state.trapStallCount,
     freeThrowActive: state.freeThrowActive,
     phase: state.phase,
+    flip: state.flip,
     offenseDeckCount: state.offenseDeck.length,
     offenseDiscardCount: state.offenseDiscard.length,
     offenseDiscard: [...state.offenseDiscard],

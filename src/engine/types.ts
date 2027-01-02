@@ -96,7 +96,21 @@ export interface CardInstance<T extends CardTypeId = CardTypeId> {
 export type OffenseCardInstance = CardInstance<OffenseCardId>;
 export type DefenseCardInstance = CardInstance<DefenseCardId>;
 
+/** Before the first pull both captains flip a disc. `up`: it landed right side up. */
+export type FlipCall = 'same' | 'different';
+export interface FlipState {
+  /** Who says how the discs will land */
+  caller: PlayerIndex;
+  call: FlipCall | null;
+  /** One disc for each player, null until the call */
+  up: [boolean, boolean] | null;
+  /** Who guessed, or gained from the other's mistake: chooses how to start */
+  winner: PlayerIndex | null;
+}
+
 export type GamePhase =
+  | 'FLIP_CALL'
+  | 'FLIP_CHOICE'
   | 'PULL_ROLL'
   | 'PULL_6_CHOICE'
   | 'PULL_6_CATCH_ROLL'
@@ -166,6 +180,8 @@ export interface GameState {
   trapStallCount: 0 | 1;
   freeThrowActive: boolean;
   phase: GamePhase;
+  /** Absent when the match starts straight from the pull */
+  flip?: FlipState;
 
   /** Separate decks and discard piles (never mixed) */
   offenseDeck: OffenseCardInstance[];
@@ -206,6 +222,7 @@ export interface PublicPlayerView {
   trapStallCount: 0 | 1;
   freeThrowActive: boolean;
   phase: GamePhase;
+  flip?: FlipState;
 
   offenseDeckCount: number;
   offenseDiscardCount: number;
@@ -235,6 +252,8 @@ export interface PublicPlayerView {
 export type Pull6Choice = 'TRAP_IN_ENDZONE' | 'DROP_PULL_ROLL';
 
 export type PlayerAction =
+  | { type: 'CALL_FLIP'; player: PlayerIndex; call: FlipCall }
+  | { type: 'CHOOSE_START'; player: PlayerIndex; choice: 'attack' | 'defend' }
   | { type: 'ROLL_PULL'; player: PlayerIndex }
   | { type: 'CHOOSE_PULL_6'; player: PlayerIndex; choice: Pull6Choice }
   | { type: 'ROLL_PULL_CATCH'; player: PlayerIndex }

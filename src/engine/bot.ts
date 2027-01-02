@@ -15,6 +15,17 @@ export function chooseBotAction(
   botIndex: PlayerIndex,
 ): PlayerAction | null {
   switch (state.phase) {
+    case 'FLIP_CALL':
+      if (state.flip?.caller !== botIndex) return null;
+      return { type: 'CALL_FLIP', player: botIndex, call: Math.random() < 0.5 ? 'same' : 'different' };
+
+    case 'FLIP_CHOICE': {
+      if (state.flip?.winner !== botIndex) return null;
+      // With two safe throws in hand it is worth starting with the disc
+      const safe = state.hands[botIndex].offense.filter((c) => OFFENSE_CARDS[c.typeId].sc === 0 && !OFFENSE_CARDS[c.typeId].isHuck);
+      return { type: 'CHOOSE_START', player: botIndex, choice: safe.length >= 2 ? 'attack' : 'defend' };
+    }
+
     case 'PULL_ROLL':
       if (state.defender !== botIndex) return null;
       return { type: 'ROLL_PULL', player: botIndex };

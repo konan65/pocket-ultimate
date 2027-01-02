@@ -2,6 +2,7 @@ import { tr } from '../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chooseBotAction } from '../engine/bot';
 import { PULL_FLIGHT_MS, getRollMs } from '../diceReveal';
+import { FLIP_CHOSEN_MS, FLIP_MS } from '../flip/timing';
 import {
   applyAction,
   createInitialGameState,
@@ -148,6 +149,9 @@ export function useGameController() {
         const nextState = applyAction(current, action);
         lastRollMsRef.current =
           nextState.lastRollEvent?.seq !== current.lastRollEvent?.seq ? getRollMs(current) + (current.phase === 'PULL_ROLL' ? PULL_FLIGHT_MS : 0) : 0;
+        // The discs are still in the air, or the choice is being read
+        if (current.phase === 'FLIP_CALL') lastRollMsRef.current = FLIP_MS + 900;
+        if (current.phase === 'FLIP_CHOICE') lastRollMsRef.current = FLIP_CHOSEN_MS;
         commitHostState(nextState);
         setConnError(null);
 
@@ -167,7 +171,13 @@ export function useGameController() {
           syncToGuest(nextState, config);
         }
 
-        if (activeMatch.mode === 'local') {
+        if (activeMatch.mode === 'local' && nextState.phase === 'FLIP_CHOICE') {
+          // Both are looking at the discs: who won chooses on this same screen
+        } else if (activeMatch.mode === 'local' && current.phase === 'FLIP_CHOICE') {
+          // From here on the cards are secret
+          setLocalActivePlayer(getActingPlayer(nextState) ?? 0);
+          setHotseatLocked(true);
+        } else if (activeMatch.mode === 'local') {
           const nextActor = getActingPlayer(nextState);
           if (nextActor !== null && nextActor !== localActivePlayer) {
             setLocalActivePlayer(nextActor);
@@ -213,7 +223,8 @@ export function useGameController() {
   const startLocalOrCpuGame = useCallback(
     (mode: 'cpu' | 'local', scoreLimit: number, teamIds: [string, string], bestOf: BestOf = 1) => {
       cleanupTransport();
-      const initial = createInitialGameState({ scoreLimit, startWithSapuc: isTryingSapuc() });
+      // Against the computer the call is always yours
+      const initial = createInitialGameState({ scoreLimit, startWithSapuc: isTryingSapuc(), flipCaller: mode === 'cpu' ? 0 : undefined });
       const newMatch: ActiveMatch = {
         mode,
         role: 'solo',
@@ -226,7 +237,8 @@ export function useGameController() {
       setGuestView(null);
       const firstActor = getActingPlayer(initial) ?? 0;
       setLocalActivePlayer(firstActor);
-      setHotseatLocked(mode === 'local');
+      // The disc flip has no secrets
+      setHotseatLocked(false);
       setConnError(null);
     },
     [cleanupTransport, commitHostState],
@@ -572,11 +584,12 @@ export function useGameController() {
     const fresh = createInitialGameState({
       scoreLimit: config.scoreLimit,
       startWithSapuc: isTryingSapuc(),
+      flipCaller: activeMatch.mode === 'cpu' ? 0 : undefined,
     });
     commitHostState(fresh);
     const firstActor = getActingPlayer(fresh) ?? 0;
     setLocalActivePlayer(firstActor);
-    setHotseatLocked(activeMatch.mode === 'local');
+    setHotseatLocked(false);
   }, [commitHostState, syncToGuest]);
 
   const leaveMatch = useCallback(() => {

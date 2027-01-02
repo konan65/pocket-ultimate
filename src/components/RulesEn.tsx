@@ -20,6 +20,11 @@ export const RulesEn: React.FC = () => (
 
     <section className="space-y-2">
       <H>2. The pull (start of every point)</H>
+      <p>
+        <strong>Who starts?</strong> Before the match two discs are flipped in the air and one player
+        calls <strong>same</strong> or <strong>different</strong>. A right call means they choose to
+        attack or defend, otherwise their opponent does. Then the defense rolls for the pull:
+      </p>
       <ul className="list-disc space-y-1 pl-5 text-slate-300">
         <li><strong>Roll 1:</strong> the offense starts in the opponent’s half (one step from the goal!).</li>
         <li><strong>Roll 2:</strong> the offense starts in its own half.</li>

@@ -20,6 +20,11 @@ export const RulesIt: React.FC = () => (
       <h3 className="text-base font-extrabold text-amber-300">
         2. Il Pull (inizio di ogni punto)
       </h3>
+      <p>
+        <strong>Chi comincia?</strong> Prima della partita si lanciano in aria due dischi e uno dei
+        due giocatori chiama <strong>uguali</strong> o <strong>diversi</strong>. Se indovina sceglie
+        lui se attaccare o difendere, altrimenti sceglie l’avversario. Poi la difesa tira il dado per il Pull:
+      </p>
       <ul className="list-disc space-y-1 pl-5 text-slate-300">
         <li><strong>Dado 1:</strong> l’attacco parte nella metà campo difensiva (a 1 passo dalla meta!).</li>
         <li><strong>Dado 2:</strong> l’attacco parte nella propria metà campo.</li>
