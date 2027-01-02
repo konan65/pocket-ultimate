@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
-import { useDefenseSong } from './audio/useDefenseSong';
+import { useTrapSong } from './audio/useTrapSong';
 import { useWakeLock } from './useWakeLock';
 import { useDiceReveal } from './diceReveal';
 import { isSapuc } from './engine/cards';
@@ -197,7 +197,7 @@ export const App: React.FC = () => {
     soundEffects.setMuted(next);
   };
 
-  useDefenseSong(match ? view : null, [teams[0].id, teams[1].id], muted);
+  useTrapSong(match ? view : null, [teams[0].id, teams[1].id], muted);
 
   const closeTutorial = () => {
     markTutorialSeen();
