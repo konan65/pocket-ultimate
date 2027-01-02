@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST } from '../engine/cards';
 import { buildManifestObject, getTeamById, parseTeamsManifest, resolveCardArt, type TeamConfig } from '../teams';
-import { dealCards } from './deal';
+import type { CardTypeId } from '../engine/types';
+import { assignCards, shuffledCards } from './deal';
 import { dropRepeats, tilesOf, type Face } from './detect';
 
 const face = (x: number, size: number, score: number): Face => ({ x, y: 50, size, roll: 0, score });
@@ -29,13 +30,28 @@ describe('ricerca dei volti', () => {
 });
 
 describe('carte ai volti', () => {
-  const cards = [...ALL_OFFENSE_CARD_LIST, ...ALL_DEFENSE_CARD_LIST].map((c) => c.id);
+  const deck = shuffledCards();
+  const face = (use = true, ...cards: CardTypeId[]) => ({ use, cards });
 
-  it('distribuisce ogni carta una volta, in parti uguali', () => {
-    const hands = dealCards(7, cards);
-    expect(hands.flat().sort()).toEqual([...cards].sort());
-    expect(Math.max(...hands.map((h) => h.length)) - Math.min(...hands.map((h) => h.length))).toBe(1);
-    expect(dealCards(0, cards)).toEqual([]);
+  it('chi non sceglie riceve le carte libere, senza toccare le scelte degli altri', () => {
+    const hands = assignCards([face(true, 'huck'), face(), face(false), face()], deck, (c) => (c === 'blade' ? 1 : 0));
+    expect(hands[0]).toEqual(['huck']);
+    expect(hands[2]).toEqual([]);
+    expect([...hands[1], ...hands[3]].sort()).toEqual(deck.filter((c) => c !== 'huck' && c !== 'blade').sort());
+    expect(Math.abs(hands[1].length - hands[3].length)).toBeLessThanOrEqual(1);
+  });
+
+  it('con più volti che carte ognuno ne ha una e compare nel mazzo', () => {
+    const hands = assignCards(Array.from({ length: 59 }, () => face()), deck);
+    expect(hands.every((h) => h.length === 1)).toBe(true);
+    for (const { id, quantity } of [...ALL_OFFENSE_CARD_LIST, ...ALL_DEFENSE_CARD_LIST]) {
+      const n = hands.filter((h) => h[0] === id).length;
+      expect(n).toBeGreaterThan(0);
+      expect(n).toBeLessThanOrEqual(quantity);
+      const team = { ...getTeamById('cotarica-grandes'), cardArt: { [id]: Array.from({ length: n }, (_, k) => `./${k}.jpg`) } };
+      const seen = new Set(Array.from({ length: quantity }, (_, k) => resolveCardArt(team, id, `x_${id}_${k + 1}`, [team]).src));
+      expect(seen.size).toBe(n);
+    }
   });
 
   it('un volto resta un volto dopo il salvataggio e nella Mix', () => {

@@ -465,7 +465,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         });
       }
       const finalSrc: Record<string, string> = {};
-      for (const key of used) {
+      const upload = async (key: string) => {
         const image = staged[key];
         const src =
           image.uploadedSrc ??
@@ -475,7 +475,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         finalSrc[key] = src;
         // Se il salvataggio poi non riesce, riprovando non si carica due volte
         setStaged((prev) => (prev[key] ? { ...prev, [key]: { ...prev[key], uploadedSrc: src } } : prev));
-      }
+      };
+      // Una squadra intera sono decine di volti: cinque alla volta
+      const keys = [...used];
+      for (let i = 0; i < keys.length; i += 5) await Promise.all(keys.slice(i, i + 5).map(upload));
 
       const ids = new Set(workingTeams.map((t) => t.id));
       const before = (JSON.parse(baseSnapshot) as TeamConfig[]).map((t) => t.id);
@@ -533,7 +536,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     setUploadTarget(null);
   };
 
-  const handleConfirmFaces = (teamId: string, faces: TeamFace[]) => {
+  const handleConfirmFaces = (teamId: string, faces: TeamFace[], replaceOld: boolean) => {
     const images: Record<string, StagedImage> = {};
     const added: Array<[CardTypeId, CardPhotoEntry]> = [];
     for (const { image, playerName, cards } of faces) {
@@ -545,7 +548,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     }
     setStaged((prev) => ({ ...prev, ...images }));
     updateTeam(teamId, (team) => {
-      const cardArt = { ...(team.cardArt ?? {}) };
+      const cardArt: NonNullable<TeamConfig['cardArt']> = {};
+      for (const [cardId, spec] of Object.entries(team.cardArt ?? {})) {
+        const kept = normalizeCardArtEntries(spec).filter((entry) => !(replaceOld && entry.face));
+        if (kept.length > 0) cardArt[cardId as CardTypeId] = kept;
+      }
       for (const [cardId, entry] of added) {
         cardArt[cardId] = [...normalizeCardArtEntries(cardArt[cardId]), entry];
       }
@@ -2058,7 +2065,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         <TeamFacesModal
           team={workingTeams.find((t) => t.id === facesTarget.teamId)!}
           initialPhoto={facesTarget.photo}
-          onConfirm={(faces) => handleConfirmFaces(facesTarget.teamId, faces)}
+          onConfirm={(faces, replaceOld) => handleConfirmFaces(facesTarget.teamId, faces, replaceOld)}
           onClose={() => setFacesTarget(null)}
         />
       )}

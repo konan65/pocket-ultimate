@@ -29,6 +29,14 @@ function stableHash(input: string): number {
   return hash >>> 0;
 }
 
+/** Copies of a card take turns through its photos, so that each one is seen */
+function pickIndex(teamId: string, cardId: string, cardUid: string | undefined, length: number): number {
+  const copy = /_(\d+)$/.exec(cardUid ?? '');
+  return copy
+    ? (stableHash(`${teamId}:${cardId}`) + Number(copy[1])) % length
+    : stableHash(`${teamId}:${cardUid ?? cardId}`) % length;
+}
+
 /**
  * Resolves the photo, source badge label, source team color, and optional player name for a card.
  * - For normal teams: uses the team's custom photo(s) for `cardId` (picking deterministically
@@ -43,7 +51,6 @@ export function resolveCardArt(
   allTeams: TeamConfig[],
 ): ResolvedCardArt {
   const defaultSrc = `./cards/default/${cardId}.jpg`;
-  const seed = cardUid ?? cardId;
 
   if (team.isMixTeam && team.mixFromTeamIds && team.mixFromTeamIds.length > 0) {
     const candidates: Array<{
@@ -69,7 +76,7 @@ export function resolveCardArt(
     }
 
     if (candidates.length > 0) {
-      const picked = candidates[stableHash(`${team.id}:${seed}`) % candidates.length];
+      const picked = candidates[pickIndex(team.id, cardId, cardUid, candidates.length)];
       return {
         src: picked.src,
         defaultSrc,
@@ -92,7 +99,7 @@ export function resolveCardArt(
 
   const customList = normalizeCardArtEntries(team.cardArt?.[cardId]);
   if (customList.length > 0) {
-    const picked = customList[stableHash(`${team.id}:${seed}`) % customList.length];
+    const picked = customList[pickIndex(team.id, cardId, cardUid, customList.length)];
     return {
       src: picked.src,
       defaultSrc,

@@ -1,13 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Dices, Loader2, ScanFace, Trash2, Upload, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Dices, Loader2, ScanFace, Upload, X } from 'lucide-react';
 import { canvasToPng, loadPhotoCanvas, type ProcessedImage } from '../../admin/imageProcessor';
 import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST, getCardName } from '../../engine/cards';
 import type { CardTypeId } from '../../engine/types';
 import { makeFaceSticker, SMALL_FACE } from '../../faces/cutout';
-import { dealCards } from '../../faces/deal';
+import { assignCards, shuffledCards } from '../../faces/deal';
 import { findFaces, type Face } from '../../faces/detect';
 import { loadVision, type Vision } from '../../faces/vision';
-import type { TeamConfig } from '../../teams';
+import { normalizeCardArtEntries, type TeamConfig } from '../../teams';
 import { PaintedCard } from '../PaintedCard';
 
 export interface TeamFace {
@@ -20,7 +20,7 @@ interface TeamFacesModalProps {
   team: TeamConfig;
   /** Foto già scelta creando la squadra */
   initialPhoto?: File;
-  onConfirm: (faces: TeamFace[]) => void;
+  onConfirm: (faces: TeamFace[], replaceOld: boolean) => void;
   onClose: () => void;
 }
 
@@ -28,6 +28,9 @@ interface Item {
   id: string;
   face: Face;
   name: string;
+  /** Va sulle carte: no per allenatori, passanti e falsi volti */
+  use: boolean;
+  /** Scelte a mano; vuoto vuol dire a caso */
   cards: CardTypeId[];
   image?: ProcessedImage;
 }
@@ -41,11 +44,10 @@ const DECKS = [
   { label: 'Attacco', cards: ALL_OFFENSE_CARD_LIST.map((c) => c.id) },
   { label: 'Difesa', cards: ALL_DEFENSE_CARD_LIST.map((c) => c.id) },
 ];
-const ALL_IDS: CardTypeId[] = DECKS.flatMap((d) => d.cards);
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
-/** Dalla foto di squadra alle carte: trova i volti, poi si scelgono nome e carte di ognuno. */
+/** Dalla foto di squadra alle carte: trova i volti e li assegna. Nome e carte si possono scegliere. */
 export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPhoto, onConfirm, onClose }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const visionRef = useRef<Vision | null>(null);
@@ -55,6 +57,8 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  const [deck, setDeck] = useState(() => shuffledCards());
+  const [replaceOld, setReplaceOld] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +73,7 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
     setError(null);
     setItems([]);
     setSelectedId(null);
-    setBusy('Cerco i volti…');
+    setBusy('Preparo il riconoscimento… la prima volta scarica circa 20 MB');
     try {
       const canvas = await loadPhotoCanvas(file);
       if (stopped()) return;
@@ -77,22 +81,28 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
       const vision = await loadVision().catch(() => {
         throw new Error('Non riesco a scaricare il riconoscimento dei volti. Controlla la connessione e riprova.');
       });
+      if (stopped()) return;
       visionRef.current = vision;
+      setBusy('Cerco i volti…');
+      await new Promise((resolve) => setTimeout(resolve));
       const faces = await findFaces(canvas).catch((e: unknown) => {
         console.error(e);
         throw new Error('La ricerca dei volti non è riuscita. Ricarica la pagina e riprova.');
       });
       if (stopped()) return;
-      const found: Item[] = faces.map((face) => ({ id: crypto.randomUUID(), face, name: '', cards: [] }));
+      const found: Item[] = faces.map((face) => ({ id: crypto.randomUUID(), face, name: '', use: true, cards: [] }));
       setItems(found);
       if (found.length === 0) setError('Nessun volto trovato: tocca i volti nella foto per aggiungerli.');
       for (const [i, { id, face }] of found.entries()) {
         setBusy(`Ritaglio i volti… ${i + 1} di ${found.length}`);
         await new Promise((resolve) => setTimeout(resolve));
         if (stopped()) return;
-        const image = canvasToPng(makeFaceSticker(vision, canvas, face));
+        const { sticker, sure } = makeFaceSticker(vision, canvas, face);
+        const image = canvasToPng(sticker);
+        // Sui volti sgranati il giudizio non è affidabile: restano in uso
+        const use = sure || face.size < SMALL_FACE;
         // Nel frattempo può essere stato corretto a mano
-        setItems((prev) => prev.map((item) => (item.id === id && item.face === face ? { ...item, image } : item)));
+        setItems((prev) => prev.map((item) => (item.id === id && item.face === face ? { ...item, image, use: item.use && use } : item)));
       }
     } catch (e) {
       if (!stopped()) setError(errorText(e, 'Impossibile leggere la foto.'));
@@ -125,7 +135,7 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
       window.setTimeout(() => {
         if (!visionRef.current || !photo) return;
         try {
-          patch(id, { image: canvasToPng(makeFaceSticker(visionRef.current, photo.canvas, face)) });
+          patch(id, { image: canvasToPng(makeFaceSticker(visionRef.current, photo.canvas, face).sticker) });
         } catch (e) {
           setError(errorText(e, 'Ritaglio non riuscito.'));
         }
@@ -144,31 +154,31 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
     const size = sizes[Math.floor(sizes.length / 2)] ?? photo.canvas.width / 8;
     const id = crypto.randomUUID();
     const face: Face = { ...pointIn(e, e.currentTarget.getBoundingClientRect()), size, roll: 0, score: 1 };
-    setItems((prev) => [...prev, { id, face, name: '', cards: [] }]);
+    setItems((prev) => [...prev, { id, face, name: '', use: true, cards: [] }]);
     setSelectedId(id);
     setError(null);
     moveFace(id, face);
   };
 
-  const removeFace = (id: string) => {
-    window.clearTimeout(timers.current.get(id));
-    setItems((prev) => prev.filter((item) => item.id !== id));
-    if (selectedId === id) setSelectedId(null);
-  };
-
-  const dealAll = () => {
-    const hands = dealCards(items.length, ALL_IDS);
-    setItems((prev) => prev.map((item, i) => ({ ...item, cards: hands[i] ?? [] })));
-  };
-
   const selected = items.find((item) => item.id === selectedId);
-  const chosen = items.filter((item) => item.cards.length > 0);
+  const hands = useMemo(
+    () =>
+      assignCards(
+        items,
+        deck,
+        (card) => normalizeCardArtEntries(team.cardArt?.[card]).filter((e) => !(replaceOld && e.face)).length,
+      ),
+    [items, deck, team.cardArt, replaceOld],
+  );
+  const hasOldFaces = Object.values(team.cardArt ?? {}).some((spec) => normalizeCardArtEntries(spec).some((e) => e.face));
+  const chosen = items.flatMap((item, i) => (item.use ? [{ ...item, cards: hands[i] }] : []));
   const cardCount = new Set(chosen.flatMap((item) => item.cards)).size;
   const waiting = busy !== null || chosen.some((item) => !item.image);
 
   const confirm = () =>
     onConfirm(
       chosen.flatMap(({ image, name, cards }) => (image ? [{ image, playerName: name.trim(), cards }] : [])),
+      replaceOld,
     );
 
   return (
@@ -185,7 +195,7 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
             <div>
               <h2 className="text-base font-black text-white">Volti sulle carte · {team.name}</h2>
               <p className="text-xs text-slate-400">
-                La foto resta su questo dispositivo: si salvano solo i volti a cui dai una carta.
+                La foto resta su questo dispositivo: si salvano solo i volti con la spunta.
               </p>
             </div>
           </div>
@@ -257,9 +267,9 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
                         className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-[45%] border-2 ${
                           active
                             ? 'z-10 cursor-move touch-none border-amber-400 ring-2 ring-slate-950/70'
-                            : item.cards.length > 0
+                            : item.use
                               ? 'border-emerald-400'
-                              : 'border-white/90'
+                              : 'border-white/60 opacity-60'
                         }`}
                         style={{
                           left: `${(x / photo.canvas.width) * 100}%`,
@@ -325,7 +335,7 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
           {photo && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-auto text-sm font-black text-white">
-                {items.length === 1 ? '1 volto' : `${items.length} volti`}
+                {chosen.length} di {items.length} volti sulle carte
               </span>
               <button
                 type="button"
@@ -337,13 +347,31 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
               <button
                 type="button"
                 disabled={items.length === 0}
-                onClick={dealAll}
+                onClick={() => setDeck(shuffledCards())}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
               >
                 <Dices className="h-3.5 w-3.5" />
-                Distribuisci le carte a caso
+                Rimescola quelle a caso
               </button>
             </div>
+          )}
+
+          {photo && hasOldFaces && (
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-200">
+              <input
+                type="checkbox"
+                checked={replaceOld}
+                onChange={(e) => setReplaceOld(e.target.checked)}
+                className="h-5 w-5 accent-amber-400"
+              />
+              Sostituisci i volti già presenti in questa squadra
+            </label>
+          )}
+
+          {photo && items.length > 0 && (
+            <p className="text-xs text-slate-400">
+              Togli la spunta a chi non gioca; i volti incerti partono senza. Nome e carta sono facoltativi: chi non ha una carta scelta ne riceve a caso.
+            </p>
           )}
 
           <ul className="space-y-2">
@@ -354,11 +382,18 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
                   item.id === selectedId ? 'border-amber-400/70 bg-slate-950' : 'border-slate-800 bg-slate-950/60'
                 }`}
               >
+                <input
+                  type="checkbox"
+                  checked={item.use}
+                  onChange={(e) => patch(item.id, { use: e.target.checked })}
+                  aria-label={`Usa il volto ${i + 1}`}
+                  className="mt-7 h-6 w-6 shrink-0 accent-amber-400"
+                />
                 <button
                   type="button"
                   onClick={() => setSelectedId(item.id)}
                   aria-label={`Mostra il volto ${i + 1} nella foto`}
-                  className="flex h-20 w-[66px] shrink-0 items-center justify-center"
+                  className={`flex h-20 w-[66px] shrink-0 items-center justify-center ${item.use ? '' : 'opacity-40 grayscale'}`}
                 >
                   {item.image ? (
                     <img src={item.image.dataUrl} alt="" className="h-full w-full object-contain" />
@@ -366,14 +401,15 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
                     <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
                   )}
                 </button>
-                <div className="min-w-0 flex-1 space-y-2">
+                {!item.use && <p className="self-center text-xs font-bold text-slate-500">Non usato</p>}
+                <div className={item.use ? 'min-w-0 flex-1 space-y-2' : 'hidden'}>
                   <div className="flex flex-wrap gap-2">
                     <input
                       type="text"
                       value={item.name}
                       onChange={(e) => patch(item.id, { name: e.target.value })}
                       maxLength={30}
-                      placeholder="Nome sulla carta"
+                      placeholder="Nome (facoltativo)"
                       aria-label={`Nome del volto ${i + 1}`}
                       className="w-40 min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                     />
@@ -384,7 +420,7 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
                       className="w-40 min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-bold text-slate-200 focus:border-amber-400 focus:outline-none"
                     >
                       <option value="" disabled>
-                        {item.cards.length > 0 ? 'Aggiungi un’altra carta…' : 'Scegli la carta…'}
+                        {item.cards.length > 0 ? 'Aggiungi un’altra carta…' : 'A caso · scegli tu…'}
                       </option>
                       {DECKS.map((deck) => (
                         <optgroup key={deck.label} label={deck.label}>
@@ -405,14 +441,15 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
                       Volto piccolo: sulla carta verrà sgranato. Meglio una foto più grande o più da vicino.
                     </p>
                   )}
-                  {item.cards.length > 0 && (
+                  {hands[i].length > 0 && (
                     <div className="flex flex-wrap gap-2">
-                      {item.cards.map((id) => (
+                      {hands[i].map((id) => (
                         <div key={id} className="relative w-24 overflow-hidden rounded-lg border border-slate-700 bg-slate-900">
                           <div className="h-[72px]">
                             <PaintedCard cardId={id} team={team} face={item.image?.dataUrl} />
                           </div>
                           <div className="truncate px-1.5 py-1 text-[10px] font-bold text-slate-200">{getCardName(id)}</div>
+                          {item.cards.length > 0 && (
                           <button
                             type="button"
                             onClick={() => patch(item.id, { cards: item.cards.filter((c) => c !== id) })}
@@ -421,20 +458,12 @@ export const TeamFacesModal: React.FC<TeamFacesModalProps> = ({ team, initialPho
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
+                          )}
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => removeFace(item.id)}
-                  aria-label={`Togli il volto ${i + 1}`}
-                  title="Togli questo volto"
-                  className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
               </li>
             ))}
           </ul>

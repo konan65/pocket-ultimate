@@ -3,7 +3,7 @@ import type { FaceDetector, ImageSegmenter } from '@mediapipe/tasks-vision';
 import loaderUrl from '../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url';
 import wasmUrl from '../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url';
 import faceModelUrl from './blaze_face_full_range.tflite?url';
-import personModelUrl from './selfie_segmenter.tflite?url';
+import personModelUrl from './selfie_multiclass.tflite?url';
 
 export interface Vision { detector: FaceDetector; segmenter: ImageSegmenter }
 
