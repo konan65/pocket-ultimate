@@ -1,5 +1,3 @@
-import { startsOnTabletop } from '../table/look';
-
 /** Links that open a chat app with the invite already written: only the friend is left to pick. */
 export function getInviteLinks(message: string, url: string): { whatsapp: string; telegram: string } {
   return {
@@ -9,9 +7,7 @@ export function getInviteLinks(message: string, url: string): { whatsapp: string
 }
 
 export function getInviteUrl(roomCode: string): string {
-  // Invited from the trial table: the friend sees the same one
-  const look = startsOnTabletop() ? '&grafica=tavolo' : '';
-  return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomCode)}${look}`;
+  return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomCode)}`;
 }
 
 export function getRoomFromUrl(): string | null {

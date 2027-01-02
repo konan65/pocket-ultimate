@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
@@ -30,8 +30,7 @@ import { isTutorialSeen, markTutorialSeen } from './tutorial/progress';
 import { soundEffects } from './utils/sound';
 import { useMediaQuery } from './useMediaQuery';
 import { startsOnTabletop } from './table/look';
-
-const TabletopTable = lazy(() => import('./table/TabletopTable').then((m) => ({ default: m.TabletopTable })));
+import { TabletopTable } from './table/TabletopTable';
 
 function isAdminRouteActive(): boolean {
   const hash = window.location.hash.toLowerCase();
@@ -345,9 +344,7 @@ export const App: React.FC = () => {
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
       {tabletop && tallEnough ? (
-        <Suspense fallback={null}>
-          <TabletopTable {...table} onUseClassic={() => setTabletop(false)} />
-        </Suspense>
+        <TabletopTable {...table} onUseClassic={() => setTabletop(false)} />
       ) : (
         <GameTable {...table} />
       )}

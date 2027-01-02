@@ -38,13 +38,13 @@ interface TabletopTableProps {
   onOpenLog: () => void;
   onOpenRules: () => void;
   onLeave: () => void;
-  /** Back to the usual look */
+  /** The previous look, for this visit only */
   onUseClassic: () => void;
 }
 
 const BUTTON = 'rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(9*var(--u))] text-[max(14px,calc(18*var(--u)))] leading-none transition active:scale-95';
 
-/** Trial layout: the match seen from my side of a table, my opponent in front of me. */
+/** The match seen from my side of a table, my opponent in front of me. */
 export const TabletopTable: React.FC<TabletopTableProps> = ({
   view,
   teams,
@@ -168,7 +168,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
     { label: tr('Cronologia', 'Match log'), Icon: History, onClick: onOpenLog },
     { label: muted ? tr('Attiva i suoni', 'Sound on') : tr('Disattiva i suoni', 'Sound off'), Icon: muted ? VolumeX : Volume2, onClick: onToggleMute },
     { label: getLang() === 'it' ? 'English' : 'Italiano', Icon: Languages, onClick: () => setLang(getLang() === 'it' ? 'en' : 'it') },
-    { label: tr('Torna alla grafica attuale', 'Back to the usual look'), Icon: LayoutPanelTop, onClick: onUseClassic },
+    { label: tr('Usa la grafica classica', 'Use the classic look'), Icon: LayoutPanelTop, onClick: onUseClassic },
     { label: tr('Esci dalla partita', 'Leave match'), Icon: LogOut, onClick: onLeave },
   ];
 
