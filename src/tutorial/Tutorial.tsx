@@ -11,6 +11,8 @@ import { useDiceReveal } from '../diceReveal';
 import { sanitizeStateForPlayer } from '../engine/engine';
 import type { PlayerAction } from '../engine/types';
 import { DEFAULT_TEAM_P1, DEFAULT_TEAM_P2, useTeams } from '../teams';
+import { startsOnTabletop } from '../table/look';
+import { TabletopTable } from '../table/TabletopTable';
 import { useMediaQuery } from '../useMediaQuery';
 import { soundEffects } from '../utils/sound';
 import { Giorgio } from './Giorgio';
@@ -36,6 +38,8 @@ const noop = () => {};
 /** One guided point on the real table, against a scripted opponent. */
 export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
   const hasMouse = useMediaQuery('(hover: hover)');
+  // Same choice as in a match: learn on the table you will play on
+  const tallEnough = useMediaQuery('(min-height: 501px)');
   const { getTeamById } = useTeams();
   const teams: TeamPair = [getTeamById(DEFAULT_TEAM_P1.id), getTeamById(DEFAULT_TEAM_P2.id)];
   const [started, setStarted] = useState(false);
@@ -94,49 +98,55 @@ export const Tutorial: React.FC<TutorialProps> = ({ onExit, onPlayCpu }) => {
   const targetUid =
     !roll && step && step.kind !== 'auto' ? getStepCardUid(state, step) : null;
 
+  const table = {
+    view,
+    teams,
+    rolling: roll,
+    covered: verdict !== null || goal !== null,
+    offline: false,
+    error: null,
+    muted: soundEffects.muted,
+    onAction: handleAction,
+    onRematch: noop,
+    onBackToLobby: onExit,
+    onDismissError: noop,
+    onToggleMute: noop,
+    onOpenDiscards: noop,
+    onOpenLog: noop,
+    onOpenRules: noop,
+    onLeave: onExit,
+    guide: {
+      message: (
+        <div className="flex items-stretch gap-2">
+          <Giorgio variant="head" className="-mb-1.5 -ml-1 h-auto w-[4.5rem] shrink-0 self-end low:w-14" />
+          <div className="min-w-0 flex-1 self-center">
+            <span className="mb-0.5 block text-[11px] font-bold text-amber-900">
+              Giorgio · {Math.min(shownIndex + 1, TUTORIAL_STEPS.length)} {tr('di', 'of')} {TUTORIAL_STEPS.length}
+            </span>
+            {showHint && shownStep?.hint ? pick(shownStep.hint) : (shownStep ? pick(shownStep.text) : tr('Turnover: il disco è tuo!', 'Turnover: it’s your disc!'))}
+          </div>
+        </div>
+      ),
+      highlightUid: targetUid,
+      highlightHint: step?.kind === 'select' ? (hasMouse ? tr('Clicca', 'Click') : tr('Tocca', 'Tap')) : hasMouse ? tr('Doppio clic', 'Double click') : tr('2 tocchi', '2 taps'),
+      highlightAction: !roll && step?.kind === 'play',
+      onSelect: (uid: string) => {
+        if (step?.kind === 'select' && uid === targetUid) {
+          setIndex(index + 1);
+          setShowHint(false);
+        }
+      },
+      onSkip: onExit,
+    },
+  };
+
   return (
     <>
-      <GameTable
-        view={view}
-        teams={teams}
-        rolling={roll}
-        covered={verdict !== null || goal !== null}
-        offline={false}
-        error={null}
-        muted={soundEffects.muted}
-        onAction={handleAction}
-        onRematch={noop}
-        onBackToLobby={onExit}
-        onDismissError={noop}
-        onToggleMute={noop}
-        onOpenDiscards={noop}
-        onOpenLog={noop}
-        onOpenRules={noop}
-        onLeave={onExit}
-        guide={{
-          message: (
-            <div className="flex items-stretch gap-2">
-              <Giorgio variant="head" className="-mb-1.5 -ml-1 h-auto w-[4.5rem] shrink-0 self-end low:w-14" />
-              <div className="min-w-0 flex-1 self-center">
-                <span className="mb-0.5 block text-[11px] font-bold text-amber-900">
-                  Giorgio · {Math.min(shownIndex + 1, TUTORIAL_STEPS.length)} {tr('di', 'of')} {TUTORIAL_STEPS.length}
-                </span>
-                {showHint && shownStep?.hint ? pick(shownStep.hint) : (shownStep ? pick(shownStep.text) : tr('Turnover: il disco è tuo!', 'Turnover: it’s your disc!'))}
-              </div>
-            </div>
-          ),
-          highlightUid: targetUid,
-          highlightHint: step?.kind === 'select' ? (hasMouse ? tr('Clicca', 'Click') : tr('Tocca', 'Tap')) : hasMouse ? tr('Doppio clic', 'Double click') : tr('2 tocchi', '2 taps'),
-          highlightAction: !roll && step?.kind === 'play',
-          onSelect: (uid) => {
-            if (step?.kind === 'select' && uid === targetUid) {
-              setIndex(index + 1);
-              setShowHint(false);
-            }
-          },
-          onSkip: onExit,
-        }}
-      />
+      {tallEnough && startsOnTabletop() ? (
+        <TabletopTable {...table} onUseClassic={noop} />
+      ) : (
+        <GameTable {...table} />
+      )}
 
       {!started && (
         <Dialog title={tr('Ciao, sono Giorgio!', 'Hi, I’m Giorgio!')} onDismiss={onExit}>

@@ -13,6 +13,10 @@ export type ConnectionStatus =
 export interface LobbyConfig {
   scoreLimit: number;
   teamIds: [string, string];
+  /** 3 = al meglio delle 3 partite; assente o 1 = partita singola */
+  bestOf?: 1 | 3;
+  /** Partite vinte finora da ciascuno, solo nelle serie */
+  series?: { wins: [number, number] };
 }
 
 export type HostToGuestMessage =

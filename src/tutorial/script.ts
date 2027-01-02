@@ -82,7 +82,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     kind: 'play',
     card: 'forehand_d',
     action: 'PLAY_DEFENSE_CARD',
-    text: text('Le carte grigie non servono. Gioca D sul dritto: dovrà fare 3 o più.', 'Grey cards are no use here. Play Forehand D: they’ll need 3 or more.'),
+    text: text('“No effetto” vuol dire che ora non serve. Gioca D sul dritto: dovrà fare 3 o più.', '“No effect” means it’s no use now. Play Forehand D: they’ll need 3 or more.'),
     hint: text('Per ora gioca D sul dritto, la carta che lampeggia.', 'For now play Forehand D, the flashing card.'),
   },
   {

@@ -106,6 +106,8 @@ interface DiceSpotProps {
   hidden: boolean;
   /** Ask at once, without waiting (tutorial) */
   urge?: boolean;
+  /** Where my opponent's die appears, when something else is at the top of the screen */
+  rivalTop?: string;
   onAction: (action: PlayerAction) => void;
 }
 
@@ -116,6 +118,7 @@ export const DiceSpot: React.FC<DiceSpotProps> = ({
   rolling,
   hidden,
   urge = false,
+  rivalTop,
   onAction,
 }) => {
   const short = useMediaQuery('(max-height: 500px)');
@@ -148,6 +151,7 @@ export const DiceSpot: React.FC<DiceSpotProps> = ({
           ? 'bottom-[max(1rem,env(safe-area-inset-bottom))] tall:bottom-10 short:bottom-2'
           : 'top-[calc(env(safe-area-inset-top)+4rem)] short:top-12'
       }`}
+      style={mine ? undefined : { top: rivalTop }}
     >
       {roll && event ? (
         <motion.div

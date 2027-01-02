@@ -2,6 +2,7 @@ import React from 'react';
 import { tr } from '../i18n';
 import { Layers, Menu, WifiOff, type LucideIcon } from 'lucide-react';
 import type { PlayerIndex, PublicPlayerView } from '../engine/types';
+import type { SeriesInfo } from '../network/series';
 import type { TeamPair } from './gameText';
 
 interface ScoreboardProps {
@@ -14,6 +15,7 @@ interface ScoreboardProps {
   actions: { label: string; Icon: LucideIcon; onClick: () => void }[];
   /** Tutorial only: replaces the menu with a way out */
   onSkip?: () => void;
+  series?: SeriesInfo | null;
 }
 
 export const Scoreboard: React.FC<ScoreboardProps> = ({
@@ -24,6 +26,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
   onOpenMenu,
   actions,
   onSkip,
+  series = null,
 }) => {
   const renderTeam = (idx: PlayerIndex) => {
     const team = teams[idx];
@@ -74,9 +77,11 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
             <WifiOff className="mx-auto h-4 w-4 text-rose-300" aria-label={tr('Connessione persa', 'Connection lost')} />
           ) : (
             <>
-              {tr('Punto', 'Point')} {view.pointNumber}
+              {series
+                ? `${tr('Partita', 'Match')} ${series.game}/3`
+                : `${tr('Punto', 'Point')} ${view.pointNumber}`}
               <br />
-              {tr('a', 'to')} {view.scoreLimit}
+              {series ? `${tr('serie', 'series')} ${series.wins[view.myIndex]}-${series.wins[view.myIndex === 0 ? 1 : 0]}` : `${tr('a', 'to')} ${view.scoreLimit}`}
             </>
           )}
         </div>

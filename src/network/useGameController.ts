@@ -25,6 +25,7 @@ import {
 } from './hostedRoom';
 import { setRoomInUrl } from './invite';
 import { PeerGameTransport, generateRoomCode, normalizeRoomCode } from './peerTransport';
+import { configForNextGame, recordGameWin, withFormat, type BestOf } from './series';
 import type {
   ConnectionStatus,
   GameMode,
@@ -150,8 +151,20 @@ export function useGameController() {
         commitHostState(nextState);
         setConnError(null);
 
+        // A game of a series ends: the win is counted once, before the guest is told
+        let config = activeMatch.config;
+        if (nextState.phase === 'GAME_OVER' && current.phase !== 'GAME_OVER' && nextState.winner !== null) {
+          const counted = recordGameWin(config, nextState.winner);
+          if (counted !== config) {
+            config = counted;
+            const updated: ActiveMatch = { ...activeMatch, config };
+            matchRef.current = updated;
+            setMatch(updated);
+          }
+        }
+
         if (activeMatch.mode === 'online' && activeMatch.role === 'host') {
-          syncToGuest(nextState, activeMatch.config);
+          syncToGuest(nextState, config);
         }
 
         if (activeMatch.mode === 'local') {
@@ -198,15 +211,16 @@ export function useGameController() {
   }, [match, hostState, executeHostAction]);
 
   const startLocalOrCpuGame = useCallback(
-    (mode: 'cpu' | 'local', scoreLimit: number, teamIds: [string, string]) => {
+    (mode: 'cpu' | 'local', scoreLimit: number, teamIds: [string, string], bestOf: BestOf = 1) => {
       cleanupTransport();
       const initial = createInitialGameState({ scoreLimit, startWithSapuc: isTryingSapuc() });
       const newMatch: ActiveMatch = {
         mode,
         role: 'solo',
         localPlayer: 0,
-        config: { scoreLimit, teamIds },
+        config: withFormat({ scoreLimit, teamIds }, bestOf),
       };
+      matchRef.current = newMatch;
       setMatch(newMatch);
       commitHostState(initial);
       setGuestView(null);
@@ -278,11 +292,13 @@ export function useGameController() {
           } else if (msg.type === 'REQUEST_REMATCH') {
             const currentMatch = matchRef.current;
             if (!currentMatch) return;
-            const fresh = createInitialGameState({
-              scoreLimit: currentMatch.config.scoreLimit,
-            });
+            const config = configForNextGame(currentMatch.config);
+            const next: ActiveMatch = { ...currentMatch, config };
+            matchRef.current = next;
+            setMatch(next);
+            const fresh = createInitialGameState({ scoreLimit: config.scoreLimit });
             commitHostState(fresh);
-            syncToGuest(fresh, currentMatch.config, true);
+            syncToGuest(fresh, config, true);
           }
         },
       });
@@ -311,14 +327,17 @@ export function useGameController() {
   );
 
   const createOnlineRoom = useCallback(
-    (scoreLimit: number, hostTeamId: string) =>
+    (scoreLimit: number, hostTeamId: string, bestOf: BestOf = 1) =>
       openHostedRoom({
         code: generateRoomCode(),
         token: newId(),
-        config: {
-          scoreLimit,
-          teamIds: [hostTeamId || DEFAULT_TEAM_P1.id, DEFAULT_TEAM_P2.id],
-        },
+        config: withFormat(
+          {
+            scoreLimit,
+            teamIds: [hostTeamId || DEFAULT_TEAM_P1.id, DEFAULT_TEAM_P2.id],
+          },
+          bestOf,
+        ),
         state: createInitialGameState({ scoreLimit }),
         started: false,
       }),
@@ -422,7 +441,7 @@ export function useGameController() {
         role: 'guest',
         localPlayer: 1,
         config: {
-          scoreLimit: 7,
+          scoreLimit: 3,
           teamIds: [DEFAULT_TEAM_P1.id, DEFAULT_TEAM_P2.id],
         },
       });
@@ -536,16 +555,22 @@ export function useGameController() {
         transportRef.current?.send({ type: 'REQUEST_REMATCH' });
         return;
       }
-      const fresh = createInitialGameState({
-        scoreLimit: activeMatch.config.scoreLimit,
-      });
+      const config = configForNextGame(activeMatch.config);
+      const next: ActiveMatch = { ...activeMatch, config };
+      matchRef.current = next;
+      setMatch(next);
+      const fresh = createInitialGameState({ scoreLimit: config.scoreLimit });
       commitHostState(fresh);
-      syncToGuest(fresh, activeMatch.config, true);
+      syncToGuest(fresh, config, true);
       return;
     }
 
+    const config = configForNextGame(activeMatch.config);
+    const next: ActiveMatch = { ...activeMatch, config };
+    matchRef.current = next;
+    setMatch(next);
     const fresh = createInitialGameState({
-      scoreLimit: activeMatch.config.scoreLimit,
+      scoreLimit: config.scoreLimit,
       startWithSapuc: isTryingSapuc(),
     });
     commitHostState(fresh);

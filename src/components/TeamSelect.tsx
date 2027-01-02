@@ -19,6 +19,12 @@ const DIVISION_BADGE_STYLE: Record<TeamDivision, string> = {
   Mixed: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
 };
 
+const DIVISION_BADGE_LIGHT: Record<TeamDivision, string> = {
+  Open: 'bg-sky-100 text-sky-800 border-sky-200',
+  Women: 'bg-pink-100 text-pink-800 border-pink-200',
+  Mixed: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+};
+
 export const TeamAvatar: React.FC<{ team: TeamConfig }> = ({ team }) =>
   team.logo ? (
     <img
@@ -39,35 +45,35 @@ export const TeamAvatar: React.FC<{ team: TeamConfig }> = ({ team }) =>
   );
 
 /** Logo, name, divisions and number of team photos: same row in the field and in the menu. */
-const TeamRow: React.FC<{ team: TeamConfig }> = ({ team }) => {
+const TeamRow: React.FC<{ team: TeamConfig; light?: boolean }> = ({ team, light = false }) => {
   const { teams } = useTeams();
   const customCount = countTeamCustomCards(team, teams);
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2.5">
       <TeamAvatar team={team} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-sm leading-tight font-extrabold text-white">
+        <span className={`flex items-center gap-1.5 text-sm leading-tight font-extrabold ${light ? 'text-pu-ink' : 'text-white'}`}>
           {team.name}
-          {team.isMixTeam && <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
+          {team.isMixTeam && <Sparkles className={`h-3.5 w-3.5 shrink-0 ${light ? 'text-pu-pur' : 'text-amber-300'}`} />}
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-bold">
           {team.isMixTeam ? (
-            <span className="rounded border border-cyan-400/40 bg-cyan-500/20 px-1.5 py-0.5 text-cyan-200">
+            <span className={`rounded border px-1.5 py-0.5 ${light ? 'border-cyan-200 bg-cyan-100 text-cyan-800' : 'border-cyan-400/40 bg-cyan-500/20 text-cyan-200'}`}>
               {tr('Mix foto LSDF', 'LSDF photo mix')}
             </span>
           ) : (
             team.divisions.map((div) => (
-              <span key={div} className={`rounded border px-1.5 py-0.5 ${DIVISION_BADGE_STYLE[div]}`}>
+              <span key={div} className={`rounded border px-1.5 py-0.5 ${(light ? DIVISION_BADGE_LIGHT : DIVISION_BADGE_STYLE)[div]}`}>
                 {div}
               </span>
             ))
           )}
           {customCount > 0 && (
             <span
-              className="inline-flex items-center gap-1 px-1 text-slate-300"
+              className={`inline-flex items-center gap-1 px-1 ${light ? 'text-pu-mut' : 'text-slate-300'}`}
               title={tr('Carte con foto della squadra', 'Cards with team photos')}
             >
-              <Camera className="h-3 w-3 text-amber-300" />
+              <Camera className={`h-3 w-3 ${light ? 'text-pu-pur' : 'text-amber-300'}`} />
               {customCount}/23
             </span>
           )}
@@ -78,24 +84,24 @@ const TeamRow: React.FC<{ team: TeamConfig }> = ({ team }) => {
 };
 
 /** A team still to be revealed: nothing here says which one it is. */
-const ComingSoonRow: React.FC = () => (
+const ComingSoonRow: React.FC<{ light?: boolean }> = ({ light = false }) => (
   <button
     type="button"
     role="option"
     aria-selected={false}
     disabled
-    className="flex w-full items-center gap-2.5 rounded-lg border border-slate-800 bg-black p-2 text-left"
+    className={`flex w-full items-center gap-2.5 rounded-lg border p-2 text-left ${light ? 'border-pu-line bg-pu-bg' : 'border-slate-800 bg-black'}`}
   >
     <span
       aria-hidden
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xl font-black text-slate-500"
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xl font-black ${light ? 'bg-pu-tint text-pu-mut' : 'bg-slate-900 text-slate-500'}`}
     >
       ?
     </span>
-    <span className="min-w-0 flex-1 text-sm font-extrabold text-slate-400">
+    <span className={`min-w-0 flex-1 text-sm font-extrabold ${light ? 'text-pu-mut' : 'text-slate-400'}`}>
       {tr('Squadra misteriosa', 'Mystery team')}
     </span>
-    <span className="shrink-0 rounded bg-amber-400 px-2 py-1 text-[11px] font-black text-slate-950 uppercase">
+    <span className={`shrink-0 rounded px-2 py-1 text-[11px] font-black uppercase ${light ? 'bg-pu-gold text-pu-ink' : 'bg-amber-400 text-slate-950'}`}>
       Coming soon
     </span>
   </button>
@@ -107,6 +113,8 @@ interface TeamSelectProps {
   onChange: (id: string) => void;
   /** Team of the other player: shown, but it can't be picked */
   takenId?: string | null;
+  /** Tema chiaro del menu */
+  light?: boolean;
 }
 
 /** Drop-down menu to pick a team, usable with touch, mouse and keyboard. */
@@ -115,6 +123,7 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
   selectedId,
   onChange,
   takenId = null,
+  light = false,
 }) => {
   const { teams } = useTeams();
   const [open, setOpen] = useState(false);
@@ -175,7 +184,7 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
 
   return (
     <div ref={rootRef} className="relative space-y-1.5">
-      <span id={labelId} className="block text-xs font-bold text-slate-300">
+      <span id={labelId} className={`block text-xs font-extrabold ${light ? 'text-pu-mut' : 'text-slate-300'}`}>
         {label}
       </span>
       <button
@@ -191,13 +200,19 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
             setOpen(true);
           }
         }}
-        className={`flex w-full items-center gap-2.5 rounded-xl border bg-slate-950/75 p-2.5 text-left transition ${
-          open ? 'border-amber-400' : 'border-slate-600 hover:border-slate-400'
-        }`}
+        className={
+          light
+            ? `flex min-h-14 w-full items-center gap-2.5 rounded-2xl border-2 bg-white p-2.5 text-left shadow-pu transition ${
+                open ? 'border-pu-pur' : 'border-transparent hover:border-pu-purt'
+              }`
+            : `flex w-full items-center gap-2.5 rounded-xl border bg-slate-950/75 p-2.5 text-left transition ${
+                open ? 'border-amber-400' : 'border-slate-600 hover:border-slate-400'
+              }`
+        }
       >
-        <TeamRow team={selected} />
+        <TeamRow team={selected} light={light} />
         <ChevronDown
-          className={`h-5 w-5 shrink-0 text-amber-300 transition ${open ? 'rotate-180' : ''}`}
+          className={`h-5 w-5 shrink-0 transition ${light ? 'text-pu-pur' : 'text-amber-300'} ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -205,9 +220,9 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
         <div
           ref={panelRef}
           onKeyDown={handleKeyDown}
-          className="absolute inset-x-0 top-full z-30 mt-1.5 scroll-my-3 overflow-hidden rounded-xl border border-slate-600 bg-slate-900 shadow-2xl"
+          className={`absolute inset-x-0 top-full z-30 mt-1.5 scroll-my-3 overflow-hidden rounded-2xl border shadow-2xl ${light ? 'border-pu-line bg-white' : 'border-slate-600 bg-slate-900'}`}
         >
-          <div role="group" className="flex gap-1.5 border-b border-slate-700 p-2" aria-label={tr('Filtra per divisione', 'Filter by division')}>
+          <div role="group" className={`flex gap-1.5 border-b p-2 ${light ? 'border-pu-line' : 'border-slate-700'}`} aria-label={tr('Filtra per divisione', 'Filter by division')}>
             {DIVISION_FILTERS.map((div) => (
               <button
                 key={div}
@@ -216,8 +231,12 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
                 onClick={() => setFilter(div)}
                 className={`h-9 flex-1 rounded-lg text-xs font-bold transition ${
                   filter === div
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                    ? light
+                      ? 'bg-pu-pur text-white'
+                      : 'bg-amber-400 text-slate-950'
+                    : light
+                      ? 'bg-pu-bg text-pu-ink hover:bg-pu-tint'
+                      : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
                 }`}
               >
                 {div === 'Tutte' ? tr('Tutte', 'All') : div}
@@ -243,22 +262,24 @@ export const TeamSelect: React.FC<TeamSelectProps> = ({
                     onChange(team.id);
                     close();
                   }}
-                  className={`flex w-full items-center gap-2 rounded-lg p-2 text-left transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400 ${
-                    active ? 'bg-slate-800' : taken ? 'opacity-50' : 'hover:bg-slate-800/70'
+                  className={`flex w-full items-center gap-2 rounded-lg p-2 text-left transition focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+                    light
+                      ? `focus-visible:outline-pu-pur ${active ? 'bg-pu-purt' : taken ? 'opacity-50' : 'hover:bg-pu-bg'}`
+                      : `focus-visible:outline-amber-400 ${active ? 'bg-slate-800' : taken ? 'opacity-50' : 'hover:bg-slate-800/70'}`
                   }`}
                 >
-                  <TeamRow team={team} />
+                  <TeamRow team={team} light={light} />
                   {taken && (
-                    <span className="shrink-0 rounded bg-slate-700 px-2 py-1 text-[11px] font-bold text-white">
+                    <span className={`shrink-0 rounded px-2 py-1 text-[11px] font-bold ${light ? 'bg-pu-tint text-pu-ink' : 'bg-slate-700 text-white'}`}>
                       {tr('Già scelta', 'Taken')}
                     </span>
                   )}
-                  {active && <Check className="h-5 w-5 shrink-0 text-amber-300" />}
+                  {active && <Check className={`h-5 w-5 shrink-0 ${light ? 'text-pu-pur' : 'text-amber-300'}`} />}
                 </button>
               );
             })}
             {comingSoon.map((team) => (
-              <ComingSoonRow key={team.id} />
+              <ComingSoonRow key={team.id} light={light} />
             ))}
           </div>
         </div>

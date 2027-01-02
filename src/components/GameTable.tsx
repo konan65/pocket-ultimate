@@ -14,6 +14,7 @@ import { FieldBoard } from './FieldBoard';
 import { getPlayAction, type SelectedCard, type TeamPair } from './gameText';
 import { HandDock, type HandTab } from './HandDock';
 import { MomentBanner } from './MomentBanner';
+import type { SeriesInfo } from '../network/series';
 import { Scoreboard } from './Scoreboard';
 import { ThrowPreview } from './ThrowPreview';
 
@@ -50,6 +51,7 @@ interface GameTableProps {
   onOpenRules: () => void;
   onLeave: () => void;
   guide?: TableGuide;
+  series?: SeriesInfo | null;
 }
 
 /** The whole match on one screen: score, field, table, action and hand never scroll away. */
@@ -71,6 +73,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   onOpenRules,
   onLeave,
   guide,
+  series = null,
 }) => {
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [manualTab, setManualTab] = useState<HandTab | null>(null);
@@ -167,6 +170,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         onOpenMenu={() => setMenuOpen(true)}
         actions={menuItems}
         onSkip={guide?.onSkip}
+        series={series}
       />
 
       {error && (
@@ -242,6 +246,7 @@ export const GameTable: React.FC<GameTableProps> = ({
             }
             onAction={onAction}
             onRematch={onRematch}
+            series={series}
             onLeave={onBackToLobby}
           />
           <HandDock

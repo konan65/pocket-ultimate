@@ -1,9 +1,3 @@
-@font-face {
-  font-family: 'Barlow Condensed';
-  src: url('./barlow-condensed-latin-700-normal.woff2') format('woff2');
-  font-weight: 400 900;
-  font-display: swap;
-}
 
 /* --u: one pixel of a 390x737 drawing, grown or shrunk to fit any upright screen */
 .tabletop {
@@ -12,10 +6,10 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-weight: 700;
-  color: #0f1b33;
-  background: #e5173f;
+  font-family: var(--font-pu);
+  font-weight: 900;
+  color: #2a2139;
+  background: #ece8f6;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -41,13 +35,14 @@
   z-index: 20;
   display: flex;
   align-items: center;
-  background: #13213d;
-  color: #fff;
+  background: #fff;
+  color: #2a2139;
+  box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) rgb(44 33 64 / 0.22);
 }
 .tabletop-back {
   border: calc(2 * var(--u)) solid #fff;
   border-radius: calc(7 * var(--u));
-  background: repeating-conic-gradient(from 0deg at 50% 50%, #1b2e66 0 11.25deg, #223a7c 11.25deg 22.5deg);
+  background: repeating-conic-gradient(from 0deg at 50% 50%, #5b2fc8 0 11.25deg, #6b3fe0 11.25deg 22.5deg);
   box-shadow: 0 calc(3 * var(--u)) calc(7 * var(--u)) rgb(0 0 0 / 0.3);
   display: grid;
   place-items: center;
@@ -57,7 +52,7 @@
   width: 58%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, #fff 0 38%, #d81e45 39% 48%, #fff 49% 70%);
+  background: radial-gradient(circle, #fff 0 38%, #ffc53d 39% 48%, #fff 49% 70%);
 }
 .tabletop-card {
   display: flex;
@@ -72,3 +67,8 @@
 .tabletop-moment p { font-size: calc(14 * var(--u)); }
 .tabletop-moment p:first-child { font-size: calc(33 * var(--u)); }
 .tabletop-moment p:nth-child(2) { font-size: calc(19 * var(--u)); }
+
+/* The tutorial has Giorgio where my opponent's hand would be */
+.tabletop-column.tabletop-guided {
+  padding-top: calc(env(safe-area-inset-top) + 56 * var(--u));
+}

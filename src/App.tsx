@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
@@ -12,6 +12,8 @@ import { AdminPage } from './components/AdminPage';
 import { PhotoSubmitPage } from './components/PhotoSubmitPage';
 import { DiscardModal } from './components/DiscardModal';
 import { Footer } from './components/Footer';
+import { Splash } from './menu/Splash';
+import { SCORE_LIMIT, seriesInfo } from './network/series';
 import { getKit } from './art/casts';
 import { GoalCelebration } from './goal/GoalCelebration';
 import { useGoalCelebration, type Goal } from './goal/useGoalCelebration';
@@ -30,8 +32,7 @@ import { isTutorialSeen, markTutorialSeen } from './tutorial/progress';
 import { soundEffects } from './utils/sound';
 import { useMediaQuery } from './useMediaQuery';
 import { startsOnTabletop } from './table/look';
-
-const TabletopTable = lazy(() => import('./table/TabletopTable').then((m) => ({ default: m.TabletopTable })));
+import { TabletopTable } from './table/TabletopTable';
 
 function isAdminRouteActive(): boolean {
   const hash = window.location.hash.toLowerCase();
@@ -126,6 +127,8 @@ export const App: React.FC = () => {
   const { shown, roll, verdict, finishRoll } = useDiceReveal(latest, goal !== null);
   const view = shown?.view ?? null;
 
+  // Il caricamento con il logo si vede una volta sola, all'apertura (non con un invito a una stanza)
+  const [splash, setSplash] = useState(() => !getRoomFromUrl() && !isAdminRouteActive() && !isSubmitRouteActive());
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [discardsOpen, setDiscardsOpen] = useState(false);
@@ -248,7 +251,7 @@ export const App: React.FC = () => {
           onExit={closeTutorial}
           onPlayCpu={() => {
             closeTutorial();
-            startLocalOrCpuGame('cpu', 5, [teams[0].id, teams[1].id]);
+            startLocalOrCpuGame('cpu', SCORE_LIMIT, [teams[0].id, teams[1].id]);
           }}
         />
       </div>
@@ -257,8 +260,9 @@ export const App: React.FC = () => {
 
   if (!inActiveTable || !match || !view) {
     return (
-      <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/45 via-slate-950 to-slate-950 text-slate-100">
-        <div className="flex-1">
+      <div className="min-h-dvh bg-pu-bg font-pu text-pu-ink">
+        {splash && <Splash onDone={() => setSplash(false)} />}
+        <div>
           {match?.mode === 'online' && roomCode ? (
             <OnlineRoom
               role={match.role === 'guest' ? 'guest' : 'host'}
@@ -274,15 +278,14 @@ export const App: React.FC = () => {
               onConfirmTeam={confirmGuestTeam}
               onChangeHostTeam={changeHostTeam}
               onLeave={leaveMatch}
-              onOpenRules={() => setRulesOpen(true)}
             />
           ) : (
             <Lobby
               tutorialSeen={tutorialSeen}
               onOpenTutorial={() => setTutorialOpen(true)}
               connError={connError}
-              onStartCpu={(limit, teamIds) => startLocalOrCpuGame('cpu', limit, teamIds)}
-              onStartLocal={(limit, teamIds) => startLocalOrCpuGame('local', limit, teamIds)}
+              onStartCpu={(limit, teamIds, bestOf) => startLocalOrCpuGame('cpu', limit, teamIds, bestOf)}
+              onStartLocal={(limit, teamIds, bestOf) => startLocalOrCpuGame('local', limit, teamIds, bestOf)}
               onCreateOnline={createOnlineRoom}
               onResumeOnline={openRoomLink}
               onJoinOnline={openRoomLink}
@@ -290,7 +293,6 @@ export const App: React.FC = () => {
             />
           )}
         </div>
-        <Footer />
         {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
       </div>
     );
@@ -340,14 +342,13 @@ export const App: React.FC = () => {
     onOpenLog: () => setLogOpen(true),
     onOpenRules: () => setRulesOpen(true),
     onLeave: requestLeave,
+    series: seriesInfo(match.config),
   };
 
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
       {tabletop && tallEnough ? (
-        <Suspense fallback={null}>
-          <TabletopTable {...table} onUseClassic={() => setTabletop(false)} />
-        </Suspense>
+        <TabletopTable {...table} onUseClassic={() => setTabletop(false)} />
       ) : (
         <GameTable {...table} />
       )}
