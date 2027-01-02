@@ -5,16 +5,11 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
-  ExternalLink,
   Eye,
   EyeOff,
-  GitBranch,
   ImagePlus,
   Inbox,
-  KeyRound,
   Loader2,
   Lock,
   LogOut,
@@ -37,33 +32,26 @@ import { ALL_DEFENSE_CARD_LIST, ALL_OFFENSE_CARD_LIST, getCardName } from '../en
 import type { CardTypeId } from '../engine/types';
 import {
   clearSavedAdminSession,
-  commitProxyAdminChanges,
   completeAdmin2FASetup,
   fetchAuthStatus,
-  fetchProxyBranchManifest,
   loadSavedAdminSession,
   loginAdminGoogle,
   loginAdminPassword,
   logoutAllAdminDevices,
   saveAdminSession,
-  verifyProxyAdminSession,
   type AdminSessionProvider,
   type AuthStatusResponse,
 } from '../admin/authApi';
 import {
-  GITHUB_OWNER,
-  GITHUB_REPO,
-  buildCardPhotoRepoPath,
-  buildTeamLogoRepoPath,
-  commitAdminChanges,
-  fetchBranchManifest,
-  getRawGithubImageUrl,
-  publicPathToRepoPath,
-  repoPathToPublicPath,
-  verifyAdminToken,
-  type AdminAuthSession,
-  type StagedUpload,
-} from '../admin/githubApi';
+  approveSubmission,
+  fetchAdminIdentity,
+  fetchAdminTeams,
+  fetchPendingImage,
+  reviewImage,
+  saveAdminTeams,
+  uploadAdminImage,
+  type PendingImage,
+} from '../admin/teamsApi';
 import { cartoonizeImageUrl, formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
 import { cardPictureUrl, isCardArtReady } from '../art/cardArt';
 import { getCast } from '../art/casts';
@@ -71,6 +59,7 @@ import { toKit } from '../art/paint';
 import { deleteInboxSubmissionsBatch } from '../admin/inboxApi';
 import {
   countTeamCustomCards,
+  mapTeamImages,
   normalizeCardArtEntries,
   resolveCardArt,
   useTeams,
@@ -82,22 +71,29 @@ import { AllowedAdminsPanel } from './admin/AllowedAdminsPanel';
 import { GoogleSignInButton } from './admin/GoogleSignInButton';
 import { InboxPanel, type ApprovedSubmissionPayload } from './admin/InboxPanel';
 import { NewTeamModal } from './admin/NewTeamModal';
+import { PendingImagesPanel } from './admin/PendingImagesPanel';
 import { PhotoUploadModal } from './admin/PhotoUploadModal';
 import { TeamColorFields } from './admin/TeamColorFields';
 import { PaintedCard } from './PaintedCard';
 
-const TOKEN_STORAGE_KEY = 'pu_admin_gh_token';
 const ALL_DIVISIONS: TeamDivision[] = ['Open', 'Women', 'Mixed'];
 
 interface AdminPageProps {
   onExit: () => void;
 }
 
-interface PendingUploadEntry extends StagedUpload {
-  publicPath: string;
+/** Immagine scelta ma non ancora salvata: nelle squadre compare come `staged:…` */
+interface StagedImage {
+  base64: string;
   dataUrl: string;
   sizeBytes: number;
+  /** Foto del link di invito accettata senza ritocchi */
+  submissionId?: string;
+  /** Indirizzo definitivo, se già caricata da un salvataggio non riuscito */
+  uploadedSrc?: string;
 }
+
+const newStagedSrc = () => `staged:${crypto.randomUUID()}`;
 
 interface UploadModalTarget {
   teamId: string;
@@ -145,18 +141,11 @@ function cloneTeams(teams: TeamConfig[]): TeamConfig[] {
   }));
 }
 
-function getDefaultBranch(branches: string[], fallback: string): string {
-  if (branches.includes(fallback)) return fallback;
-  if (branches.includes('main')) return 'main';
-  return branches[0] ?? 'main';
-}
-
 export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
-  const { applyImmediateTeams } = useTeams();
+  const { refreshTeams } = useTeams();
 
-  // Auth state: primary Password+2FA session (30d in localStorage) + legacy PAT fallback (sessionStorage)
+  // Sessione di 30 giorni in localStorage
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
-  const [authMode, setAuthMode] = useState<'session' | 'pat'>('session');
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [totpInput, setTotpInput] = useState('');
@@ -168,14 +157,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   } | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [secretCopied, setSecretCopied] = useState(false);
-  const [showPatFallback, setShowPatFallback] = useState(false);
-  const [tokenInput, setTokenInput] = useState('');
-  const [showToken, setShowToken] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeToken, setActiveToken] = useState<string | null>(null);
-  const [session, setSession] = useState<AdminAuthSession | null>(null);
+  const [identity, setIdentity] = useState<string | null>(null);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [sessionProvider, setSessionProvider] = useState<AdminSessionProvider | null>(null);
 
@@ -197,14 +182,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     };
   }, [setup2fa]);
 
-  // Branch & working state
-  const [branch, setBranch] = useState('main');
-  const [manifestExists, setManifestExists] = useState(true);
-  const [loadingManifest, setLoadingManifest] = useState(false);
+  // Squadre in lavorazione
+  const [loadingTeams, setLoadingTeams] = useState(false);
   const [baseSnapshot, setBaseSnapshot] = useState('[]');
   const [workingTeams, setWorkingTeams] = useState<TeamConfig[]>([]);
-  const [pendingUploads, setPendingUploads] = useState<Record<string, PendingUploadEntry>>({});
-  const [pendingDeletes, setPendingDeletes] = useState<string[]>([]);
+  const [version, setVersion] = useState(0);
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const [staged, setStaged] = useState<Record<string, StagedImage>>({});
+  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
+  const [pendingPreviews, setPendingPreviews] = useState<Record<string, string>>({});
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   // UI state
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
@@ -229,91 +216,73 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [lightbox]);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-  const [commitMessage, setCommitMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [lastCommit, setLastCommit] = useState<{ sha: string; url: string; branch: string } | null>(
-    null,
-  );
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
   const [cartoonizingKey, setCartoonizingKey] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadBranch = useCallback(
-    async (token: string, targetBranch: string, mode: 'session' | 'pat' = authMode) => {
-      setLoadingManifest(true);
-      setStatusError(null);
-      try {
-        const { teams, existsOnBranch } =
-          mode === 'session'
-            ? await fetchProxyBranchManifest(token, targetBranch)
-            : await fetchBranchManifest(token, targetBranch);
-        const cloned = cloneTeams(teams);
-        setWorkingTeams(cloned);
-        setBaseSnapshot(JSON.stringify(cloned));
-        setManifestExists(existsOnBranch);
-        setPendingUploads({});
-        setPendingDeletes([]);
-        setDeleteConfirmId(null);
-        setCommitMessage('');
-        setSelectedTeamId((prev) =>
-          cloned.some((t) => t.id === prev) ? prev : (cloned[0]?.id ?? ''),
-        );
-      } catch (err) {
-        setStatusError(
-          err instanceof Error ? err.message : 'Impossibile leggere il manifest dal branch.',
-        );
-      } finally {
-        setLoadingManifest(false);
-      }
-    },
-    [authMode],
-  );
+  const loadTeams = useCallback(async (token: string) => {
+    setLoadingTeams(true);
+    setStatusError(null);
+    try {
+      const loaded = await fetchAdminTeams(token);
+      const cloned = cloneTeams(loaded.teams);
+      setWorkingTeams(cloned);
+      setBaseSnapshot(JSON.stringify(cloned));
+      setVersion(loaded.version);
+      setRemovedIds(loaded.removedIds);
+      setPendingImages(loaded.pending);
+      setStaged({});
+      setApprovedSubmissionIds([]);
+      setDeleteConfirmId(null);
+      setSelectedTeamId((prev) =>
+        cloned.some((t) => t.id === prev) ? prev : (cloned[0]?.id ?? ''),
+      );
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Impossibile leggere le squadre.');
+    } finally {
+      setLoadingTeams(false);
+    }
+  }, []);
 
-  const enterAuthenticatedSession = useCallback(
+  // Le immagini in attesa si vedono solo con la sessione admin
+  useEffect(() => {
+    if (!activeToken) return;
+    let cancelled = false;
+    void (async () => {
+      for (const image of pendingImages) {
+        if (pendingPreviews[image.src]) continue;
+        const dataUrl = await fetchPendingImage(activeToken, image.id).catch(() => null);
+        if (cancelled) return;
+        if (dataUrl) setPendingPreviews((prev) => ({ ...prev, [image.src]: dataUrl }));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Le anteprime già scaricate non devono far ripartire il giro
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeToken, pendingImages]);
+
+  const enterSession = useCallback(
     async (
       token: string,
-      mode: 'session' | 'pat',
-      verified: AdminAuthSession,
       meta?: { email?: string | null; provider?: AdminSessionProvider | null },
     ) => {
-      setAuthMode(mode);
+      const who = await fetchAdminIdentity(token);
       setActiveToken(token);
-      setSession(verified);
+      setIdentity(who);
       setSessionEmail(meta?.email ?? null);
-      setSessionProvider(mode === 'session' ? (meta?.provider ?? 'password_2fa') : null);
+      setSessionProvider(meta?.provider ?? 'password_2fa');
       setSetup2fa(null);
       setNeeds2faStep(false);
       setTotpInput('');
       setPasswordInput('');
-      const preferred = getDefaultBranch(verified.branches, verified.defaultBranch);
-      setBranch(preferred);
-      await loadBranch(token, preferred, mode);
+      await loadTeams(token);
     },
-    [loadBranch],
-  );
-
-  const performPatLogin = useCallback(
-    async (rawToken: string, persist: boolean) => {
-      setAuthLoading(true);
-      setAuthError(null);
-      try {
-        const verified = await verifyAdminToken(rawToken);
-        const clean = rawToken.trim();
-        if (persist) {
-          window.sessionStorage.setItem(TOKEN_STORAGE_KEY, clean);
-        }
-        await enterAuthenticatedSession(clean, 'pat', verified);
-      } catch (err) {
-        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-        setActiveToken(null);
-        setSession(null);
-        setAuthError(err instanceof Error ? err.message : 'Autenticazione fallita.');
-      } finally {
-        setAuthLoading(false);
-      }
-    },
-    [enterAuthenticatedSession],
+    [loadTeams],
   );
 
   const performSessionResume = useCallback(
@@ -324,19 +293,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       setAuthLoading(true);
       setAuthError(null);
       try {
-        const verified = await verifyProxyAdminSession(sessionToken);
-        await enterAuthenticatedSession(sessionToken, 'session', verified, meta);
+        await enterSession(sessionToken, meta);
       } catch {
         clearSavedAdminSession();
-        setActiveToken(null);
-        setSession(null);
-        setSessionEmail(null);
-        setSessionProvider(null);
       } finally {
         setAuthLoading(false);
       }
     },
-    [enterAuthenticatedSession],
+    [enterSession],
   );
 
   const handleGoogleCredential = useCallback(
@@ -349,8 +313,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
           email: res.email,
           provider: 'google',
         });
-        const verified = await verifyProxyAdminSession(res.sessionToken);
-        await enterAuthenticatedSession(res.sessionToken, 'session', verified, {
+        await enterSession(res.sessionToken, {
           email: res.email,
           provider: 'google',
         });
@@ -360,7 +323,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         setAuthLoading(false);
       }
     },
-    [enterAuthenticatedSession],
+    [enterSession],
   );
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
@@ -386,8 +349,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         return;
       }
       saveAdminSession(res.sessionToken, res.expiresAt, { provider: 'password_2fa' });
-      const verified = await verifyProxyAdminSession(res.sessionToken);
-      await enterAuthenticatedSession(res.sessionToken, 'session', verified, {
+      await enterSession(res.sessionToken, {
         provider: 'password_2fa',
       });
     } catch (err) {
@@ -409,8 +371,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       });
       saveAdminSession(res.sessionToken, res.expiresAt, { provider: 'password_2fa' });
       setAuthStatus((prev) => (prev ? { ...prev, totpEnabled: true } : prev));
-      const verified = await verifyProxyAdminSession(res.sessionToken);
-      await enterAuthenticatedSession(res.sessionToken, 'session', verified, {
+      await enterSession(res.sessionToken, {
         provider: 'password_2fa',
       });
     } catch (err) {
@@ -420,7 +381,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     }
   };
 
-  // Load auth status + resume existing 30-day session (or fallback PAT in sessionStorage)
+  // Load auth status + resume existing 30-day session 
   useEffect(() => {
     void fetchAuthStatus()
       .then((status) => setAuthStatus(status))
@@ -439,36 +400,30 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         email: savedSession.email ?? null,
         provider: savedSession.provider ?? 'password_2fa',
       });
-      return;
     }
-    const savedPat = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
-    if (savedPat) {
-      void performPatLogin(savedPat, false);
-    }
-  }, [performPatLogin, performSessionResume]);
+  }, [performSessionResume]);
 
   const handleLogout = () => {
     clearSavedAdminSession();
-    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     setActiveToken(null);
-    setSession(null);
+    setIdentity(null);
     setSessionEmail(null);
     setSessionProvider(null);
-    setTokenInput('');
     setPasswordInput('');
     setTotpInput('');
     setSetup2fa(null);
     setNeeds2faStep(false);
     setWorkingTeams([]);
-    setPendingUploads({});
-    setPendingDeletes([]);
+    setStaged({});
+    setPendingImages([]);
+    setPendingPreviews({});
     setApprovedSubmissionIds([]);
-    setLastCommit(null);
+    setSavedNote(null);
     setStatusError(null);
   };
 
   const handleLogoutAllDevices = async () => {
-    if (!activeToken || authMode !== 'session') return;
+    if (!activeToken) return;
     if (
       !window.confirm(
         'Disconnettere tutti i dispositivi attualmente collegati al pannello Admin?',
@@ -484,22 +439,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     }
   };
 
-  const uploadsList = useMemo(() => Object.values(pendingUploads), [pendingUploads]);
-  const manifestChanged = useMemo(
+  const isDirty = useMemo(
     () => workingTeams.length > 0 && JSON.stringify(workingTeams) !== baseSnapshot,
     [workingTeams, baseSnapshot],
   );
-  const isDirty =
-    manifestChanged || uploadsList.length > 0 || pendingDeletes.length > 0 || !manifestExists;
-
-  const autoCommitMessage = useMemo(() => {
-    const parts: string[] = [];
-    if (uploadsList.length > 0) parts.push(`+${uploadsList.length} foto`);
-    if (pendingDeletes.length > 0) parts.push(`-${pendingDeletes.length} file`);
-    if (!manifestExists) parts.push('init manifest.json');
-    else if (manifestChanged && parts.length === 0) parts.push('aggiorna squadre/giocatori');
-    return `chore(teams): ${parts.join(', ') || 'aggiornamento squadre'}`;
-  }, [uploadsList.length, pendingDeletes.length, manifestChanged, manifestExists]);
+  const pendingSrcs = useMemo(() => new Set(pendingImages.map((i) => i.src)), [pendingImages]);
 
   const selectedTeam = useMemo(
     () => workingTeams.find((t) => t.id === selectedTeamId) ?? workingTeams[0] ?? null,
@@ -512,113 +456,107 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   );
 
   const resolvePreviewUrl = useCallback(
-    (publicPath: string): string => {
-      const staged = Object.values(pendingUploads).find((u) => u.publicPath === publicPath);
-      if (staged) return staged.dataUrl;
-      if (publicPath.startsWith('./teams/') && branch) {
-        return getRawGithubImageUrl(GITHUB_OWNER, GITHUB_REPO, branch, publicPath);
-      }
-      return publicPath;
-    },
-    [pendingUploads, branch],
+    (src: string): string => staged[src]?.dataUrl ?? pendingPreviews[src] ?? src,
+    [staged, pendingPreviews],
   );
 
-  const handleBranchChange = (nextBranch: string) => {
-    if (!activeToken || nextBranch === branch) return;
-    if (
-      isDirty &&
-      manifestExists &&
-      !window.confirm(
-        'Hai modifiche non salvate sul branch corrente. Vuoi cambiarlo e scartarle?',
-      )
-    ) {
-      return;
-    }
-    setBranch(nextBranch);
-    setLastCommit(null);
-    void loadBranch(activeToken, nextBranch);
-  };
-
   const handleDiscardChanges = () => {
-    if (!window.confirm('Annullare tutte le modifiche locali non ancora committate?')) return;
+    if (!window.confirm('Annullare tutte le modifiche locali non ancora salvate?')) return;
     try {
       const parsed = JSON.parse(baseSnapshot) as TeamConfig[];
       setWorkingTeams(cloneTeams(parsed));
     } catch {
       // ignora
     }
-    setPendingUploads({});
-    setPendingDeletes([]);
+    setStaged({});
     setApprovedSubmissionIds([]);
     setDeleteConfirmId(null);
-    setCommitMessage('');
     setStatusError(null);
   };
 
-  const handleSaveCommit = async () => {
+  const handleSave = async () => {
     if (!activeToken || !isDirty) return;
     setSaving(true);
     setStatusError(null);
-    setLastCommit(null);
+    setSavedNote(null);
     try {
-      const result =
-        authMode === 'session'
-          ? await commitProxyAdminChanges({
-              sessionToken: activeToken,
-              branch,
-              message: commitMessage.trim() || autoCommitMessage,
-              teams: workingTeams,
-              uploads: uploadsList.map((u) => ({ repoPath: u.repoPath, base64: u.base64 })),
-              deleteRepoPaths: pendingDeletes,
-            })
-          : await commitAdminChanges({
-              token: activeToken,
-              branch,
-              message: commitMessage.trim() || autoCommitMessage,
-              teams: workingTeams,
-              uploads: uploadsList.map((u) => ({ repoPath: u.repoPath, base64: u.base64 })),
-              deleteRepoPaths: pendingDeletes,
-            });
-      const idsToClean = [...approvedSubmissionIds];
-      setBaseSnapshot(JSON.stringify(workingTeams));
-      setManifestExists(true);
-      setPendingUploads({});
-      setPendingDeletes([]);
-      setApprovedSubmissionIds([]);
-      setCommitMessage('');
-      setLastCommit({ sha: result.commitSha, url: result.commitUrl, branch });
-      if (branch === (session?.defaultBranch || 'main')) {
-        applyImmediateTeams(workingTeams, result.commitSha, GITHUB_OWNER, GITHUB_REPO);
-      }
-      if (idsToClean.length > 0) {
-        void deleteInboxSubmissionsBatch(activeToken, idsToClean).catch(() => {
-          // Non bloccare il salvataggio GitHub se la pulizia coda R2 fallisce temporaneamente
+      // Solo le immagini ancora usate da qualche squadra
+      const used = new Set<string>();
+      for (const team of workingTeams) {
+        mapTeamImages(team, (src) => {
+          if (staged[src]) used.add(src);
+          return src;
         });
       }
+      const finalSrc: Record<string, string> = {};
+      let toReview = 0;
+      for (const key of used) {
+        const image = staged[key];
+        const src =
+          image.uploadedSrc ??
+          (image.submissionId
+            ? await approveSubmission(activeToken, image.submissionId)
+            : await uploadAdminImage(activeToken, image.base64));
+        finalSrc[key] = src;
+        if (!image.submissionId) toReview += 1;
+        // Se il salvataggio poi non riesce, riprovando non si carica due volte
+        setStaged((prev) => (prev[key] ? { ...prev, [key]: { ...prev[key], uploadedSrc: src } } : prev));
+      }
+
+      const ids = new Set(workingTeams.map((t) => t.id));
+      const before = (JSON.parse(baseSnapshot) as TeamConfig[]).map((t) => t.id);
+      await saveAdminTeams(activeToken, {
+        version,
+        teams: workingTeams.map((team) => mapTeamImages(team, (src) => finalSrc[src] ?? src)),
+        removedIds: [...removedIds, ...before].filter((id) => !ids.has(id)),
+      });
+
+      // Ritoccate con il filtro: le originali non servono più
+      const accepted = new Set([...used].map((key) => staged[key].submissionId));
+      const leftovers = approvedSubmissionIds.filter((id) => !accepted.has(id));
+      if (leftovers.length > 0) {
+        void deleteInboxSubmissionsBatch(activeToken, leftovers).catch(() => {
+          // Restano in coda: si possono scartare a mano
+        });
+      }
+      await loadTeams(activeToken);
+      void refreshTeams();
+      setSavedNote(
+        toReview > 0
+          ? `Salvato. ${toReview === 1 ? 'Un’immagine aspetta' : `${toReview} immagini aspettano`} l’approvazione di un altro admin.`
+          : 'Salvato: le modifiche sono già nel gioco.',
+      );
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Errore durante il commit su GitHub.');
+      setStatusError(err instanceof Error ? err.message : 'Errore durante il salvataggio.');
     } finally {
       setSaving(false);
     }
   };
 
-  const updateTeam = (teamId: string, updater: (team: TeamConfig) => TeamConfig) => {
-    setWorkingTeams((prev) => prev.map((t) => (t.id === teamId ? updater(t) : t)));
+  const handleReview = async (image: PendingImage, approve: boolean) => {
+    if (!activeToken) return;
+    if (!approve && !window.confirm('Cancellare definitivamente questa immagine?')) return;
+    setReviewingId(image.id);
+    setStatusError(null);
+    try {
+      await reviewImage(activeToken, image.id, approve);
+      setPendingImages((prev) => prev.filter((i) => i.id !== image.id));
+      if (!approve) {
+        const without = (teams: TeamConfig[]) =>
+          teams.map((team) => mapTeamImages(team, (src) => (src === image.src ? null : src)));
+        setWorkingTeams(without);
+        setBaseSnapshot((prev) => JSON.stringify(without(JSON.parse(prev) as TeamConfig[])));
+      }
+      void refreshTeams();
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Errore durante l’approvazione.');
+    } finally {
+      setReviewingId(null);
+    }
   };
 
-  const queueDeleteIfCommitted = (publicPath: string | undefined) => {
-    if (!publicPath) return;
-    const repoPath = publicPathToRepoPath(publicPath);
-    if (!repoPath) return;
-    if (pendingUploads[repoPath]) {
-      setPendingUploads((prev) => {
-        const next = { ...prev };
-        delete next[repoPath];
-        return next;
-      });
-      return;
-    }
-    setPendingDeletes((prev) => (prev.includes(repoPath) ? prev : [...prev, repoPath]));
+  const updateTeam = (teamId: string, updater: (team: TeamConfig) => TeamConfig) => {
+    setWorkingTeams((prev) => prev.map((t) => (t.id === teamId ? updater(t) : t)));
   };
 
   const handleConfirmPhotoUpload = ({
@@ -629,27 +567,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     playerName: string;
   }) => {
     if (!uploadTarget) return;
-    const repoPath = buildCardPhotoRepoPath(
-      uploadTarget.teamId,
-      uploadTarget.cardId,
-      playerName || undefined,
-    );
-    const publicPath = repoPathToPublicPath(repoPath);
-
-    setPendingUploads((prev) => ({
-      ...prev,
-      [repoPath]: {
-        repoPath,
-        publicPath,
-        base64: image.base64,
-        dataUrl: image.dataUrl,
-        sizeBytes: image.sizeBytes,
-      },
-    }));
-
-    const newEntry: CardPhotoEntry = playerName
-      ? { src: publicPath, playerName }
-      : { src: publicPath };
+    const src = newStagedSrc();
+    setStaged((prev) => ({ ...prev, [src]: image }));
+    const newEntry: CardPhotoEntry = playerName ? { src, playerName } : { src };
 
     updateTeam(uploadTarget.teamId, (team) => {
       const existing = normalizeCardArtEntries(team.cardArt?.[uploadTarget.cardId]);
@@ -666,27 +586,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   };
 
   const handleApproveInboxSubmission = (payload: ApprovedSubmissionPayload) => {
-    const repoPath = buildCardPhotoRepoPath(
-      payload.teamId,
-      payload.cardId,
-      payload.playerName || undefined,
-    );
-    const publicPath = repoPathToPublicPath(repoPath);
-
-    setPendingUploads((prev) => ({
+    const { playerName, base64, dataUrl, sizeBytes, submissionId, edited } = payload;
+    const src = newStagedSrc();
+    setStaged((prev) => ({
       ...prev,
-      [repoPath]: {
-        repoPath,
-        publicPath,
-        base64: payload.base64,
-        dataUrl: payload.dataUrl,
-        sizeBytes: payload.sizeBytes,
-      },
+      [src]: { base64, dataUrl, sizeBytes, ...(edited ? {} : { submissionId }) },
     }));
-
-    const newEntry: CardPhotoEntry = payload.playerName
-      ? { src: publicPath, playerName: payload.playerName }
-      : { src: publicPath };
+    const newEntry: CardPhotoEntry = playerName ? { src, playerName } : { src };
 
     updateTeam(payload.teamId, (team) => {
       const existing = normalizeCardArtEntries(team.cardArt?.[payload.cardId]);
@@ -738,28 +644,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     try {
       const sourceUrl = resolvePreviewUrl(entry.src);
       const processed = await cartoonizeImageUrl(sourceUrl);
-      queueDeleteIfCommitted(entry.src);
-
-      const repoPath = buildCardPhotoRepoPath(teamId, cardId, entry.playerName || undefined);
-      const publicPath = repoPathToPublicPath(repoPath);
-
-      setPendingUploads((prev) => ({
-        ...prev,
-        [repoPath]: {
-          repoPath,
-          publicPath,
-          base64: processed.base64,
-          dataUrl: processed.dataUrl,
-          sizeBytes: processed.sizeBytes,
-        },
-      }));
+      const src = newStagedSrc();
+      setStaged((prev) => ({ ...prev, [src]: processed }));
 
       updateTeam(teamId, (team) => {
         const list = normalizeCardArtEntries(team.cardArt?.[cardId]).map((e) => ({ ...e }));
         if (!list[index]) return team;
         list[index] = {
           ...list[index],
-          src: publicPath,
+          src,
         };
         return {
           ...team,
@@ -785,8 +678,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     const target = list[index];
     if (!target) return;
 
-    queueDeleteIfCommitted(target.src);
-
     updateTeam(teamId, (t) => {
       const remaining = normalizeCardArtEntries(t.cardArt?.[cardId]).filter(
         (_, i) => i !== index,
@@ -801,19 +692,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const handleCreateTeam = (team: TeamConfig, logoImage?: ProcessedImage) => {
     let created = team;
     if (logoImage) {
-      const repoPath = buildTeamLogoRepoPath(team.id);
-      const publicPath = repoPathToPublicPath(repoPath);
-      setPendingUploads((prev) => ({
-        ...prev,
-        [repoPath]: {
-          repoPath,
-          publicPath,
-          base64: logoImage.base64,
-          dataUrl: logoImage.dataUrl,
-          sizeBytes: logoImage.sizeBytes,
-        },
-      }));
-      created = { ...team, logo: publicPath };
+      const src = newStagedSrc();
+      setStaged((prev) => ({ ...prev, [src]: logoImage }));
+      created = { ...team, logo: src };
     }
 
     setWorkingTeams((prev) => {
@@ -838,23 +719,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     setStatusError(null);
     try {
       const processed = await processTeamLogo(file);
-      const currentTeam = workingTeams.find((t) => t.id === teamId);
-      if (currentTeam?.logo) {
-        queueDeleteIfCommitted(currentTeam.logo);
-      }
-      const repoPath = buildTeamLogoRepoPath(teamId);
-      const publicPath = repoPathToPublicPath(repoPath);
-      setPendingUploads((prev) => ({
-        ...prev,
-        [repoPath]: {
-          repoPath,
-          publicPath,
-          base64: processed.base64,
-          dataUrl: processed.dataUrl,
-          sizeBytes: processed.sizeBytes,
-        },
-      }));
-      updateTeam(teamId, (t) => ({ ...t, logo: publicPath }));
+      const src = newStagedSrc();
+      setStaged((prev) => ({ ...prev, [src]: processed }));
+      updateTeam(teamId, (t) => ({ ...t, logo: src }));
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Errore caricamento logo.');
     } finally {
@@ -863,10 +730,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   };
 
   const handleRemoveTeamLogo = (teamId: string) => {
-    const currentTeam = workingTeams.find((t) => t.id === teamId);
-    if (currentTeam?.logo) {
-      queueDeleteIfCommitted(currentTeam.logo);
-    }
     updateTeam(teamId, (t) => {
       const next = { ...t };
       delete next.logo;
@@ -877,15 +740,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const handleDeleteTeam = (teamId: string) => {
     const team = workingTeams.find((t) => t.id === teamId);
     if (!team || team.isMixTeam || normalTeamCount <= 2) return;
-
-    if (team.logo) queueDeleteIfCommitted(team.logo);
-    if (team.cardArt) {
-      for (const spec of Object.values(team.cardArt)) {
-        for (const entry of normalizeCardArtEntries(spec)) {
-          queueDeleteIfCommitted(entry.src);
-        }
-      }
-    }
 
     const next = workingTeams
       .filter((t) => t.id !== teamId)
@@ -953,7 +807,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   }, [deckFilter, photoFilter, searchQuery, selectedTeam]);
 
   // ── Login View ─────────────────────────────────────────────────────────────
-  if (!session || !activeToken) {
+  if (!identity || !activeToken) {
     const passwordReady = authStatus?.passwordAuthConfigured === true;
     const totpAlreadyEnabled = authStatus?.totpEnabled === true;
     const googleReady =
@@ -976,11 +830,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
           <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
-                {passwordReady ? (
-                  <Lock className="h-6 w-6" />
-                ) : (
-                  <KeyRound className="h-6 w-6" />
-                )}
+                <Lock className="h-6 w-6" />
               </div>
               <div>
                 <h1 className="text-xl font-black text-white">Admin Squadre & Foto</h1>
@@ -991,7 +841,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                       ? 'Accesso rapido con Google per gli admin autorizzati'
                       : passwordReady
                         ? 'Accesso protetto con Password + 2FA Authenticator'
-                        : `${GITHUB_OWNER}/${GITHUB_REPO} · GitHub API (+ 2FA account)`}
+                        : 'Solo per gli admin'}
                 </p>
               </div>
             </div>
@@ -1197,164 +1047,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                 </p>
               </form>
 
-              {/* Fallback discreto con token GitHub */}
-              <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950/60">
-                <button
-                  type="button"
-                  onClick={() => setShowPatFallback((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-slate-400 hover:text-slate-200"
-                >
-                  <span>Accesso alternativo con token GitHub</span>
-                  {showPatFallback ? (
-                    <ChevronUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" />
-                  )}
-                </button>
-                {showPatFallback && (
-                  <form
-                    className="space-y-3 border-t border-slate-800 p-4"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void performPatLogin(tokenInput, true);
-                    }}
-                  >
-                    <input
-                      type="password"
-                      value={tokenInput}
-                      onChange={(e) => setTokenInput(e.target.value)}
-                      placeholder="github_pat_..."
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm font-mono text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={authLoading || !tokenInput.trim()}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
-                    >
-                      Accedi con Token GitHub
-                    </button>
-                  </form>
-                )}
-              </div>
             </>
           ) : (
-            <>
-              {authStatus !== null && (
-                <div className="mt-4 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
-                  <strong>Password + 2FA pronto da attivare:</strong> imposta i segreti{' '}
-                  <code>GITHUB_TOKEN</code> e <code>ADMIN_PASSWORD</code> sul Worker e rifai il deploy. Nel frattempo puoi accedere normalmente con il token GitHub qui sotto.
-                </div>
-              )}
-
-              <form
-                className="mt-5 space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void performPatLogin(tokenInput, true);
-                }}
-              >
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold tracking-wider text-slate-300 uppercase">
-                    GitHub Fine-Grained Personal Access Token
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showToken ? 'text' : 'password'}
-                      value={tokenInput}
-                      onChange={(e) => setTokenInput(e.target.value)}
-                      placeholder="github_pat_..."
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-3.5 pr-11 text-sm font-mono text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowToken((v) => !v)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-white"
-                      aria-label="Mostra o nascondi token"
-                    >
-                      {showToken ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                  <p className="mt-1.5 text-[11px] text-slate-400">
-                    Il token resta solo in memoria temporanea di questa scheda (<code>sessionStorage</code>) e viene eliminato quando chiudi la scheda o premi &ldquo;Esci&rdquo;.
-                  </p>
-                </div>
-
-                {authError && (
-                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
-                    {authError}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={authLoading || !tokenInput.trim()}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:opacity-40"
-                >
-                  {authLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Verifica permessi su GitHub...
-                    </>
-                  ) : (
-                    'Accedi con GitHub'
-                  )}
-                </button>
-              </form>
-
-              {/* Guide */}
-              <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950/60">
-                <button
-                  type="button"
-                  onClick={() => setGuideOpen((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-extrabold text-slate-200"
-                >
-                  <span>Come creare un token sicuro (solo questa repo)?</span>
-                  {guideOpen ? (
-                    <ChevronUp className="h-4 w-4 text-slate-400" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-slate-400" />
-                  )}
-                </button>
-                {guideOpen && (
-                  <ol className="list-decimal space-y-2 border-t border-slate-800 px-8 py-3.5 text-xs leading-relaxed text-slate-300">
-                    <li>
-                      Assicurati di avere la <strong>2FA attiva</strong> sul tuo account GitHub.
-                    </li>
-                    <li>
-                      Apri{' '}
-                      <a
-                        href="https://github.com/settings/personal-access-tokens/new"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-bold text-amber-300 underline"
-                      >
-                        GitHub Fine-Grained Tokens
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                      .
-                    </li>
-                    <li>
-                      Dai un nome (es. <code>Pocket Ultimate Admin</code>) e scegli una scadenza (es. 90 giorni).
-                    </li>
-                    <li>
-                      In <strong>Repository access</strong> seleziona <strong>Only select repositories</strong> → <code>{GITHUB_OWNER}/{GITHUB_REPO}</code>.
-                    </li>
-                    <li>
-                      In <strong>Repository permissions → Contents</strong> imposta <strong>Read and write</strong> (non servono altri permessi).
-                    </li>
-                    <li>Genera il token e incollalo qui sopra.</li>
-                  </ol>
-                )}
-              </div>
-            </>
+            <p className="mt-5 rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-3 text-xs text-slate-300">
+              {authError ??
+                (authStatus === null
+                  ? 'Caricamento…'
+                  : googleReady
+                    ? 'Accedi con l’account Google autorizzato.'
+                    : 'Il servizio di accesso non risponde. Riprova tra poco.')}
+            </p>
           )}
         </div>
       </div>
@@ -1367,29 +1069,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 shadow-xl">
         <div className="flex items-center gap-3">
-          <img
-            src={session.avatarUrl}
-            alt={session.login}
-            className="h-10 w-10 rounded-full border border-amber-400/50"
-          />
           <div>
             <h1 className="text-base font-black text-white sm:text-lg">
               Pannello Admin · Squadre & Foto
             </h1>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span>@{session.login}</span>
-              <span>·</span>
-              <span>
-                {GITHUB_OWNER}/{GITHUB_REPO}
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                <ShieldCheck className="h-3 w-3" />
+                {sessionProvider === 'google' && sessionEmail
+                  ? `Google · ${sessionEmail}`
+                  : 'Password + 2FA'}
               </span>
-              {authMode === 'session' && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
-                  <ShieldCheck className="h-3 w-3" />
-                  {sessionProvider === 'google' && sessionEmail
-                    ? `Google · ${sessionEmail}`
-                    : '2FA · 30g'}
-                </span>
-              )}
             </div>
           </div>
         </div>
@@ -1418,10 +1108,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
               }`}
             >
               <Inbox className="h-3.5 w-3.5" />
-              Foto inviate
-              {inboxPendingCount > 0 && (
+              Da approvare
+              {inboxPendingCount + pendingImages.length > 0 && (
                 <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] leading-none font-black text-white">
-                  {inboxPendingCount}
+                  {inboxPendingCount + pendingImages.length}
                 </span>
               )}
             </button>
@@ -1439,52 +1129,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             </button>
           </div>
 
-          {/* Branch Selector */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5">
-            <GitBranch className="h-3.5 w-3.5 text-amber-300" />
-            <select
-              value={branch}
-              onChange={(e) => handleBranchChange(e.target.value)}
-              className="bg-transparent text-xs font-extrabold text-white focus:outline-none"
-            >
-              {session.branches.map((b) => (
-                <option key={b} value={b} className="bg-slate-900 text-white">
-                  {b}
-                </option>
-              ))}
-            </select>
-            <span
-              className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${
-                branch === 'main'
-                  ? 'bg-emerald-500/20 text-emerald-300'
-                  : 'bg-cyan-500/20 text-cyan-200'
-              }`}
-            >
-              {branch === 'main' ? 'Live' : 'Dev'}
-            </span>
-          </div>
-
           <button
             type="button"
-            onClick={() => activeToken && void loadBranch(activeToken, branch)}
-            disabled={loadingManifest || saving}
+            onClick={() => {
+              if (isDirty && !window.confirm('Ci sono modifiche non salvate. Vuoi scartarle e ricaricare?')) return;
+              setSavedNote(null);
+              void loadTeams(activeToken);
+            }}
+            disabled={loadingTeams || saving}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
-            title="Ricarica manifest dal branch"
+            title="Ricarica le squadre salvate"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingManifest ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingTeams ? 'animate-spin' : ''}`} />
             Ricarica
           </button>
 
-          {authMode === 'session' && (
-            <button
-              type="button"
-              onClick={() => void handleLogoutAllDevices()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-slate-700"
-              title="Revoca la sessione su tutti i dispositivi"
-            >
-              Disconnetti tutti
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => void handleLogoutAllDevices()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-slate-700"
+            title="Revoca la sessione su tutti i dispositivi"
+          >
+            Disconnetti tutti
+          </button>
 
           <button
             type="button"
@@ -1500,7 +1167,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             onClick={() => {
               if (
                 isDirty &&
-                manifestExists &&
                 !window.confirm('Ci sono modifiche non salvate. Vuoi tornare al gioco?')
               ) {
                 return;
@@ -1516,66 +1182,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       </header>
 
       {/* Alerts */}
-      {!manifestExists && (
-        <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-4 py-2.5 text-xs font-semibold text-cyan-200">
-          Sul branch <code>{branch}</code> non esiste ancora <code>public/teams/manifest.json</code>: al primo salvataggio verrà creato automaticamente con le squadre attuali.
-        </div>
-      )}
-
       {statusError && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-200">
           {statusError}
         </div>
       )}
 
-      {lastCommit && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs text-emerald-100">
-          <div className="flex items-center gap-2 font-bold">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-            <span>
-              Commit pubblicato su <code>{lastCommit.branch}</code> ({lastCommit.sha.slice(0, 7)})!
-              {lastCommit.branch === (session?.defaultBranch || 'main')
-                ? ' Le modifiche sono già visibili subito in questa sessione di gioco (e GitHub Pages si aggiornerà in ~40 secondi).'
-                : ` Salvato sul branch di sviluppo ${lastCommit.branch}: per pubblicare sul sito live seleziona "${session?.defaultBranch || 'main'}".`}
-            </span>
-          </div>
-          <a
-            href={lastCommit.url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg bg-emerald-400/20 px-2.5 py-1 font-extrabold text-emerald-200 hover:bg-emerald-400/30"
-          >
-            Vedi commit
-            <ExternalLink className="h-3 w-3" />
-          </a>
+      {savedNote && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs font-bold text-emerald-100">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          {savedNote}
         </div>
       )}
 
       {/* Sticky Save Bar */}
       {isDirty && (
         <div className="sticky bottom-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-400 bg-slate-900/95 px-4 py-3 shadow-2xl shadow-amber-500/20 backdrop-blur">
-          <div className="space-y-0.5 text-xs">
-            <div className="font-black text-amber-300">
-              Modifiche non ancora salvate! Premi &ldquo;Salva su GitHub&rdquo; per renderle visibili nel gioco
-            </div>
-            <div className="font-semibold text-slate-300">
-              {uploadsList.length} foto/loghi nuovi · {pendingDeletes.length} eliminazioni
-              {manifestChanged || !manifestExists ? ' · manifest.json aggiornato' : ''}
-            </div>
-            {branch !== (session?.defaultBranch || 'main') && (
-              <div className="font-bold text-amber-200">
-                Attenzione: stai salvando sul branch <code>{branch}</code> (non aggiorna il sito live: seleziona <code>{session?.defaultBranch || 'main'}</code> per pubblicare).
-              </div>
-            )}
-          </div>
+          <div className="text-xs font-black text-amber-300">Modifiche non ancora salvate</div>
           <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-none">
-            <input
-              type="text"
-              value={commitMessage}
-              onChange={(e) => setCommitMessage(e.target.value)}
-              placeholder={autoCommitMessage}
-              className="w-full min-w-[200px] rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none sm:w-64"
-            />
             <button
               type="button"
               onClick={handleDiscardChanges}
@@ -1586,19 +1210,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             </button>
             <button
               type="button"
-              onClick={() => void handleSaveCommit()}
+              onClick={() => void handleSave()}
               disabled={saving}
               className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 shadow hover:bg-amber-300 disabled:opacity-50"
             >
               {saving ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Commit in corso...
+                  Salvataggio...
                 </>
               ) : (
                 <>
                   <Save className="h-3.5 w-3.5" />
-                  Salva su GitHub (1 commit)
+                  Salva
                 </>
               )}
             </button>
@@ -1610,6 +1234,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       {adminSection === 'admins' ? (
         <AllowedAdminsPanel token={activeToken} currentEmail={sessionEmail} />
       ) : adminSection === 'inbox' ? (
+        <div className="space-y-4">
+        <PendingImagesPanel
+          pending={pendingImages}
+          teams={workingTeams}
+          previews={pendingPreviews}
+          identity={identity}
+          busyId={reviewingId}
+          onReview={(image, approve) => void handleReview(image, approve)}
+          onZoom={(payload) => setLightbox(payload)}
+        />
         <InboxPanel
           githubToken={activeToken}
           teams={workingTeams}
@@ -1622,10 +1256,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
           onZoom={(payload) => setLightbox(payload)}
           onCountChange={setInboxPendingCount}
         />
-      ) : loadingManifest ? (
+        </div>
+      ) : loadingTeams ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 py-16 text-sm text-slate-300">
           <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
-          Caricamento squadre da <code>{branch}</code>...
+          Caricamento squadre...
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[270px_1fr]">
@@ -2038,9 +1673,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                               ) : (
                                 <div className="space-y-2">
                                   {entries.map((entry, idx) => {
-                                    const staged = Object.values(pendingUploads).find(
-                                      (u) => u.publicPath === entry.src,
-                                    );
+                                    const fresh = staged[entry.src];
+                                    const waiting = pendingSrcs.has(entry.src);
                                     const previewSrc = resolvePreviewUrl(entry.src);
                                     return (
                                       <div
@@ -2052,9 +1686,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                           onClick={() =>
                                             setLightbox({
                                               src: previewSrc,
-                                              fallbackSrc: staged ? undefined : entry.src,
+                                              fallbackSrc: fresh ? undefined : entry.src,
                                               title: getCardName(card.id),
-                                              subtitle: `${selectedTeam.name}${staged ? ' · Da salvare su GitHub' : ''}`,
+                                              subtitle: `${selectedTeam.name}${fresh ? ' · Da salvare' : waiting ? ' · Da approvare' : ''}`,
                                               playerName: entry.playerName,
                                             })
                                           }
@@ -2065,7 +1699,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                             src={previewSrc}
                                             alt={entry.playerName ?? getCardName(card.id)}
                                             onError={(e) => {
-                                              if (!staged && e.currentTarget.src !== entry.src) {
+                                              if (!fresh && e.currentTarget.src !== entry.src) {
                                                 e.currentTarget.src = entry.src;
                                               }
                                             }}
@@ -2074,9 +1708,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                           <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
                                             <ZoomIn className="h-5 w-5 text-white drop-shadow" />
                                           </span>
-                                          {staged && (
-                                            <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 py-0.5 text-[8px] font-black text-slate-950 uppercase">
-                                              Nuova
+                                          {(fresh || waiting) && (
+                                            <span className={`absolute left-1 top-1 rounded px-1 py-0.5 text-[8px] font-black text-slate-950 uppercase ${fresh ? 'bg-emerald-500' : 'bg-amber-400'}`}>
+                                              {fresh ? 'Nuova' : 'Da approvare'}
                                             </span>
                                           )}
                                         </button>
@@ -2097,9 +1731,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                             className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-bold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                                           />
                                           <div className="truncate text-[10px] text-slate-500">
-                                            {staged
-                                              ? `Staged · ${formatBytes(staged.sizeBytes)}`
-                                              : entry.src.split('/').pop()}
+                                            {fresh
+                                              ? `Da salvare · ${formatBytes(fresh.sizeBytes)}`
+                                              : waiting
+                                                ? 'Non ancora visibile nel gioco'
+                                                : 'Nel gioco'}
                                           </div>
                                         </div>
 
@@ -2156,11 +1792,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                 <div className="space-y-5">
                   {/* Logo editor */}
                   {(() => {
-                    const stagedLogo = selectedTeam.logo
-                      ? Object.values(pendingUploads).find(
-                          (u) => u.publicPath === selectedTeam.logo,
-                        )
-                      : undefined;
+                    const stagedLogo = selectedTeam.logo ? staged[selectedTeam.logo] : undefined;
+                    const waitingLogo = pendingSrcs.has(selectedTeam.logo ?? '');
                     return (
                   <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                     {selectedTeam.logo ? (
@@ -2172,7 +1805,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                             fallbackSrc: stagedLogo ? undefined : selectedTeam.logo,
                             title: `Logo ${selectedTeam.name}`,
                             subtitle: stagedLogo
-                              ? 'Nuovo logo · Da salvare su GitHub'
+                              ? 'Nuovo logo · Da salvare'
                               : selectedTeam.association,
                             isLogo: true,
                           })
@@ -2207,9 +1840,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-extrabold text-white">Logo Squadra</span>
-                        {stagedLogo && (
+                        {(stagedLogo || waitingLogo) && (
                           <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-300 ring-1 ring-amber-400/40">
-                            Da salvare su GitHub
+                            {stagedLogo ? 'Da salvare' : 'Da approvare da un altro admin'}
                           </span>
                         )}
                       </div>
@@ -2376,7 +2009,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                       <p className="mt-1 text-xs text-slate-300">
                         {normalTeamCount <= 2
                           ? 'Non è possibile eliminare questa squadra: devono restare almeno 2 squadre normali nel gioco.'
-                          : 'Elimina la squadra dal manifest e rimuove tutte le foto/logo committati nel prossimo salvataggio.'}
+                          : 'Al prossimo salvataggio la squadra sparisce dal gioco e le sue foto vengono cancellate.'}
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {deleteConfirmId === selectedTeam.id ? (

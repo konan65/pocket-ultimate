@@ -34,7 +34,7 @@ export const Footer: React.FC = () => {
           <a
             href="#/admin"
             className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-slate-500 transition hover:bg-slate-900 hover:text-amber-300"
-            title="Gestione squadre e foto (solo amministratori GitHub)"
+            title="Gestione squadre e foto (solo amministratori)"
           >
             <Lock className="h-3 w-3" />
             Admin
@@ -71,7 +71,7 @@ export const LegalCard: React.FC = () => (
     <a
       href="#/admin"
       className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-pu-bg px-3 text-xs font-extrabold text-pu-mut transition hover:text-pu-pur"
-      title="Gestione squadre e foto (solo amministratori GitHub)"
+      title="Gestione squadre e foto (solo amministratori)"
     >
       <Lock className="h-3.5 w-3.5" />
       Admin

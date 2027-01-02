@@ -6,7 +6,10 @@ compatibility_date = "2026-01-01"
 binding = "INBOX_BUCKET"
 bucket_name = "pocket-ultimate-inbox"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "pocket-ultimate"
+database_id = "4b1e3d73-717e-4dc4-bd5a-5df19296ae7c"
+
 [vars]
-GITHUB_OWNER = "konan65"
-GITHUB_REPO = "pocket-ultimate"
 ALLOWED_ORIGINS = "https://konan65.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"

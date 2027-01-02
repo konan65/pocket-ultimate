@@ -123,7 +123,7 @@ export const AllowedAdminsPanel: React.FC<AllowedAdminsPanelProps> = ({
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs leading-relaxed text-emerald-100">
           Ogni email Google/Gmail presente qui sotto può entrare su <code>#/admin</code>{' '}
           con un clic su <strong>&ldquo;Accedi con Google&rdquo;</strong> — senza password,
-          app Authenticator né token GitHub. L’accesso con <strong>Password + 2FA</strong>{' '}
+          app Authenticator. L’accesso con <strong>Password + 2FA</strong>{' '}
           resta comunque sempre attivo come backup.
         </div>
       ) : (

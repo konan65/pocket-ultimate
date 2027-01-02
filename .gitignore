@@ -28,3 +28,7 @@ Thumbs.db
 
 # Prototipo: file generati dal build
 prototipo/sorgente/.gen/
+
+# Cloudflare Worker in locale
+.wrangler/
+.dev.vars

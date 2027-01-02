@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Loader2, PlusCircle, Upload, X } from 'lucide-react';
-import { slugifyId } from '../../admin/githubApi';
+import { slugifyId } from '../../admin/slug';
 import { formatBytes, processTeamLogo, type ProcessedImage } from '../../admin/imageProcessor';
 import { deriveTeamColors, type TeamColors, type TeamConfig, type TeamDivision } from '../../teams';
 import { TeamColorFields } from './TeamColorFields';
@@ -118,7 +118,7 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
             <div>
               <h2 className="text-base font-black text-white">Nuova Squadra</h2>
               <p className="text-xs text-slate-400">
-                Verrà aggiunta al manifest e (opzionalmente) al pool LSDF Mix.
+                Comparirà nel gioco dopo il salvataggio; il logo dopo l’approvazione di un altro admin.
               </p>
             </div>
           </div>
@@ -212,7 +212,7 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-300">
-                ID / Cartella repo *
+                ID *
               </label>
               <input
                 type="text"

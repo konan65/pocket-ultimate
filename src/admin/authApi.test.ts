@@ -11,10 +11,8 @@ import {
   generateTotpCode,
   verifyTotpCode,
 } from '../../worker/src/totp';
-import { TEAMS } from '../teams';
 import {
   addAllowedAdminEmail,
-  commitProxyAdminChanges,
   completeAdmin2FASetup,
   fetchAllowedAdminEmails,
   fetchAuthStatus,
@@ -75,7 +73,7 @@ describe('TOTP RFC 6238 helper', () => {
 });
 
 describe('authApi client', () => {
-  it('fetches auth status and handles login/setup/commit proxy calls', async () => {
+  it('fetches auth status and handles login and setup calls', async () => {
     const calls: Array<{ url: string; method: string; auth?: string }> = [];
 
     vi.stubGlobal(
@@ -135,12 +133,6 @@ describe('authApi client', () => {
             expiresAt: '2027-01-30T12:00:00.000Z',
           });
         }
-        if (url.endsWith('/admin/github/commit')) {
-          return mockJsonResponse({
-            commitSha: 'deadbeef',
-            commitUrl: 'https://github.com/konan65/pocket-ultimate/commit/deadbeef',
-          });
-        }
         throw new Error(`Unexpected call: ${method} ${url}`);
       }),
     );
@@ -183,19 +175,6 @@ describe('authApi client', () => {
     );
     expect(setup.sessionToken).toBe('sess2.sig');
 
-    const commit = await commitProxyAdminChanges({
-      sessionToken: 'sess.sig',
-      branch: 'main',
-      message: 'test',
-      teams: TEAMS,
-      uploads: [],
-      deleteRepoPaths: [],
-      baseUrl: 'https://w.example',
-    });
-    expect(commit.commitSha).toBe('deadbeef');
-    expect(calls.find((c) => c.url.endsWith('/admin/github/commit'))?.auth).toBe(
-      'Bearer sess.sig',
-    );
     expect(calls.find((c) => c.url.endsWith('/admin/allowed-emails') && c.method === 'GET')?.auth).toBe(
       'Bearer gsess.sig',
     );

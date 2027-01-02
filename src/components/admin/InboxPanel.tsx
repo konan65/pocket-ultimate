@@ -36,6 +36,8 @@ export interface ApprovedSubmissionPayload {
   dataUrl: string;
   base64: string;
   sizeBytes: number;
+  /** Ritoccata qui con il filtro: non è più la foto inviata */
+  edited: boolean;
 }
 
 interface InboxPanelProps {
@@ -54,6 +56,7 @@ interface InboxPanelProps {
 }
 
 interface LoadedImage {
+  edited?: boolean;
   dataUrl: string;
   base64: string;
   sizeBytes: number;
@@ -306,6 +309,7 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
       setImages((prev) => ({
         ...prev,
         [id]: {
+          edited: true,
           dataUrl: processed.dataUrl,
           base64: processed.base64,
           sizeBytes: processed.sizeBytes,
@@ -391,7 +395,7 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
           <span>
             {approvedIds.length}{' '}
             {approvedIds.length === 1 ? 'foto approvata' : 'foto approvate'} in attesa del salvataggio: premi{' '}
-            <strong>&ldquo;Salva su GitHub (1 commit)&rdquo;</strong> in basso per pubblicarle e pulire la coda.
+            <strong>&ldquo;Salva&rdquo;</strong> in basso per pubblicarle e pulire la coda.
           </span>
         </div>
       )}
@@ -550,6 +554,12 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                 />
 
+                {img?.edited && (
+                  <p className="text-[11px] font-semibold text-amber-200">
+                    Ritoccata da te: dopo il salvataggio dovrà approvarla un altro admin.
+                  </p>
+                )}
+
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -564,6 +574,7 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
                         dataUrl: img.dataUrl,
                         base64: img.base64,
                         sizeBytes: img.sizeBytes,
+                        edited: img.edited === true,
                       });
                     }}
                     className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 text-xs font-black text-slate-950 hover:bg-emerald-400 disabled:opacity-40"

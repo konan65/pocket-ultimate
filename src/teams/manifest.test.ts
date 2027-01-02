@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import rawManifest from '../../public/teams/manifest.json';
 import {
+  buildManifestObject,
+  mapTeamImages,
   normalizeCardArtEntries,
   parseTeamsManifest,
-  resolveTeamsAtCommit,
-  serializeTeamsManifest,
 } from './manifest';
 
 describe('teams manifest parser & serializer', () => {
@@ -85,9 +85,7 @@ describe('teams manifest parser & serializer', () => {
       ],
     };
 
-    const serialized = serializeTeamsManifest(parsed);
-    expect(serialized.endsWith('\n')).toBe(true);
-    const reparsed = parseTeamsManifest(JSON.parse(serialized))!;
+    const reparsed = parseTeamsManifest(JSON.parse(JSON.stringify(buildManifestObject(parsed))))!;
     expect(normalizeCardArtEntries(reparsed[0].cardArt?.backhand_d)).toEqual([
       {
         src: './teams/cotarica-grandes/cards/backhand_d-fanto-1.jpg',
@@ -96,30 +94,13 @@ describe('teams manifest parser & serializer', () => {
     ]);
   });
 
-  it('rewrites ./teams/... paths to immutable raw commit URLs and leaves external/default URLs untouched', () => {
-    const parsed = parseTeamsManifest(rawManifest)!;
-    parsed[0].logo = './teams/cotarica-grandes/logo-1.png';
-    parsed[0].cardArt = {
-      huck: [
-        { src: './teams/cotarica-grandes/cards/huck-1.jpg', playerName: 'Giò' },
-        { src: 'https://cdn.example.com/ext.jpg' },
-        { src: './cards/default/huck.jpg' },
-      ],
-    };
-
-    const resolved = resolveTeamsAtCommit(parsed, 'konan65', 'pocket-ultimate', 'abc1234');
-    expect(resolved[0].logo).toBe(
-      'https://raw.githubusercontent.com/konan65/pocket-ultimate/abc1234/public/teams/cotarica-grandes/logo-1.png',
-    );
-    expect(normalizeCardArtEntries(resolved[0].cardArt?.huck)).toEqual([
-      {
-        src: 'https://raw.githubusercontent.com/konan65/pocket-ultimate/abc1234/public/teams/cotarica-grandes/cards/huck-1.jpg',
-        playerName: 'Giò',
-      },
-      { src: 'https://cdn.example.com/ext.jpg' },
-      { src: './cards/default/huck.jpg' },
-    ]);
-    // Original not mutated
-    expect(parsed[0].logo).toBe('./teams/cotarica-grandes/logo-1.png');
+  it('changes or removes every image of a team without touching the original', () => {
+    const team = parseTeamsManifest(rawManifest)![0];
+    team.logo = 'a';
+    team.cardArt = { huck: [{ src: 'b', playerName: 'Giò' }, { src: 'no' }], blade: [{ src: 'no' }] };
+    const changed = mapTeamImages(team, (src) => (src === 'no' ? null : `x/${src}`));
+    expect(changed.logo).toBe('x/a');
+    expect(changed.cardArt).toEqual({ huck: [{ src: 'x/b', playerName: 'Giò' }] });
+    expect(team.logo).toBe('a');
   });
 });

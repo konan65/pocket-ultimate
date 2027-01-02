@@ -5,13 +5,21 @@ import {
   generateBase32Secret,
   verifyTotpCode,
 } from './totp';
+import {
+  StoreError,
+  approveSubmission,
+  getAdminTeams,
+  getPublicTeams,
+  readImage,
+  reviewImage,
+  saveTeams,
+  uploadImage,
+} from './teamStore';
 
 export interface Env {
   INBOX_BUCKET: R2Bucket;
-  GITHUB_OWNER: string;
-  GITHUB_REPO: string;
+  DB: D1Database;
   ALLOWED_ORIGINS: string;
-  GITHUB_TOKEN?: string;
   ADMIN_PASSWORD?: string;
   GOOGLE_CLIENT_ID?: string;
 }
@@ -55,9 +63,8 @@ interface SubmissionMetadata {
   createdAt: string;
 }
 
-type AdminAuthResult =
-  | { ok: true; mode: 'session' | 'pat'; githubToken: string }
-  | { ok: false };
+/** `identity`: email Google, oppure `password` per chi usa la password condivisa */
+type AdminAuthResult = { ok: true; identity: string } | { ok: false };
 
 const CONFIG_KEY = '_meta/config.json';
 const AUTH_STATE_KEY = '_meta/auth.json';
@@ -66,17 +73,10 @@ const SUBMISSIONS_PREFIX = 'submissions/';
 const MAX_PENDING_SUBMISSIONS = 200;
 const MAX_ALLOWED_EMAILS = 50;
 const MAX_IMAGE_BYTES = 500 * 1024;
-const TOKEN_CACHE_TTL_MS = 60_000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 giorni
 const SETUP_2FA_TTL_MS = 10 * 60 * 1000; // 10 minuti
 const RATELIMIT_MAX_FAILS = 5;
 const RATELIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minuti
-const GITHUB_API_BASE = 'https://api.github.com';
-const GITHUB_API_VERSION = '2022-11-28';
-const MANIFEST_REPO_PATH = 'public/teams/manifest.json';
-const ALLOWED_TEAM_PREFIX = 'public/teams/';
-
-const tokenCache = new Map<string, { allowed: boolean; expiresAt: number }>();
 
 function getCorsHeaders(request: Request, env: Env): Record<string, string> {
   const origin = request.headers.get('Origin') ?? '';
@@ -87,7 +87,7 @@ function getCorsHeaders(request: Request, env: Env): Record<string, string> {
   const allowOrigin = origin && allowed.includes(origin) ? origin : allowed[0] ?? '*';
   return {
     'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Invite-Key',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -105,6 +105,21 @@ function jsonResponse(
       ...cors,
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function imageResponse(
+  image: { body: ReadableStream; mime: string },
+  cacheControl: string,
+  cors: Record<string, string>,
+): Response {
+  return new Response(image.body, {
+    headers: {
+      ...cors,
+      'Content-Type': image.mime,
+      'Cache-Control': cacheControl,
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 }
@@ -371,44 +386,6 @@ async function verifyPassword(provided: string, expected: string): Promise<boole
   return constantTimeEqualStr(hashA, hashB);
 }
 
-async function verifyGitHubPatPush(token: string, env: Env): Promise<boolean> {
-  const cacheKey = await sha256Hex(token);
-  const now = Date.now();
-  const cached = tokenCache.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return cached.allowed;
-  }
-
-  let allowed = false;
-  try {
-    const ghRes = await fetch(
-      `${GITHUB_API_BASE}/repos/${encodeURIComponent(env.GITHUB_OWNER)}/${encodeURIComponent(env.GITHUB_REPO)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': GITHUB_API_VERSION,
-          'User-Agent': 'pocket-ultimate-inbox-worker',
-        },
-      },
-    );
-    if (ghRes.ok) {
-      const repo = (await ghRes.json()) as { permissions?: { push?: boolean } };
-      allowed = repo.permissions?.push === true;
-    }
-  } catch {
-    allowed = false;
-  }
-
-  tokenCache.set(cacheKey, { allowed, expiresAt: now + TOKEN_CACHE_TTL_MS });
-  if (tokenCache.size > 100) {
-    for (const [k, v] of tokenCache.entries()) {
-      if (v.expiresAt <= now) tokenCache.delete(k);
-    }
-  }
-  return allowed;
-}
-
 async function requireAdmin(request: Request, env: Env): Promise<AdminAuthResult> {
   const authHeader = request.headers.get('Authorization') ?? '';
   const match = /^Bearer\s+(.+)$/i.exec(authHeader);
@@ -416,73 +393,17 @@ async function requireAdmin(request: Request, env: Env): Promise<AdminAuthResult
   const token = match[1].trim();
   if (!token) return { ok: false };
 
-  // 1. Prova prima come session token firmato (Password + 2FA o Google Sign-In)
-  if (token.includes('.') && env.GITHUB_TOKEN) {
-    const state = await getOrCreateAuthState(env.INBOX_BUCKET);
-    const payload = await verifySignedToken(
-      state.sessionSecret,
-      token,
-      'admin_session',
-      state.sessionVersion,
-    );
-    if (payload) {
-      if (payload.authProvider === 'google') {
-        const sessionEmail = payload.email?.toLowerCase() ?? '';
-        if (!sessionEmail || !state.allowedEmails.includes(sessionEmail)) {
-          return { ok: false };
-        }
-      }
-      return { ok: true, mode: 'session', githubToken: env.GITHUB_TOKEN };
-    }
-  }
-
-  // 2. Fallback: verifica come GitHub PAT con permesso push sulla repo
-  const patAllowed = await verifyGitHubPatPush(token, env);
-  if (patAllowed) {
-    return { ok: true, mode: 'pat', githubToken: token };
-  }
-
-  return { ok: false };
-}
-
-function encodeBranchRef(branch: string): string {
-  return branch
-    .split('/')
-    .map((part) => encodeURIComponent(part))
-    .join('/');
-}
-
-async function ghJson<T>(
-  path: string,
-  githubToken: string,
-  init?: RequestInit,
-): Promise<{ ok: true; data: T } | { ok: false; status: number; message: string }> {
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${githubToken}`,
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': GITHUB_API_VERSION,
-    'User-Agent': 'pocket-ultimate-inbox-worker',
-  };
-  if (init?.body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-  const res = await fetch(`${GITHUB_API_BASE}${path}`, {
-    ...init,
-    headers,
-  });
-  if (!res.ok) {
-    let message = `Errore GitHub (${res.status}).`;
-    try {
-      const errBody = (await res.json()) as { message?: string };
-      if (typeof errBody?.message === 'string' && errBody.message.trim()) {
-        message = errBody.message;
-      }
-    } catch {
-      // ignore
-    }
-    return { ok: false, status: res.status, message };
-  }
-  return { ok: true, data: (await res.json()) as T };
+  const state = await getOrCreateAuthState(env.INBOX_BUCKET);
+  const payload = await verifySignedToken(
+    state.sessionSecret,
+    token,
+    'admin_session',
+    state.sessionVersion,
+  );
+  if (!payload) return { ok: false };
+  if (payload.authProvider !== 'google') return { ok: true, identity: 'password' };
+  const email = payload.email?.toLowerCase() ?? '';
+  return state.allowedEmails.includes(email) ? { ok: true, identity: email } : { ok: false };
 }
 
 function decodeBase64ToBytes(raw: string): Uint8Array | null {
@@ -568,11 +489,24 @@ export default {
         return jsonResponse({ ok: true }, 200, cors);
       }
 
+      // ── Squadre e immagini approvate, per il gioco ──────────────────────────
+      if (request.method === 'GET' && path === '/teams') {
+        return jsonResponse(await getPublicTeams(env, url.origin), 200, cors);
+      }
+
+      const publicImage = /^\/images\/([^/]+)$/.exec(path);
+      if (request.method === 'GET' && publicImage) {
+        const image = await readImage(env, publicImage[1], false);
+        if (!image) return jsonResponse({ error: 'Immagine non trovata.' }, 404, cors);
+        // Un’ora al massimo: una foto cancellata deve sparire anche dai telefoni
+        return imageResponse(image, 'public, max-age=3600', cors);
+      }
+
       // ── Auth endpoints (Password + 2FA TOTP & Google Sign-In) ───────────────
       if (request.method === 'GET' && path === '/auth/status') {
-        const passwordAuthConfigured = Boolean(env.ADMIN_PASSWORD && env.GITHUB_TOKEN);
+        const passwordAuthConfigured = Boolean(env.ADMIN_PASSWORD);
         const googleClientId = (env.GOOGLE_CLIENT_ID ?? '').trim() || null;
-        const googleAuthConfigured = Boolean(googleClientId && env.GITHUB_TOKEN);
+        const googleAuthConfigured = Boolean(googleClientId);
         const state = await getOrCreateAuthState(env.INBOX_BUCKET);
         return jsonResponse(
           {
@@ -588,7 +522,7 @@ export default {
 
       if (request.method === 'POST' && path === '/auth/google') {
         const googleClientId = (env.GOOGLE_CLIENT_ID ?? '').trim();
-        if (!googleClientId || !env.GITHUB_TOKEN) {
+        if (!googleClientId) {
           return jsonResponse(
             {
               error:
@@ -671,11 +605,11 @@ export default {
       }
 
       if (request.method === 'POST' && path === '/auth/login') {
-        if (!env.ADMIN_PASSWORD || !env.GITHUB_TOKEN) {
+        if (!env.ADMIN_PASSWORD) {
           return jsonResponse(
             {
               error:
-                'Login con password non ancora configurato sul Worker (imposta ADMIN_PASSWORD e GITHUB_TOKEN con wrangler secret put).',
+                'Login con password non ancora configurato sul Worker (imposta ADMIN_PASSWORD con wrangler secret put).',
             },
             503,
             cors,
@@ -765,7 +699,7 @@ export default {
       }
 
       if (request.method === 'POST' && path === '/auth/setup-2fa') {
-        if (!env.ADMIN_PASSWORD || !env.GITHUB_TOKEN) {
+        if (!env.ADMIN_PASSWORD) {
           return jsonResponse({ error: 'Auth non configurata sul Worker.' }, 503, cors);
         }
 
@@ -919,7 +853,7 @@ export default {
         return jsonResponse({ id, createdAt }, 201, cors);
       }
 
-      // ── Protected /admin/* endpoints (Session 2FA OR GitHub PAT) ───────────
+      // ── Protected /admin/* endpoints (sessione Google o password + 2FA) ───────────
       if (path.startsWith('/admin/')) {
         const auth = await requireAdmin(request, env);
         if (!auth.ok) {
@@ -940,9 +874,7 @@ export default {
         // Authorized Google admin emails allowlist
         if (request.method === 'GET' && path === '/admin/allowed-emails') {
           const state = await getOrCreateAuthState(env.INBOX_BUCKET);
-          const googleAuthConfigured = Boolean(
-            (env.GOOGLE_CLIENT_ID ?? '').trim() && env.GITHUB_TOKEN,
-          );
+          const googleAuthConfigured = Boolean((env.GOOGLE_CLIENT_ID ?? '').trim());
           return jsonResponse(
             { emails: state.allowedEmails, googleAuthConfigured },
             200,
@@ -997,266 +929,61 @@ export default {
           return jsonResponse({ emails: state.allowedEmails }, 200, cors);
         }
 
-        // GitHub Proxy: session info & branches
-        if (request.method === 'GET' && path === '/admin/github/session') {
-          const [userRes, repoRes, branchesRes] = await Promise.all([
-            ghJson<{ login: string; avatar_url: string; name?: string | null }>(
-              '/user',
-              auth.githubToken,
-            ),
-            ghJson<{ default_branch: string; permissions?: { push?: boolean } }>(
-              `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`,
-              auth.githubToken,
-            ),
-            ghJson<Array<{ name: string }>>(
-              `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/branches?per_page=100`,
-              auth.githubToken,
-            ),
-          ]);
-          if (!userRes.ok) return jsonResponse({ error: userRes.message }, userRes.status, cors);
-          if (!repoRes.ok) return jsonResponse({ error: repoRes.message }, repoRes.status, cors);
-          if (!branchesRes.ok) {
-            return jsonResponse({ error: branchesRes.message }, branchesRes.status, cors);
-          }
-          if (!repoRes.data.permissions?.push) {
-            return jsonResponse(
-              { error: 'Il token GitHub del Worker non ha permessi Contents: Read & Write.' },
-              403,
-              cors,
-            );
-          }
-          const branches = branchesRes.data.map((b) => b.name);
-          const defaultBranch = repoRes.data.default_branch || 'main';
-          if (!branches.includes(defaultBranch)) branches.unshift(defaultBranch);
-          return jsonResponse(
-            {
-              login: userRes.data.login,
-              avatarUrl: userRes.data.avatar_url,
-              name: userRes.data.name?.trim() || userRes.data.login,
-              branches,
-              defaultBranch,
-            },
-            200,
-            cors,
-          );
+        if (request.method === 'GET' && path === '/admin/session') {
+          return jsonResponse({ identity: auth.identity }, 200, cors);
         }
 
-        // GitHub Proxy: read manifest.json for a branch
-        if (request.method === 'GET' && path === '/admin/github/manifest') {
-          const branch = (url.searchParams.get('branch') ?? 'main').trim() || 'main';
-          const fileRes = await ghJson<{ content?: string }>(
-            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/${MANIFEST_REPO_PATH}?ref=${encodeURIComponent(branch)}`,
-            auth.githubToken,
-          );
-          if (!fileRes.ok) {
-            if (fileRes.status === 404) {
-              return jsonResponse({ existsOnBranch: false }, 200, cors);
-            }
-            return jsonResponse({ error: fileRes.message }, fileRes.status, cors);
-          }
-          return jsonResponse(
-            { existsOnBranch: true, contentBase64: fileRes.data.content ?? '' },
-            200,
-            cors,
-          );
+        // Squadre e immagini
+        if (request.method === 'GET' && path === '/admin/teams') {
+          return jsonResponse(await getAdminTeams(env, url.origin), 200, cors);
         }
 
-        // GitHub Proxy: single atomic commit via Git Data API
-        if (request.method === 'POST' && path === '/admin/github/commit') {
-          let body: {
-            branch?: unknown;
-            message?: unknown;
-            manifestJson?: unknown;
-            uploads?: unknown;
-            deleteRepoPaths?: unknown;
-          };
+        if (request.method === 'PUT' && path === '/admin/teams') {
+          let body: unknown;
           try {
-            body = (await request.json()) as typeof body;
+            body = await request.json();
           } catch {
             return jsonResponse({ error: 'Richiesta JSON non valida.' }, 400, cors);
           }
+          return jsonResponse(await saveTeams(env, auth.identity, url.origin, body), 200, cors);
+        }
 
-          const branch = typeof body.branch === 'string' && body.branch.trim()
-            ? body.branch.trim()
-            : 'main';
-          const message =
-            typeof body.message === 'string' && body.message.trim()
-              ? body.message.trim()
-              : 'chore(teams): aggiornamento squadre e foto da Admin';
-          const manifestJson = typeof body.manifestJson === 'string' ? body.manifestJson : '';
-          if (!manifestJson) {
-            return jsonResponse({ error: 'Manifest mancante.' }, 400, cors);
-          }
-
-          const rawUploads = Array.isArray(body.uploads) ? body.uploads : [];
-          const safeUploads = rawUploads
-            .filter(
-              (u): u is { repoPath: string; base64: string } =>
-                typeof u === 'object' &&
-                u !== null &&
-                typeof (u as { repoPath?: unknown }).repoPath === 'string' &&
-                typeof (u as { base64?: unknown }).base64 === 'string',
-            )
-            .map((u) => ({
-              repoPath: u.repoPath.replace(/^\/+/, ''),
-              base64: u.base64,
-            }))
-            .filter(
-              (u) => u.repoPath.startsWith(ALLOWED_TEAM_PREFIX) && !u.repoPath.includes('..'),
-            );
-
-          const rawDeletes = Array.isArray(body.deleteRepoPaths) ? body.deleteRepoPaths : [];
-          const safeDeleteCandidates = Array.from(
-            new Set(
-              rawDeletes
-                .filter((p): p is string => typeof p === 'string')
-                .map((p) => p.replace(/^\/+/, ''))
-                .filter(
-                  (p) =>
-                    p.startsWith(ALLOWED_TEAM_PREFIX) &&
-                    !p.includes('..') &&
-                    p !== MANIFEST_REPO_PATH,
-                ),
-            ),
-          );
-
-          const refPath = encodeBranchRef(branch);
-          const refRes = await ghJson<{ object: { sha: string } }>(
-            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/ref/heads/${refPath}`,
-            auth.githubToken,
-          );
-          if (!refRes.ok) return jsonResponse({ error: refRes.message }, refRes.status, cors);
-          const baseCommitSha = refRes.data.object.sha;
-
-          const commitBaseRes = await ghJson<{ tree: { sha: string } }>(
-            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/commits/${baseCommitSha}`,
-            auth.githubToken,
-          );
-          if (!commitBaseRes.ok) {
-            return jsonResponse({ error: commitBaseRes.message }, commitBaseRes.status, cors);
-          }
-          const baseTreeSha = commitBaseRes.data.tree.sha;
-
-          let validDeletes: string[] = [];
-          if (safeDeleteCandidates.length > 0) {
-            const fullTreeRes = await ghJson<{
-              tree?: Array<{ path?: string; type?: string }>;
-            }>(
-              `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/trees/${baseTreeSha}?recursive=1`,
-              auth.githubToken,
-            );
-            if (!fullTreeRes.ok) {
-              return jsonResponse({ error: fullTreeRes.message }, fullTreeRes.status, cors);
-            }
-            const existingPaths = new Set(
-              (fullTreeRes.data.tree ?? [])
-                .filter((entry) => entry.type === 'blob' && typeof entry.path === 'string')
-                .map((entry) => entry.path as string),
-            );
-            validDeletes = safeDeleteCandidates.filter((p) => existingPaths.has(p));
-          }
-
-          const uploadedPathSet = new Set(safeUploads.map((u) => u.repoPath));
-          const blobInputs: Array<{ path: string; content: string; encoding: 'utf-8' | 'base64' }> = [
-            ...safeUploads.map((u) => ({
-              path: u.repoPath,
-              content: u.base64,
-              encoding: 'base64' as const,
-            })),
-            {
-              path: MANIFEST_REPO_PATH,
-              content: manifestJson,
-              encoding: 'utf-8' as const,
-            },
-          ];
-
-          const createdBlobs: Array<{ path: string; sha: string }> = [];
-          for (let i = 0; i < blobInputs.length; i += 4) {
-            const slice = blobInputs.slice(i, i + 4);
-            const batch = await Promise.all(
-              slice.map(async (item) => {
-                const bRes = await ghJson<{ sha: string }>(
-                  `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/blobs`,
-                  auth.githubToken,
-                  {
-                    method: 'POST',
-                    body: JSON.stringify({ content: item.content, encoding: item.encoding }),
-                  },
-                );
-                if (!bRes.ok) throw new Error(bRes.message);
-                return { path: item.path, sha: bRes.data.sha };
-              }),
-            );
-            createdBlobs.push(...batch);
-          }
-
-          const treeEntries = [
-            ...createdBlobs.map((b) => ({
-              path: b.path,
-              mode: '100644' as const,
-              type: 'blob' as const,
-              sha: b.sha,
-            })),
-            ...validDeletes
-              .filter((p) => !uploadedPathSet.has(p))
-              .map((p) => ({
-                path: p,
-                mode: '100644' as const,
-                type: 'blob' as const,
-                sha: null,
-              })),
-          ];
-
-          const newTreeRes = await ghJson<{ sha: string }>(
-            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/trees`,
-            auth.githubToken,
-            {
-              method: 'POST',
-              body: JSON.stringify({ base_tree: baseTreeSha, tree: treeEntries }),
-            },
-          );
-          if (!newTreeRes.ok) {
-            return jsonResponse({ error: newTreeRes.message }, newTreeRes.status, cors);
-          }
-
-          const newCommitRes = await ghJson<{ sha: string; html_url?: string }>(
-            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/commits`,
-            auth.githubToken,
-            {
-              method: 'POST',
-              body: JSON.stringify({
-                message,
-                tree: newTreeRes.data.sha,
-                parents: [baseCommitSha],
-              }),
-            },
-          );
-          if (!newCommitRes.ok) {
-            return jsonResponse({ error: newCommitRes.message }, newCommitRes.status, cors);
-          }
-
-          const patchRes = await ghJson<{ object: { sha: string } }>(
-            `/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/git/refs/heads/${refPath}`,
-            auth.githubToken,
-            {
-              method: 'PATCH',
-              body: JSON.stringify({ sha: newCommitRes.data.sha }),
-            },
-          );
-          if (!patchRes.ok) {
-            return jsonResponse({ error: patchRes.message }, patchRes.status, cors);
-          }
-
+        if (request.method === 'POST' && path === '/admin/images') {
+          const bytes = await request.arrayBuffer();
           return jsonResponse(
-            {
-              commitSha: newCommitRes.data.sha,
-              commitUrl:
-                newCommitRes.data.html_url ||
-                `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/commit/${newCommitRes.data.sha}`,
-            },
-            200,
+            await uploadImage(env, auth.identity, url.origin, generateSubmissionId(), bytes),
+            201,
             cors,
           );
+        }
+
+        const adminImage = /^\/admin\/images\/([^/]+)$/.exec(path);
+        if (request.method === 'GET' && adminImage) {
+          const image = await readImage(env, adminImage[1], true);
+          if (!image) return jsonResponse({ error: 'Immagine non trovata.' }, 404, cors);
+          return imageResponse(image, 'no-store', cors);
+        }
+
+        const review = /^\/admin\/images\/([^/]+)\/(approve|reject)$/.exec(path);
+        if (request.method === 'POST' && review) {
+          const result = await reviewImage(env, auth.identity, review[1], review[2] === 'approve');
+          return jsonResponse(result, 200, cors);
+        }
+
+        const acceptMatch = /^\/admin\/submissions\/([^/]+)\/approve$/.exec(path);
+        if (request.method === 'POST' && acceptMatch) {
+          const id = acceptMatch[1];
+          if (!isValidSubmissionId(id)) {
+            return jsonResponse({ error: 'ID non valido.' }, 400, cors);
+          }
+          const result = await approveSubmission(
+            env,
+            auth.identity,
+            url.origin,
+            id,
+            `${SUBMISSIONS_PREFIX}${id}.jpg`,
+          );
+          return jsonResponse(result, 200, cors);
         }
 
         // Inbox moderation endpoints
@@ -1323,8 +1050,9 @@ export default {
 
       return jsonResponse({ error: 'Endpoint non trovato.' }, 404, cors);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Errore interno del server.';
-      return jsonResponse({ error: msg }, 500, cors);
+      if (err instanceof StoreError) return jsonResponse({ error: err.message }, err.status, cors);
+      console.error(err);
+      return jsonResponse({ error: 'Errore interno del server.' }, 500, cors);
     }
   },
 };

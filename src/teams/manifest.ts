@@ -180,76 +180,26 @@ export function buildManifestObject(teams: TeamConfig[]): TeamsManifest {
   };
 }
 
-export function serializeTeamsManifest(teams: TeamConfig[]): string {
-  return `${JSON.stringify(buildManifestObject(teams), null, 2)}\n`;
-}
-
-function toRawCommitUrl(
-  publicPath: string,
-  owner: string,
-  repo: string,
-  commitSha: string,
-): string {
-  const trimmed = publicPath.trim();
-  if (!trimmed || /^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) {
-    return trimmed;
+/** La squadra con ogni immagine passata da `change`; null la toglie. */
+export function mapTeamImages(
+  team: TeamConfig,
+  change: (src: string) => string | null,
+): TeamConfig {
+  const next: TeamConfig = { ...team };
+  for (const key of ['logo', 'cardBackOffense', 'cardBackDefense'] as const) {
+    const src = team[key] && change(team[key]);
+    if (src) next[key] = src;
+    else delete next[key];
   }
-  const normalized = trimmed.replace(/^\.?\//, '');
-  if (!normalized.startsWith('teams/') || normalized.includes('..')) {
-    return trimmed;
+  const art: Partial<Record<CardTypeId, CardPhotoEntry[]>> = {};
+  for (const [cardId, spec] of Object.entries(team.cardArt ?? {})) {
+    const entries = normalizeCardArtEntries(spec).flatMap((entry) => {
+      const src = change(entry.src);
+      return src ? [{ ...entry, src }] : [];
+    });
+    if (entries.length > 0) art[cardId as CardTypeId] = entries;
   }
-  const encodedPath = `public/${normalized}`
-    .split('/')
-    .map((segment) => encodeURIComponent(segment))
-    .join('/');
-  return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(commitSha)}/${encodedPath}`;
-}
-
-/**
- * Riscrive temporaneamente in memoria i percorsi `./teams/...` verso gli URL immutabili
- * `raw.githubusercontent.com/<owner>/<repo>/<commitSha>/public/teams/...` così le modifiche
- * salvate dall'Admin appaiono subito nel gioco anche prima del rebuild di GitHub Pages.
- */
-export function resolveTeamsAtCommit(
-  teams: TeamConfig[],
-  owner: string,
-  repo: string,
-  commitSha: string,
-): TeamConfig[] {
-  if (!commitSha.trim()) return teams;
-  return teams.map((team) => {
-    const next: TeamConfig = {
-      ...team,
-      divisions: [...team.divisions],
-      colors: { ...team.colors },
-      ...(team.mixFromTeamIds ? { mixFromTeamIds: [...team.mixFromTeamIds] } : {}),
-    };
-    if (team.logo) {
-      next.logo = toRawCommitUrl(team.logo, owner, repo, commitSha);
-    }
-    if (team.cardBackOffense) {
-      next.cardBackOffense = toRawCommitUrl(team.cardBackOffense, owner, repo, commitSha);
-    }
-    if (team.cardBackDefense) {
-      next.cardBackDefense = toRawCommitUrl(team.cardBackDefense, owner, repo, commitSha);
-    }
-    if (team.cardArt) {
-      const resolvedArt: Partial<Record<CardTypeId, CardPhotoEntry[]>> = {};
-      for (const [cardId, spec] of Object.entries(team.cardArt)) {
-        const entries = normalizeCardArtEntries(spec as CardArtSpec | undefined).map((e) => ({
-          ...e,
-          src: toRawCommitUrl(e.src, owner, repo, commitSha),
-        }));
-        if (entries.length > 0) {
-          resolvedArt[cardId as CardTypeId] = entries;
-        }
-      }
-      if (Object.keys(resolvedArt).length > 0) {
-        next.cardArt = resolvedArt;
-      } else {
-        delete next.cardArt;
-      }
-    }
-    return next;
-  });
+  if (Object.keys(art).length > 0) next.cardArt = art;
+  else delete next.cardArt;
+  return next;
 }
