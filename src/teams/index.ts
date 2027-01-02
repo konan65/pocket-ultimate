@@ -56,5 +56,6 @@ export {
   serializeTeamsManifest,
 } from './manifest';
 export type { TeamsManifest } from './manifest';
+export { deriveTeamColors } from './colors';
 export { isComingSoon } from './comingSoon';
 export { TeamsProvider, useTeams } from './TeamsContext';

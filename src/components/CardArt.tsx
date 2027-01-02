@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { CardTypeId } from '../engine/types';
 import { isSapuc } from '../engine/cards';
 import { PaintedCard } from './PaintedCard';
+import { ink } from '../art/paint';
 import { SapucArt } from './SapucArt';
 import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
 
@@ -98,7 +99,7 @@ export const CardArt: React.FC<CardArtProps> = ({
           className="absolute bottom-1.5 right-1.5 rounded-md px-1.5 py-0.5 text-[8px] font-black tracking-wider uppercase shadow"
           style={{
             backgroundColor: `${team.colors.secondary}e6`,
-            color: team.colors.accent,
+            color: ink(team.colors.secondary),
           }}
         >
           {resolved.badgeLabel}

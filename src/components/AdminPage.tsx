@@ -83,6 +83,7 @@ import { GoogleSignInButton } from './admin/GoogleSignInButton';
 import { InboxPanel, type ApprovedSubmissionPayload } from './admin/InboxPanel';
 import { NewTeamModal } from './admin/NewTeamModal';
 import { PhotoUploadModal } from './admin/PhotoUploadModal';
+import { TeamColorFields } from './admin/TeamColorFields';
 import { PaintedCard } from './PaintedCard';
 
 const TOKEN_STORAGE_KEY = 'pu_admin_gh_token';
@@ -2360,35 +2361,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                     <label className="mb-1.5 block text-xs font-bold text-slate-300">
                       Colori Squadra
                     </label>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                      {(
-                        [
-                          ['primary', 'Primario'],
-                          ['secondary', 'Secondario'],
-                          ['accent', 'Accento'],
-                          ['discBg', 'Disco sf.'],
-                          ['discText', 'Disco testo'],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <label
-                          key={key}
-                          className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-950/70 p-2 text-[10px] font-bold text-slate-400"
-                        >
-                          <span>{label}</span>
-                          <input
-                            type="color"
-                            value={selectedTeam.colors[key]}
-                            onChange={(e) =>
-                              updateTeam(selectedTeam.id, (t) => ({
-                                ...t,
-                                colors: { ...t.colors, [key]: e.target.value },
-                              }))
-                            }
-                            className="h-8 w-full cursor-pointer rounded bg-transparent"
-                          />
-                        </label>
-                      ))}
-                    </div>
+                    <TeamColorFields
+                      colors={selectedTeam.colors}
+                      onChange={(colors) => updateTeam(selectedTeam.id, (t) => ({ ...t, colors }))}
+                    />
                   </div>
 
                   {/* Danger zone */}

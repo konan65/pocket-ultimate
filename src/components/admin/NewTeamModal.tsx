@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import { Loader2, PlusCircle, Upload, X } from 'lucide-react';
 import { slugifyId } from '../../admin/githubApi';
 import { formatBytes, processTeamLogo, type ProcessedImage } from '../../admin/imageProcessor';
-import type { TeamColors, TeamConfig, TeamDivision } from '../../teams';
+import { deriveTeamColors, type TeamColors, type TeamConfig, type TeamDivision } from '../../teams';
+import { TeamColorFields } from './TeamColorFields';
 
 interface NewTeamModalProps {
   existingIds: string[];
@@ -14,56 +15,11 @@ interface NewTeamModalProps {
 const ALL_DIVISIONS: TeamDivision[] = ['Open', 'Women', 'Mixed'];
 
 const COLOR_PRESETS: Array<{ label: string; colors: TeamColors }> = [
-  {
-    label: 'Rosso Rimini',
-    colors: {
-      primary: '#dc2626',
-      secondary: '#1e293b',
-      accent: '#fbbf24',
-      discBg: '#fef08a',
-      discText: '#991b1b',
-    },
-  },
-  {
-    label: 'Verde Campo',
-    colors: {
-      primary: '#16a34a',
-      secondary: '#14532d',
-      accent: '#bef264',
-      discBg: '#ecfccb',
-      discText: '#14532d',
-    },
-  },
-  {
-    label: 'Fucsia Women',
-    colors: {
-      primary: '#db2777',
-      secondary: '#4a044e',
-      accent: '#fde047',
-      discBg: '#fdf2f8',
-      discText: '#831843',
-    },
-  },
-  {
-    label: 'Blu Notte',
-    colors: {
-      primary: '#2563eb',
-      secondary: '#0f172a',
-      accent: '#fb7185',
-      discBg: '#eff6ff',
-      discText: '#1e40af',
-    },
-  },
-  {
-    label: 'Arancio Sunset',
-    colors: {
-      primary: '#ea580c',
-      secondary: '#431407',
-      accent: '#2dd4bf',
-      discBg: '#fff7ed',
-      discText: '#9a3412',
-    },
-  },
+  { label: 'Rosso Rimini', colors: deriveTeamColors('#dc2626', '#1e293b') },
+  { label: 'Verde Campo', colors: deriveTeamColors('#16a34a', '#14532d') },
+  { label: 'Fucsia', colors: deriveTeamColors('#db2777', '#4a044e') },
+  { label: 'Blu Notte', colors: deriveTeamColors('#2563eb', '#0f172a') },
+  { label: 'Arancio Sunset', colors: deriveTeamColors('#ea580c', '#431407') },
 ];
 
 export const NewTeamModal: React.FC<NewTeamModalProps> = ({
@@ -333,7 +289,7 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-300">Palette Colori</label>
+            <label className="block text-xs font-bold text-slate-300">Colori squadra</label>
             <div className="flex flex-wrap gap-1.5">
               {COLOR_PRESETS.map((preset) => (
                 <button
@@ -344,38 +300,15 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
                 >
                   <span
                     className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: preset.colors.primary }}
+                    style={{
+                      background: `linear-gradient(90deg, ${preset.colors.primary} 50%, ${preset.colors.secondary} 50%)`,
+                    }}
                   />
                   {preset.label}
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {(
-                [
-                  ['primary', 'Primario'],
-                  ['secondary', 'Secondario'],
-                  ['accent', 'Accento'],
-                  ['discBg', 'Disco sf.'],
-                  ['discText', 'Disco testo'],
-                ] as const
-              ).map(([key, label]) => (
-                <label
-                  key={key}
-                  className="flex flex-col gap-1 rounded-lg border border-slate-800 bg-slate-950/70 p-2 text-[10px] font-bold text-slate-400"
-                >
-                  <span>{label}</span>
-                  <input
-                    type="color"
-                    value={colors[key]}
-                    onChange={(e) =>
-                      setColors((prev) => ({ ...prev, [key]: e.target.value }))
-                    }
-                    className="h-7 w-full cursor-pointer rounded bg-transparent"
-                  />
-                </label>
-              ))}
-            </div>
+            <TeamColorFields colors={colors} onChange={setColors} />
           </div>
 
           {error && (
