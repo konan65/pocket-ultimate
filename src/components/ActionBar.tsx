@@ -9,6 +9,8 @@ import { useMediaQuery } from '../useMediaQuery';
 import { PullSixDialog } from './PullSixDialog';
 import { describeCard, describePlay, type SelectedCard, type TeamPair } from './gameText';
 
+import type { SeriesInfo } from '../network/series';
+
 interface ActionBarProps {
   view: PublicPlayerView;
   teams: TeamPair;
@@ -22,6 +24,7 @@ interface ActionBarProps {
   highlight?: boolean;
   onAction: (action: PlayerAction) => void;
   onRematch: () => void;
+  series?: SeriesInfo | null;
   onLeave: () => void;
 }
 
@@ -43,6 +46,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   highlight = false,
   onAction,
   onRematch,
+  series = null,
   onLeave,
 }) => {
   const me = view.myIndex;
@@ -81,14 +85,19 @@ export const ActionBar: React.FC<ActionBarProps> = ({
       </div>
     );
   } else if (acting === null) {
-    prompt = tr('Partita finita. Un’altra?', 'Match over. Another one?');
+    prompt =
+      series?.winner != null
+        ? tr('Serie finita. Un’altra?', 'Series over. Another one?')
+        : series
+          ? tr('Partita finita. Si continua!', 'Match over. On we go!')
+          : tr('Partita finita. Un’altra?', 'Match over. Another one?');
     controls = (
       <>
         <button type="button" onClick={onLeave} className={SECONDARY}>
           {tr('Torna alla lobby', 'Back to lobby')}
         </button>
         <button type="button" onClick={onRematch} className={PRIMARY}>
-          {tr('Rivincita', 'Rematch')}
+          {series && series.winner === null ? tr('Prossima partita', 'Next match') : tr('Rivincita', 'Rematch')}
         </button>
       </>
     );

@@ -72,15 +72,15 @@ export const TableField: React.FC<TableFieldProps> = ({ view, teams, target }) =
           <clipPath id="pitch"><path d={OUTLINE} /></clipPath>
         </defs>
         <g clipPath="url(#pitch)">
-          <rect width="100" height="100" fill="#14a262" />
+          <rect width="100" height="100" fill="#3fbf8c" />
           {[21, 31, 41.5, 52, 63, 74].map((top, i) => (
-            <rect key={top} y={top} width="100" height={5 + i * 0.3} fill="#109058" />
+            <rect key={top} y={top} width="100" height={5 + i * 0.3} fill="#37b282" />
           ))}
-          <rect width="100" height="16" fill="#1d4b80" />
-          <rect y="80" width="100" height="20" fill="#9f2f42" />
+          <rect width="100" height="16" fill="#5a2fc2" />
+          <rect y="80" width="100" height="20" fill="#ff7f5c" />
           <ellipse cx="50" cy="48" rx="28.5" ry="24" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="3" vectorEffect="non-scaling-stroke" />
           {targetRel !== null && (
-            <rect y={ZONES[targetRel].top} width="100" height={ZONES[targetRel].bottom - ZONES[targetRel].top} fill="#fcc419" fillOpacity=".38" />
+            <rect y={ZONES[targetRel].top} width="100" height={ZONES[targetRel].bottom - ZONES[targetRel].top} fill="#ffc53d" fillOpacity=".38" />
           )}
           <path d="M0 16 H100 M0 80 H100" stroke="#fff" strokeWidth="4" vectorEffect="non-scaling-stroke" />
           <path d="M0 47 H100" stroke="#fff" strokeOpacity=".75" strokeWidth="3" strokeDasharray="9 6" vectorEffect="non-scaling-stroke" />
@@ -92,7 +92,7 @@ export const TableField: React.FC<TableFieldProps> = ({ view, teams, target }) =
         <path
           d={goal === 3 ? 'M6.6 14.8 L7 1.6 H93 L93.4 14.8 Z' : 'M1.8 81.4 H98.2 L98.6 98.8 H1.4 Z'}
           fill="none"
-          stroke="#fcc419"
+          stroke="#ffc53d"
           strokeWidth="4"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
@@ -102,7 +102,7 @@ export const TableField: React.FC<TableFieldProps> = ({ view, teams, target }) =
             key={`${y}-${aim}`}
             d={`M${x} ${y} L${laneX(aim)} ${aim} M${laneX(aim) - 5} ${aim + (up ? 4 : -4)} L${laneX(aim)} ${aim} L${laneX(aim) + 5} ${aim + (up ? 4 : -4)}`}
             fill="none"
-            stroke="#fcc419"
+            stroke="#ffc53d"
             strokeWidth="7"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -114,13 +114,13 @@ export const TableField: React.FC<TableFieldProps> = ({ view, teams, target }) =
         )}
       </svg>
 
-      <span className={`${label} bg-[#fcc419] text-[#13213d]`} style={goal === 3 ? { left: '8.5%', top: '2.5%' } : { left: '3%', bottom: '2.5%' }}>
+      <span className={`${label} bg-[#ffc53d] text-[#2c2140]`} style={goal === 3 ? { left: '8.5%', top: '2.5%' } : { left: '3%', bottom: '2.5%' }}>
         {tr('Meta', 'Goal')}
       </span>
-      <span className={`${label} bg-[#0b5638] text-white`} style={{ left: '7%', top: '18%' }}>
+      <span className={`${label} bg-[#2c2140] text-white`} style={{ left: '7%', top: '18%' }}>
         {mineToScore ? tr('Metà difesa', 'Defense half') : tr('Metà attacco', 'Offense half')}
       </span>
-      <span className={`${label} bg-[#0b5638] text-white`} style={{ left: '4%', bottom: '22%' }}>
+      <span className={`${label} bg-[#2c2140] text-white`} style={{ left: '4%', bottom: '22%' }}>
         {mineToScore ? tr('Metà attacco', 'Offense half') : tr('Metà difesa', 'Defense half')}
       </span>
 
@@ -139,7 +139,7 @@ export const TableField: React.FC<TableFieldProps> = ({ view, teams, target }) =
           {(trapped || view.freeThrowActive || view.isFreeThrowClash) && !pulling && (
             <span
               className={`absolute top-[calc(30*var(--u))] rounded-md px-1.5 py-0.5 text-[max(10px,calc(12*var(--u)))] whitespace-nowrap ${
-                trapped ? '-left-[calc(20*var(--u))] bg-rose-600 text-white' : '-translate-x-1/2 bg-[#fcc419]'
+                trapped ? '-left-[calc(20*var(--u))] bg-rose-600 text-white' : '-translate-x-1/2 bg-[#ffc53d]'
               }`}
             >
               {trapped ? tr('Trap: solo Buco', 'Trap: Break only') : 'Free Throw'}

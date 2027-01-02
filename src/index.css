@@ -1,4 +1,25 @@
 @import "tailwindcss";
+@import "@fontsource-variable/nunito";
+
+/* Menu: sfondo lavanda, viola, prugna, tasselli bianchi arrotondati */
+@theme {
+  --font-pu: 'Nunito Variable', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-pu-bg: #efedf4;
+  --color-pu-tint: #e7e3f0;
+  --color-pu-purt: #ece4ff;
+  --color-pu-pur: #6b35dc;
+  --color-pu-pur2: #8a5cf2;
+  --color-pu-purd: #4c22a8;
+  --color-pu-plum: #2c2140;
+  --color-pu-plum2: #3b2d57;
+  --color-pu-gold: #ffc53d;
+  --color-pu-rose: #f0506e;
+  --color-pu-mint: #2fc58f;
+  --color-pu-ink: #2a2139;
+  --color-pu-mut: #6f6785;
+  --color-pu-line: #e1dcec;
+  --shadow-pu: 0 6px 18px rgba(60, 40, 110, 0.1);
+}
 
 /* Small phones, or browser bars eating the screen */
 @custom-variant low (@media (orientation: portrait) and (max-height: 620px));
@@ -11,6 +32,10 @@
 
 /* Computers and large tablets: field and table on top, hand and actions below */
 @custom-variant desk (@media (min-width: 1024px) and (min-height: 501px));
+
+body {
+  font-family: var(--font-pu);
+}
 
 button {
   touch-action: manipulation;
@@ -126,4 +151,42 @@ button {
   .sapuc-glare {
     animation: none;
   }
+}
+
+
+/* Bottone viola "da gioco", con il bordo inferiore in rilievo */
+.pu-btn {
+  background: linear-gradient(var(--color-pu-pur2), var(--color-pu-pur));
+  color: #fff;
+  box-shadow: 0 5px 0 var(--color-pu-purd), 0 12px 22px rgba(76, 34, 168, 0.28);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.pu-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--color-pu-purd), 0 6px 12px rgba(76, 34, 168, 0.28);
+}
+.pu-btn:disabled {
+  opacity: 0.45;
+}
+
+/* Caricamento */
+@keyframes pu-logo-in {
+  from { opacity: 0; transform: scale(0.6) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pu-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pu-fill {
+  to { width: 100%; }
+}
+.pu-splash-logo { animation: pu-logo-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.pu-splash-1 { animation: pu-fade-up 0.6s 0.25s both; }
+.pu-splash-2 { animation: pu-fade-up 0.6s 0.4s both; }
+.pu-splash-3 { animation: pu-fade-up 0.6s 0.5s both; }
+.pu-splash-bar { width: 0; animation: pu-fill 1.7s 0.2s cubic-bezier(0.4, 0.1, 0.2, 1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .pu-splash-logo, .pu-splash-1, .pu-splash-2, .pu-splash-3 { animation: none; }
+  .pu-splash-bar { animation-duration: 0.4s; }
 }

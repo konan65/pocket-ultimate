@@ -18,12 +18,12 @@ export const CardFace: React.FC<{
   const sapuc = isSapuc(uid);
   const label = getCardLabel(view, item);
   const band = sapuc
-    ? 'bg-[#13213d] text-amber-300'
+    ? 'bg-[#2c2140] text-amber-300'
     : label.useless
       ? 'bg-slate-500'
       : item.deck === 'offense'
-        ? 'bg-[#d9173c]'
-        : 'bg-[#1d4fc4]';
+        ? 'bg-[#f0506e]'
+        : 'bg-[#3b82f6]';
   return (
     <>
       <span className="flex h-[calc(27*var(--u))] shrink-0 items-center px-[calc(5*var(--u))] text-[max(10px,calc(13*var(--u)))] leading-[0.95]">

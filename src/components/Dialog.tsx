@@ -27,7 +27,7 @@ export const Dialog: React.FC<DialogProps> = ({ title, children, onDismiss, wide
         e.preventDefault();
         onDismiss?.();
       }}
-      className={`m-auto rounded-2xl border border-slate-700 bg-slate-900 text-center text-slate-200 shadow-2xl backdrop:bg-slate-950/80 ${
+      className={`m-auto rounded-3xl border border-pu-plum2 bg-pu-plum font-pu text-center text-slate-200 shadow-2xl backdrop:bg-pu-plum/75 ${
         wide ? 'max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl p-3 sm:p-5' : 'w-[calc(100%-2rem)] max-w-sm p-5'
       }`}
     >
