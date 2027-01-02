@@ -11,6 +11,7 @@ import {
   getCardLabel, getPlayAction, withTeamNames,
 } from '../../src/components/gameText';
 import { describeMoment } from '../../src/components/tableMoment';
+import { rollHint, waitingRollKind } from '../../src/components/rollHint';
 import { getLang, pick, setLang, tr } from '../../src/i18n';
 import { drawCard, isCardArtReady, loadTeamCardArt } from '../../src/art/cardArt';
 import { getCast } from '../../src/art/casts';
@@ -36,6 +37,6 @@ function paint(canvas: HTMLCanvasElement, cardId: any, team: any): void {
   applyAction, createInitialGameState, fromRelZone, getActingPlayer, getTargetRelZone,
   isDefenseCardPlayable, isOffenseCardPlayable, sanitizeStateForPlayer, toRelZone, chooseBotAction,
   OFFENSE_CARDS, getCardName, isSapuc, describeCard, describeDefenseShort, describeOffenseShort, describePlay,
-  describeThrow, getCardLabel, getPlayAction, withTeamNames, describeMoment, getLang, pick, setLang, tr,
+  describeThrow, getCardLabel, getPlayAction, withTeamNames, describeMoment, rollHint, waitingRollKind, getLang, pick, setLang, tr,
   paint, toKit,
 };

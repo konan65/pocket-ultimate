@@ -174,17 +174,17 @@ function startDice(root=document){
 }
 
 /* ======================= PARTITA ======================= */
-const ROLL_MS=1900, GOAL_MS=3000, FLIGHT=1600, VERDICT=1000, LANDED=800, SHOW_MOMENT=2200;
+const ROLL_MS=1900, GOAL_MS=3000, FLIGHT=1600, VERDICT=1000, APPROACH=1700, LANDED=800, SHOW_MOMENT=2200;
 const isGoalAttempt=b=>b.phase==='OFFENSE_ROLL'&&!!b.pendingOffenseCard&&(b.pendingNeededRoll??7)<=6&&PU.getTargetRelZone(b.pendingOffenseCard.typeId,PU.toRelZone(b.discZone,b.attacker))===3;
 const rollMs=b=>isGoalAttempt(b)?GOAL_MS:ROLL_MS;
 const viewOf=(st,me)=>PU.sanitizeStateForPlayer(st,me);
-const clearT=g=>{if(!g)return;[g.botT,g.rollT,g.verT,g.landT,g.goalT,g.connT].forEach(clearTimeout)};
+const clearT=g=>{if(!g)return;[g.botT,g.rollT,g.verT,g.landT,g.goalT,g.connT,g.apprT].forEach(clearTimeout)};
 
 function newGame(mode,fmt,ids,o={}){
   clearT(G);clearTT();
   const lim=LIM, st=o.st||PU.createInitialGameState({scoreLimit:lim});
   const first=PU.getActingPlayer(st);
-  G={mode,lim,fmt,series:fmt==='bo3'?{wins:o.wins?o.wins.slice():[0,0],n:o.game||1}:null,counted:false,st,me:mode==='local'&&first!==null?first:0,teams:ids.map(team),role:o.role||'solo',hot:mode==='local',roll:null,verdict:null,landed:null,goal:null,after:null,hold:false,err:null,lastMs:0,connShow:false};
+  G={mode,lim,fmt,series:fmt==='bo3'?{wins:o.wins?o.wins.slice():[0,0],n:o.game||1}:null,counted:false,st,me:mode==='local'&&first!==null?first:0,teams:ids.map(team),role:o.role||'solo',hot:mode==='local',roll:null,verdict:null,landed:null,goal:null,after:null,approach:null,afterApproach:null,hold:false,err:null,lastMs:0,connShow:false};
   G.latest=viewOf(st,G.me);G.shown=G.latest;G.scoreSeen=G.shown.scores.slice();countGame();
   T={step:null,sel:null,manual:null,moment:null,seen:G.shown.log[0]?.id??0,slotUid:{},dkey:'',muted:false,flying:false,pullPrev:G.shown.phase==='PULL_ROLL'};
   scr='table';O=[];U.dd=null;
@@ -220,9 +220,9 @@ function scheduleBot(){
 /* il dado: testo, punteggio e tavolo aspettano che si fermi (come useDiceReveal) */
 function reveal(){
   if(!G)return;
-  if(G.hold||G.roll||G.latest===G.shown)return;
+  if(G.hold||G.roll||G.approach||G.latest===G.shown)return;
   const ev=G.latest.lastRollEvent, isNew=!!ev&&ev.seq>(G.shown.lastRollEvent?.seq??0), ms=isNew?rollMs(G.shown):0;
-  if(!ev||!ms){G.shown=G.latest;shownChanged();return}
+  if(!ev||!ms){if(isGoalStep(G.shown,G.latest)){startApproach(G.latest,false);return}G.shown=G.latest;shownChanged();return}
   G.after=G.latest;G.verdict=null;
   G.roll={event:ev,ms,goal:isGoalAttempt(G.shown),mine:ev.roller===G.shown.myIndex};
   clearTimeout(G.rollT);G.rollT=setTimeout(finishRoll,ms);
@@ -234,7 +234,22 @@ function finishRoll(){
   const r=G.roll;
   if(r.goal){G.verdict=r;clearTimeout(G.verT);G.verT=setTimeout(()=>{if(!G)return;G.verdict=null;T.dkey='';renderAll();goalCheck()},VERDICT)}
   else{G.landed=r;clearTimeout(G.landT);G.landT=setTimeout(()=>{if(!G)return;G.landed=null;T.dkey='';renderTable()},LANDED)}
-  G.shown=G.after;G.roll=null;T.dkey='';
+  G.roll=null;T.dkey='';
+  if(isGoalStep(G.shown,G.after)){startApproach(G.after,!!r.goal);return}
+  G.shown=G.after;
+  shownChanged();reveal();
+}
+/* dopo una meta il disco si vede entrare in End Zone, poi partono punteggio e festeggiamento */
+const isGoalStep=(a,b)=>{const x=a.scores,y=b.scores;return (y[0]===x[0]+1&&y[1]===x[1])||(y[1]===x[1]+1&&y[0]===x[0])};
+function startApproach(next,wait){
+  G.afterApproach=next;G.approach=wait?'wait':'fly';T.dkey='';clearTimeout(G.apprT);
+  if(wait)G.apprT=setTimeout(()=>{if(!G)return;G.approach='fly';T.dkey='';renderAll();G.apprT=setTimeout(endApproach,APPROACH)},VERDICT);
+  else G.apprT=setTimeout(endApproach,APPROACH);
+  renderAll();
+}
+function endApproach(){
+  if(!G||!G.approach)return;
+  G.approach=null;G.shown=G.afterApproach;G.afterApproach=null;T.dkey='';
   shownChanged();reveal();
 }
 function goalCheck(){
@@ -300,14 +315,14 @@ function tableCtx(){
   if(step!==T.step){T.step=step;T.sel=null;T.manual=null}
   const hand=T.manual??(attacking?'offense':'defense');
   const cards=v.myHand[hand].map(card=>({deck:hand,card}));
-  const selected=cards.find(x=>x.card.uid===T.sel)||null;
-  const pending=v.pendingOffenseCard, resolved=pending?null:v.lastClash, thrower=resolved?.attacker??v.attacker;
+  const selected=G.approach?null:cards.find(x=>x.card.uid===T.sel)||null;
+  const pending=v.pendingOffenseCard, myAttack=v.phase==='OFFENSE_PLAY'&&acting===me, resolved=pending||myAttack||v.phase.startsWith('PULL')?null:v.lastClash, thrower=resolved?.attacker??v.attacker;
   const offenseCard=pending?{deck:'offense',card:pending}:resolved?{deck:'offense',card:{uid:resolved.offenseUid??'',typeId:resolved.offenseCard}}:null;
   const defenseCard=pending?(v.pendingDefenseCard&&{deck:'defense',card:v.pendingDefenseCard}):resolved?.defenseCard?{deck:'defense',card:{uid:resolved.defenseUid??'',typeId:resolved.defenseCard}}:null;
   const stopped=resolved?.outcome==='turnover'||resolved?.outcome==='cancelled';
   const aimed=pending??(v.phase==='OFFENSE_PLAY'&&attacking&&selected?.deck==='offense'?selected.card:null);
   const target=aimed?PU.fromRelZone(PU.getTargetRelZone(aimed.typeId,PU.toRelZone(v.discZone,v.attacker)),v.attacker):null;
-  return {v,me,rival,attacking,acting,hand,cards,selected,pending,resolved,thrower,offenseCard,defenseCard,stopped,target,rolling:G.roll};
+  return {v,me,rival,attacking,acting,hand,cards,selected,pending,myAttack,resolved,thrower,offenseCard,defenseCard,stopped,target,rolling:G.roll};
 }
 function renderTable(){
   if(scr!=='table'||!G)return;
@@ -316,7 +331,8 @@ function renderTable(){
   const last=v.lastResolution, threat=c.pending&&v.phase==='DEFENSE_PLAY'?PU.describeThrow(v,c.pending.typeId,c.pending.uid):null;
   const headline=threat?threat.title:last?PU.withTeamNames(last.title,tm):null;
   let prompt;
-  if(c.rolling)prompt=t('Il dado rotola...','Rolling...');
+  if(G.approach)prompt=t('Il disco entra in meta...','The disc goes into the end zone...');
+  else if(c.rolling)prompt=t('Il dado rotola...','Rolling...');
   else if(acting!==me)prompt=acting===null?'':t(`Tocca a ${tm[acting].name}`,`${tm[acting].name}’s turn`);
   else if(v.phase==='OFFENSE_PLAY')prompt=v.trapped?t('Sei in Trap: gioca un Buco','Trapped: play a Break'):t('Attacca: scegli una carta','Attack: pick a card');
   else if(v.phase==='DEFENSE_PLAY')prompt=v.isFreeThrowClash?t('Free Throw: Layout D, Travel o passa','Free Throw: Layout D, Travel or pass'):t('Difendi: scegli una carta','Defend: pick a card');
@@ -328,7 +344,7 @@ function renderTable(){
   const ok=it=>it.deck==='offense'?PU.isOffenseCardPlayable(it.card.typeId,v.trapped):PU.isDefenseCardPlayable(it.card.typeId,v.isFreeThrowClash);
   const myTurnToPlay=acting===me&&((v.phase==='OFFENSE_PLAY'&&c.hand==='offense')||(v.phase==='DEFENSE_PLAY'&&c.hand==='defense'));
   const myThrow=c.selected?.deck==='offense'&&myTurnToPlay?PU.describeThrow(v,c.selected.card.typeId,c.selected.card.uid):null;
-  const canPlay=c.selected!==null&&!c.rolling&&PU.getPlayAction(v,c.selected)!==null;
+  const canPlay=c.selected!==null&&!c.rolling&&!G.approach&&PU.getPlayAction(v,c.selected)!==null;
   const rivalCards=c.attacking?v.opponentDefenseCount:v.opponentOffenseCount;
 
   $('#rh').setAttribute('role','img');$('#rh').setAttribute('aria-label',t(`${tm[rival].name} ha ${rivalCards} carte`,`${tm[rival].name} has ${rivalCards} cards`));
@@ -340,7 +356,7 @@ function renderTable(){
   const slot=side=>{
     const owner=side==='mine'?me:rival, deck=owner===(c.offenseCard?c.thrower:v.attacker)?'offense':'defense', item=deck==='offense'?c.offenseCard:c.defenseCard;
     const beaten=item&&deck==='offense'&&c.stopped, top=side==='rival'?'4.5%':'51.5%';
-    if(!item){T.slotUid[side]=null;return `<div class="slot" style="top:${top}"><div class="empty">${deck==='offense'?t('Carta attacco','Offense card'):t('Carta difesa','Defense card')}</div></div>`}
+    if(!item){T.slotUid[side]=null;return `<div class="slot" style="top:${top}"><div class="empty ${c.myAttack&&side==='mine'?'myturn':''}">${deck==='offense'?t('Carta attacco','Offense card'):t('Carta difesa','Defense card')}</div></div>`}
     const key=item.card.uid||item.card.typeId, fr=T.slotUid[side]!==key; T.slotUid[side]=key;
     const nm=PU.getCardName(item.card.typeId,item.card.uid);
     return `<div class="slot ${fr?'enter':''}" style="top:${top};--from:${side==='mine'?120:-120}px"><button type="button" class="tcard ${beaten?'beaten':''}" data-a="zoom" data-side="${side}" data-k="z-${side}" aria-label="${esc(t(`Ingrandisci ${nm}`,`Enlarge ${nm}`))}">${face(v,item,tm[owner],false)}</button></div>`;
@@ -363,7 +379,7 @@ function renderTable(){
   restoreFocus();
   mountCv($('#tt'));startDice($('#tt'));
 }
-const coveredNow=()=>!!(G&&(G.verdict||G.goal||(G.mode==='local'&&G.hot)));
+const coveredNow=()=>!!(G&&(G.verdict||G.goal||G.approach||(G.mode==='local'&&G.hot)));
 function rMoment(){
   const el=$('#mom'); if(!el)return;
   const key=T.moment?T.moment.id:'';
@@ -385,12 +401,12 @@ function rHand(c,ok,myTurn){
 /* campo: parte fissa in SVG, disco separato così si muove con una transizione */
 const discHTML=tm=>`<span class="d" style="border:calc(4*var(--u)) solid ${tm.colors.primary}"><span style="background:${tm.colors.primary}26;color:${tm.colors.primary};box-shadow:0 0 0 calc(3*var(--u)) #fff,0 0 0 calc(4*var(--u)) ${tm.colors.primary}44">${esc(tm.shortName.slice(0,4))}</span></span>`;
 function rField(c){
-  const v=c.v, me=c.me, pulling=v.phase==='PULL_ROLL', mineToScore=v.attacker===me, goal=mineToScore?3:0, zone=pulling?goal:PU.toRelZone(v.discZone,me), trapped=v.trapped&&!pulling;
+  const v=G.approach==='fly'?{...c.v,discZone:PU.fromRelZone(3,c.v.attacker),trapped:false,freeThrowActive:false,isFreeThrowClash:false}:c.v, me=c.me, pulling=v.phase==='PULL_ROLL', mineToScore=v.attacker===me, goal=mineToScore?3:0, zone=pulling?goal:PU.toRelZone(v.discZone,me), trapped=v.trapped&&!pulling;
   const other=v.attacker===0?1:0;
   if(T.pullPrev&&!pulling){T.flying=true;T.flyFrom=ZN[goal].disc;T.flyNew=true;clearTimeout(T.flyT);T.flyT=setTimeout(()=>{T.flying=false;if(G&&scr==='table')rField(tableCtx())},FLIGHT)}
   T.pullPrev=pulling;
   const dteam=G.teams[pulling||T.flying?other:v.attacker], y=ZN[zone].disc, x=trapped?7:laneX(y);
-  const tr=c.target===null?null:PU.toRelZone(c.target,me), aim=tr===null?null:ZN[tr].disc, up=aim!==null&&aim<y;
+  const tr=c.target===null||G.approach?null:PU.toRelZone(c.target,me), aim=tr===null?null:ZN[tr].disc, up=aim!==null&&aim<y;
   const key=[goal,trapped,tr,aim!==null&&aim!==y?`${y}-${aim}`:'',mineToScore,zone===0||zone===3?'e':zone===1?'m':'o',G.teams[v.attacker].id,PU.getLang()].join('|');
   const f=$('#field'); f.setAttribute('role','img');
   f.setAttribute('aria-label',t(`Campo: disco a ${G.teams[v.attacker].name}, ${zone===0||zone===3?'in una End Zone':zone===1?'nella tua metà':'nella metà avversaria'}`,`Field: ${G.teams[v.attacker].name} with the disc, ${zone===0||zone===3?'in an end zone':zone===1?'in your half':'in the opponent’s half'}`));
@@ -426,19 +442,20 @@ function rDice(c){
   const wk=v.phase+(v.log[0]?.id??0); if(T.wk!==wk){T.wk=wk;T.late=false;T.touched=false;clearTimeout(T.nudgeT)}
   const cur=G.roll||G.landed, landed=!G.roll&&!!G.landed, gone=landed&&!cur.mine;
   const roll=cur&&!cur.goal&&!gone?cur:null;
-  const act=G.roll?null:rollAction(v);
+  const act=G.roll||G.approach?null:rollAction(v);
   const hidden=coveredNow()||(G.mode==='online'&&S.offl)||O.some(o=>o.k==='menu');
   let key='';
   if(!(hidden||(!roll&&!act)))key=roll?`r${roll.event.seq}${landed?'L':'R'}`:`w${wk}${T.late?'l':''}${T.touched?'t':''}`;
   const el=$('#dspot');
+  const hk=roll?(landed?null:roll.event.kind):PU.waitingRollKind(v.phase), hintP=hk?`<p class="dhint">${esc(PU.rollHint(hk))}</p>`:'';
   if(!key){clearTimeout(T.nudgeT);el.innerHTML='';T.dkey='';return}
   if(key===T.dkey)return; T.dkey=key; clearTimeout(T.nudgeT);
   if(roll){
     const ev=roll.event, s=ev.success, hl=!landed||s===undefined?'neutral':s?'success':'fail', mine=roll.mine;
-    el.innerHTML=`<div class="dspot ${mine?'mine':'opp'}"><div class="dbox ${hl==='success'?'ok':hl==='fail'?'ko':''}" data-roll="${mine?'mine':'opponent'}"><div ${landed?'':`class="dbounce" style="--ms:${roll.ms}ms"`}>${dieSVG(ev.value,72,hl,landed?0:roll.ms)}</div><span class="tx"><span class="t1">${esc(G.teams[ev.roller].name)}</span><span class="t2">${landed?ev.value:ev.needed&&ev.needed<=6?(ev.needed===6?t('Serve 6','Needs a 6'):t(`Serve ${ev.needed} o più`,`Needs ${ev.needed} or more`)):ev.kind==='pull'?'Pull':t('Il dado rotola','Rolling')}</span></span></div></div>`;
+    el.innerHTML=`<div class="dspot ${mine?'mine':'opp'}">${mine?hintP:''}<div class="dbox ${hl==='success'?'ok':hl==='fail'?'ko':''}" data-roll="${mine?'mine':'opponent'}"><div ${landed?'':`class="dbounce" style="--ms:${roll.ms}ms"`}>${dieSVG(ev.value,72,hl,landed?0:roll.ms)}</div><span class="tx"><span class="t1">${esc(G.teams[ev.roller].name)}</span><span class="t2">${landed?ev.value:ev.needed&&ev.needed<=6?(ev.needed===6?t('Serve 6','Needs a 6'):t(`Serve ${ev.needed} o più`,`Needs ${ev.needed} or more`)):ev.kind==='pull'?'Pull':t('Il dado rotola','Rolling')}</span></span></div>${mine?'':hintP}</div>`;
   }else{
     const nudging=T.late&&!T.touched;
-    el.innerHTML=`<div class="dspot mine"><button type="button" class="dbox ask ${nudging?'pulse':''}" data-a="roll" data-k="die" ${T.touched?'disabled':''}><span class="${nudging?'nudge':''}" style="display:block">${dieSVG(5,72,'neutral',0,true)}</span><span class="tx"><span class="t1">${esc(goalOfRoll(v))}</span><span class="t2">${t('Tocca il dado!','Tap the die!')}</span></span></button></div>`;
+    el.innerHTML=`<div class="dspot mine">${hintP}<button type="button" class="dbox ask ${nudging?'pulse':''}" data-a="roll" data-k="die" ${T.touched?'disabled':''}><span class="${nudging?'nudge':''}" style="display:block">${dieSVG(5,72,'neutral',0,true)}</span><span class="tx"><span class="t1">${esc(goalOfRoll(v))}</span><span class="t2">${t('Tocca il dado!','Tap the die!')}</span></span></button></div>`;
     if(!T.late&&!T.touched)T.nudgeT=setTimeout(()=>{if(!G)return;T.late=true;T.dkey='';rDice(tableCtx())},4000);
   }
   startDice(el);
@@ -489,7 +506,7 @@ function renderOv(){
   if($('#ov-cu').dataset.k!==cuk){$('#ov-cu').dataset.k=cuk;
     if(!cu)$('#ov-cu').innerHTML='';
     else{const ev=cu.event,need=ev.needed??1,ok=ev.success===true,land=!G.roll,tmn=G.teams[ev.roller];
-      $('#ov-cu').innerHTML=`<div class="closeup ${cu.mine?'mine':'opp'} ${land?'landed':''}" ${land?'':'data-a="skipRoll"'}><div aria-live="polite"><p class="a">${esc(tmn.name)}</p><p class="b ${land?ok?'ok':'ko':''}">${land?ok?t('META!','GOAL!'):t('Niente meta!','No goal!'):t('Si gioca la meta!','Going for the goal!')}</p></div><div><p class="c">${need===6?t('Serve 6','Needs a 6'):t(`Serve ${need} o più`,`Needs ${need} or more`)}</p><div class="ns" aria-hidden="true">${[1,2,3,4,5,6].map(n=>`<span class="${n>=need?'y':''} ${land?n===ev.value?'hit':'dm':''}">${n}</span>`).join('')}</div></div><div class="dw" style="--ms:${cu.ms}ms">${dieSVG(ev.value,140,land?ok?'success':'fail':'neutral',land?0:cu.ms)}</div></div>`;startDice($('#ov-cu'))}}
+      $('#ov-cu').innerHTML=`<div class="closeup ${cu.mine?'mine':'opp'} ${land?'landed':''}" ${land?'':'data-a="skipRoll"'}><div aria-live="polite"><p class="a">${esc(tmn.name)}</p><p class="b ${land?ok?'ok':'ko':''}">${land?ok?t('META!','GOAL!'):t('Niente meta!','No goal!'):t('Si gioca la meta!','Going for the goal!')}</p>${land&&!ok&&ev.value===1?`<p class="hb">${t('Handblock: il disco passa alla difesa dove sei','Handblock: the defense gets the disc where you stand')}</p>`:''}</div><div><p class="c">${need===6?t('Serve 6','Needs a 6'):t(`Serve ${need} o più`,`Needs ${need} or more`)}</p><div class="ns" aria-hidden="true">${[1,2,3,4,5,6].map(n=>`<span class="${n>=need?'y':''} ${land?n===ev.value?'hit':'dm':''}">${n}</span>`).join('')}</div>${land?'':`<p class="hb">${t('Con 1 il lancio è sempre bloccato: niente meta, il disco passa alla difesa dove sei','A 1 always blocks the throw: no goal, the defense gets the disc where you stand')}</p>`}</div><div class="dw" style="--ms:${cu.ms}ms">${dieSVG(ev.value,140,land?ok?'success':'fail':'neutral',land?0:cu.ms)}</div></div>`;startDice($('#ov-cu'))}}
   // meta
   const gk=G?.goal&&scr==='table'&&!G.verdict?`${G.goal.scorer}${G.goal.before}`:'';
   if($('#ov-g').dataset.k!==gk){$('#ov-g').dataset.k=gk;
@@ -512,7 +529,7 @@ function startOnline(host){
   const a=host?S.t1:R.tid||'tequila-boom-boom', b=host?(R.opp||'tequila-boom-boom'):R.hostTeam;
   newGame('online',R.fmt,[a,b],{role:host?'host':'guest'});
 }
-function playCard(it){const v=G.shown,a=G.roll?null:PU.getPlayAction(v,it);if(!a)return false;done(it.deck==='defense'?'defend':'pick');apply(a);return true}
+function playCard(it){const v=G.shown,a=G.roll||G.approach?null:PU.getPlayAction(v,it);if(!a)return false;done(it.deck==='defense'?'defend':'pick');apply(a);return true}
 function restoreFocus(){if(!T.focus)return;const f=$(`[data-k="${T.focus}"]`);T.focus=null;f?.focus()}
 const A={
   dd:e=>{U.dd=U.dd===e.dataset.v?null:e.dataset.v;U.flt='Tutte';render()},
@@ -543,8 +560,8 @@ const A={
     if(dbl){if(!playCard(it)){T.sel=uid;renderTable()}return}T.sel=T.sel===uid?null:uid;renderTable()},
   play:()=>{const c=tableCtx();if(c.selected)playCard(c.selected)},
   hand:e=>{T.manual=e.dataset.v;T.sel=null;T.focus='h-'+e.dataset.v;renderTable()},
-  roll:()=>{const v=G.shown,a=rollAction(v);if(!a||G.roll)return;T.touched=true;T.dkey='';renderTable();clearTimeout(T.touchT);T.touchT=setTimeout(()=>{T.touched=false;T.dkey='';if(G)renderTable()},2000);done('roll');apply(a)},
-  passFT:()=>apply({type:'PASS_FREE_THROW',player:G.shown.myIndex}),
+  roll:()=>{const v=G.shown,a=rollAction(v);if(!a||G.roll||G.approach)return;T.touched=true;T.dkey='';renderTable();clearTimeout(T.touchT);T.touchT=setTimeout(()=>{T.touched=false;T.dkey='';if(G)renderTable()},2000);done('roll');apply(a)},
+  passFT:()=>G.approach?0:apply({type:'PASS_FREE_THROW',player:G.shown.myIndex}),
   pullOpen:()=>{T.pullOpen=true;renderAll()},pullLook:()=>{T.pullOpen=false;renderAll()},
   pull:e=>{T.pullOpen=false;apply({type:'CHOOSE_PULL_6',player:G.shown.myIndex,choice:e.dataset.v})},
   zoom:e=>{const c=tableCtx(),side=e.dataset.side,owner=side==='mine'?c.me:c.rival,deck=owner===(c.offenseCard?c.thrower:c.v.attacker)?'offense':'defense',item=deck==='offense'?c.offenseCard:c.defenseCard;if(!item)return;O.push({k:'zoomc',item,team:G.teams[owner]});done('look');renderOv()},

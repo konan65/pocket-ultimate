@@ -7,6 +7,7 @@ import { tr } from '../i18n';
 import { prefersReducedMotion, useMediaQuery } from '../useMediaQuery';
 import { Die3D } from './Die3D';
 import type { TeamPair } from './gameText';
+import { rollHint, waitingRollKind } from './rollHint';
 
 /** Time to think before the die starts asking to be touched */
 const NUDGE_MS = 4000;
@@ -143,16 +144,24 @@ export const DiceSpot: React.FC<DiceSpotProps> = ({
 
   const mine = roll ? roll.mine : true;
   const { event } = roll ?? {};
+  // The rules that hang on the number: shown while the die waits and while it rolls, not once it has landed
+  const kind = roll ? (landed ? null : roll.event.kind) : waitingRollKind(view.phase);
+  const hint = kind && (
+    <p className="max-w-[min(26rem,92vw)] rounded-xl bg-slate-950/90 px-3 py-1.5 text-center text-xs leading-snug font-semibold text-slate-200 short:text-[11px] desk:text-sm">
+      {rollHint(kind)}
+    </p>
+  );
   const success = event?.success;
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 z-30 flex justify-center px-3 ${
+      className={`pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center gap-2 px-3 ${
         mine
           ? 'bottom-[max(1rem,env(safe-area-inset-bottom))] tall:bottom-10 short:bottom-2'
           : 'top-[calc(env(safe-area-inset-top)+4rem)] short:top-12'
       }`}
       style={mine ? undefined : { top: rivalTop }}
     >
+      {mine && hint}
       {roll && event ? (
         <motion.div
           key={event.seq}
@@ -207,6 +216,7 @@ export const DiceSpot: React.FC<DiceSpotProps> = ({
           />
         )
       )}
+      {!mine && hint}
     </div>
   );
 };

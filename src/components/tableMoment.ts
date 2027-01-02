@@ -80,6 +80,20 @@ export function describeMoment(view: PublicPlayerView, teams: TeamPair): TableMo
     };
   }
 
+  // A Break that got through: the next throw is free, and the Trap is gone
+  if (view.freeThrowActive && last.outcome === 'complete') {
+    return {
+      title: tr('Buco riuscito!', 'Break completed!'),
+      effect: mine
+        ? tr('Free Throw: il prossimo lancio è gratis', 'Free Throw: your next throw is free')
+        : tr(`Free Throw per ${attacker}: rispondi solo con Layout D o Travel`, `Free Throw for ${attacker}: answer only with Layout D or Travel`),
+      reason: mine
+        ? tr('Sei libero dalla Trap. Vale per ogni lancio tranne lo Sparone', 'You’re free of the Trap. Works on every throw but the Huck')
+        : tr('La difesa può usare solo Layout D, Travel o passare', 'The defense can only use Layout D, Travel or pass'),
+      good: mine,
+    };
+  }
+
   if (view.trapped && (last.outcome === 'complete' || last.outcome === 'pull')) {
     return {
       title: tr('Trappato linea!', 'Sideline Trap!'),
