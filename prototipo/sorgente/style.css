@@ -174,8 +174,8 @@ footer .f3{font-size:10px}
 .lb-o{background:var(--rose)}.lb-d{background:var(--blue)}.lb-x{background:#8d86a0}
 .slot{position:absolute;left:50%;z-index:4;aspect-ratio:.68;height:35%;transform:translateX(-50%)}
 .slot>.tcard{height:100%;width:100%}
-.slot.enter>.tcard{animation:slotin .5s cubic-bezier(.2,.9,.3,1.1) both}
-@keyframes slotin{from{opacity:0;transform:translateY(var(--from,120px)) scale(.8)}to{opacity:1;transform:none}}
+.slot.enter>.tcard{animation:slotin .4s cubic-bezier(.23,1,.32,1) both}
+@keyframes slotin{from{opacity:0;transform:translateY(var(--from,120px)) scale(.9)}to{opacity:1;transform:none}}
 .slot .empty{display:grid;height:100%;width:100%;place-items:center;border-radius:calc(13*var(--u));border:calc(3*var(--u)) dashed rgb(255 255 255/.85);background:rgb(255 255 255/.16);text-align:center;font-size:max(11px,calc(14*var(--u)));line-height:1.25;color:#fff}
 .beaten{filter:brightness(.6) grayscale(1)}
 .pile{position:absolute;right:1.5%;z-index:3;height:calc(68*var(--u));width:calc(50*var(--u))}
@@ -325,3 +325,7 @@ button.dbox{pointer-events:auto}button.dbox:active{transform:scale(.95)}
 .slot .empty.myturn{border-color:var(--gold);background:rgb(255 197 61/.2);color:var(--gold);animation:myturn 1.4s ease-in-out infinite}
 @keyframes myturn{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.slot .empty.myturn{animation:none}}
+
+#ghosts{pointer-events:none}
+.zflash{position:absolute;left:0;right:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgb(255 197 61/.85),rgb(255 197 61/0) 70%);animation:zflash 1.4s cubic-bezier(.23,1,.32,1) both}
+@keyframes zflash{0%{opacity:0}30%{opacity:1}100%{opacity:.25}}

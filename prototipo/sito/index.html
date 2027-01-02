@@ -178,8 +178,8 @@ footer .f3{font-size:10px}
 .lb-o{background:var(--rose)}.lb-d{background:var(--blue)}.lb-x{background:#8d86a0}
 .slot{position:absolute;left:50%;z-index:4;aspect-ratio:.68;height:35%;transform:translateX(-50%)}
 .slot>.tcard{height:100%;width:100%}
-.slot.enter>.tcard{animation:slotin .5s cubic-bezier(.2,.9,.3,1.1) both}
-@keyframes slotin{from{opacity:0;transform:translateY(var(--from,120px)) scale(.8)}to{opacity:1;transform:none}}
+.slot.enter>.tcard{animation:slotin .4s cubic-bezier(.23,1,.32,1) both}
+@keyframes slotin{from{opacity:0;transform:translateY(var(--from,120px)) scale(.9)}to{opacity:1;transform:none}}
 .slot .empty{display:grid;height:100%;width:100%;place-items:center;border-radius:calc(13*var(--u));border:calc(3*var(--u)) dashed rgb(255 255 255/.85);background:rgb(255 255 255/.16);text-align:center;font-size:max(11px,calc(14*var(--u)));line-height:1.25;color:#fff}
 .beaten{filter:brightness(.6) grayscale(1)}
 .pile{position:absolute;right:1.5%;z-index:3;height:calc(68*var(--u));width:calc(50*var(--u))}
@@ -330,6 +330,10 @@ button.dbox{pointer-events:auto}button.dbox:active{transform:scale(.95)}
 @keyframes myturn{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.slot .empty.myturn{animation:none}}
 
+#ghosts{pointer-events:none}
+.zflash{position:absolute;left:0;right:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgb(255 197 61/.85),rgb(255 197 61/0) 70%);animation:zflash 1.4s cubic-bezier(.23,1,.32,1) both}
+@keyframes zflash{0%{opacity:0}30%{opacity:1}100%{opacity:.25}}
+
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#efedf4}button,input,textarea{font:inherit;color:inherit}
 #stage{height:100%;display:flex;align-items:center;justify-content:center}
 #phone{position:relative;flex:none;width:390px;height:844px;border-radius:40px;overflow:hidden;container-type:size;background:#efedf4;box-shadow:0 0 0 1px #d9d2ea,0 24px 60px rgba(76,34,168,.25)}
@@ -348,6 +352,10 @@ button.dbox{pointer-events:auto}button.dbox:active{transform:scale(.95)}
    Online e suoni sono simulati. Stato S (salvato), gioco G (in memoria), tavolo T (interfaccia del tavolo). */
 const PU=window.PU, D=window.DATA;
 const $=(q,r=document)=>r.querySelector(q), $$=(q,r=document)=>[...r.querySelectorAll(q)];
+/* animazioni: mai istantanee, sempre leggibili. Solo transform/opacity; con «riduci movimento» restano i cambi di stato senza spostamenti */
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const EASE='cubic-bezier(.23,1,.32,1)', EASE_IO='cubic-bezier(.77,0,.175,1)';
+const setHtml=(el,h)=>{if(!el||el._h===h)return false;el._h=h;el.innerHTML=h;return true};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const t=(a,b)=>PU.tr(a,b);
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${D.icons[n]||''}</svg>`;
@@ -635,7 +643,7 @@ function mountTable(){
   $('#tt')?.remove();
   const e=document.createElement('div');e.id='tt';e.className='tabletop';
   e.innerHTML=`${TBG}<div class="tt-col" id="tcol"><div class="rh" id="rh"></div>
-<div class="tt-fl"><div class="tt-in"><div class="field" id="field"><div id="fsvg"></div><div id="disc" class="disc"></div></div><div id="slots"></div><div class="mom" id="mom"></div><div id="actn"></div></div></div>
+<div class="tt-fl"><div class="tt-in"><div class="field" id="field"><div id="fsvg"></div><div id="disc" class="disc"></div></div><div id="ghosts"></div><div id="slots"></div><div class="mom" id="mom"></div><div id="actn"></div></div></div>
 <section class="hand" id="hand" aria-label="${t('Le tue carte','Your cards')}"></section><div id="selp"></div>
 <button type="button" class="tc c-menu" data-a="menu" aria-label="Menu" data-k="menu">${ic('menu')}</button><div class="tc c-top" id="ctop"></div><div class="ser" id="ser" hidden></div><div class="tc c-me" id="cme"></div><div class="tc c-hd" id="chd"></div></div>
 <div id="terr"></div><div id="dspot"></div>`;
@@ -701,20 +709,38 @@ function renderTable(){
   $('#rh').setAttribute('role','img');$('#rh').setAttribute('aria-label',t(`${tm[rival].name} ha ${rivalCards} carte`,`${tm[rival].name} has ${rivalCards} cards`));
   $('#rh').innerHTML=Array.from({length:rivalCards},(_,i)=>{const at=i-(rivalCards-1)/2;return `<span class="tback" style="transform:translateX(calc(${at*26-30}*var(--u))) translateY(calc(${-Math.abs(at)*1.5}*var(--u))) rotate(${-at*6.5}deg)"></span>`}).join('');
   $('#ser').innerHTML=G.series?`${ic('trophy')}<span>${t(`Partita ${G.series.n} di 3`,`Match ${G.series.n} of 3`)}</span><b>${G.series.wins[me]}-${G.series.wins[rival]}</b>`:'';$('#ser').hidden=!G.series;
-  $('#ctop').innerHTML=scoreHTML(v,rival);$('#cme').innerHTML=scoreHTML(v,me);
+  setHtml($('#ctop'),scoreHTML(v,rival));setHtml($('#cme'),scoreHTML(v,me));
+  const scKey=v.scores.join('-');
+  if(T.scSeen!==undefined&&T.scSeen!==scKey)T.bump=v.scores.map((n,i)=>n>(T.scPrev?.[i]??n));
+  T.scSeen=scKey;T.scPrev=v.scores.slice();
+  /* il punto si vede crescere, ma solo quando il festeggiamento ha liberato il tavolo */
+  if(T.bump&&!G.goal&&!G.verdict&&!G.approach){
+    if(!calm())[[rival,'#ctop'],[me,'#cme']].forEach(([i,sel])=>{if(!T.bump[i])return;const el=$(sel);
+      $('.sco',el)?.animate([{transform:'scale(1)',color:'inherit'},{transform:'scale(1.7)',color:'#ffc53d',offset:.35},{transform:'scale(1)',color:'inherit'}],{duration:700,easing:EASE});
+      $$('.pips i.on',el).pop()?.animate([{transform:'scale(0)'},{transform:'scale(1.6)',offset:.5},{transform:'scale(1)'}],{duration:600,easing:EASE})});
+    T.bump=null}
   $('#chd').innerHTML=['offense','defense'].map(id=>`<button type="button" class="${id==='offense'?'o':'d'}" aria-pressed="${c.hand===id}" data-a="hand" data-v="${id}" data-k="h-${id}">${id==='offense'?t('Attacco','Offense'):t('Difesa','Defense')} (${v.myHand[id].length})</button>`).join('');
   rField(c);
   const slot=side=>{
     const owner=side==='mine'?me:rival, deck=owner===(c.offenseCard?c.thrower:v.attacker)?'offense':'defense', item=deck==='offense'?c.offenseCard:c.defenseCard;
     const beaten=item&&deck==='offense'&&c.stopped, top=side==='rival'?'4.5%':'51.5%';
-    if(!item){T.slotUid[side]=null;return `<div class="slot" style="top:${top}"><div class="empty ${c.myAttack&&side==='mine'?'myturn':''}">${deck==='offense'?t('Carta attacco','Offense card'):t('Carta difesa','Defense card')}</div></div>`}
+    if(!item){T.slotUid[side]=null;return `<div class="slot" data-side="${side}" style="top:${top}"><div class="empty ${c.myAttack&&side==='mine'?'myturn':''}">${deck==='offense'?t('Carta attacco','Offense card'):t('Carta difesa','Defense card')}</div></div>`}
     const key=item.card.uid||item.card.typeId, fr=T.slotUid[side]!==key; T.slotUid[side]=key;
     const nm=PU.getCardName(item.card.typeId,item.card.uid);
-    return `<div class="slot ${fr?'enter':''}" style="top:${top};--from:${side==='mine'?120:-120}px"><button type="button" class="tcard ${beaten?'beaten':''}" data-a="zoom" data-side="${side}" data-k="z-${side}" aria-label="${esc(t(`Ingrandisci ${nm}`,`Enlarge ${nm}`))}">${face(v,item,tm[owner],false)}</button></div>`;
+    return `<div class="slot ${fr?'enter':''}" data-side="${side}" data-key="${esc(key)}" style="top:${top};--from:${side==='mine'?120:-120}px"><button type="button" class="tcard ${beaten?'beaten':''}" data-a="zoom" data-side="${side}" data-k="z-${side}" aria-label="${esc(t(`Ingrandisci ${nm}`,`Enlarge ${nm}`))}">${face(v,item,tm[owner],false)}</button></div>`;
   };
   const pile=(deck,top)=>{const n=deck==='offense'?v.offenseDeckCount:v.defenseDeckCount,nm=deck==='offense'?t('Attacco','Offense'):t('Difesa','Defense');return `<button type="button" class="pile" style="top:${top}" data-a="discards" data-k="p-${deck}" aria-label="${esc(t(`Mazzo ${nm}: ${n} carte. Vedi le carte giocate`,`${nm} deck: ${n} cards. See the cards played`))}"><span class="a"></span><span class="b"></span><span class="tback" style="position:absolute;inset:0"></span><span class="n">${nm} ${n}</span></button>`};
+  const oldSlots=$$('#slots .slot[data-key]');
   $('#slots').innerHTML=slot('rival')+slot('mine')+pile('offense','11%')+pile('defense','66%')+(v.lastRollEvent&&!c.rolling&&!over?`<span class="fdie" role="img" aria-label="${t(`Ultimo dado: ${v.lastRollEvent.value}`,`Last roll: ${v.lastRollEvent.value}`)}">${Array.from({length:9},(_,i)=>`<i class="${PIPS[v.lastRollEvent.value]?.includes(i)?'on':''}"></i>`).join('')}</span>`:'');
   mountCv($('#slots'));
+  /* le carte che lasciano il tavolo non spariscono: sfumano verso chi le ha giocate (la carta dipinta è già nel nodo vecchio) */
+  if(!calm())oldSlots.forEach(old=>{
+    const nw=$(`#slots .slot[data-side="${old.dataset.side}"]`);
+    if(nw&&nw.dataset.key===old.dataset.key)return;
+    const g=$('#ghosts'),card=old.firstElementChild;if(!g||!card)return;
+    g.append(old);
+    const dy=old.dataset.side==='mine'?26:-26,a=card.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateY(${dy}px) scale(.94)`}],{duration:260,easing:EASE,fill:'forwards'});
+    a.onfinish=()=>old.remove();setTimeout(()=>old.remove(),600)});
   rMoment();
   const ser=G.series, sOver=seriesOver(), wn=over?tm[v.winner].name:'';
   const serLine=ser?`<p class="srs">${t('Serie','Series')} ${ser.wins[me]} - ${ser.wins[rival]}</p>`:'';
@@ -742,8 +768,13 @@ function rHand(c,ok,myTurn){
   const style=(it,i)=>{const at=i-(c.cards.length-1)/2,sel=it.card.uid===T.sel,spread=Math.min(1,4/Math.max(1,c.cards.length-1));return `z-index:${sel?9:i};transform:translateX(calc(-50% + ${at*spread}*(var(--wide) - 114*var(--u))/4)) translateY(calc(${sel?-16:Math.abs(at)**2*1.5}*var(--u))) rotate(${sel?0:at*4}deg)`};
   if(T.handKey!==key){
     T.handKey=key;
+    const before={};$$('.tcard',h).forEach(b=>{before[b.dataset.u]=getComputedStyle(b).transform});
     h.innerHTML=c.cards.map((it,i)=>{const {uid,typeId}=it.card,dim=myTurn&&!ok(it);return `<button type="button" class="tcard" data-u="${uid}" data-a="card" data-k="c-${uid}" aria-pressed="${uid===T.sel}" aria-label="${esc(PU.getCardName(typeId,uid))}" style="${style(it,i)}">${face(v,it,G.teams[G.me])}${dim&&uid!==T.sel?'<span class="dim"></span>':''}</button>`}).join('');
     mountCv(h);
+    /* chi resta nella mano scivola al nuovo posto, chi arriva (pescata, mano nuova) entra dal basso */
+    if(!calm())$$('.tcard',h).forEach((b,i)=>{const o=before[b.dataset.u];
+      if(o&&o!=='none'){const n=getComputedStyle(b).transform;if(n!==o)b.animate([{transform:o},{transform:n}],{duration:280,easing:EASE})}
+      else b.animate([{opacity:0,translate:'0 40px',scale:.9},{opacity:1,translate:'0 0',scale:1}],{duration:340,delay:i*35,easing:EASE,fill:'backwards'})});
   }else{
     c.cards.forEach((it,i)=>{const b=$(`[data-u="${it.card.uid}"]`,h);if(!b)return;const sel=it.card.uid===T.sel,dim=myTurn&&!ok(it);b.setAttribute('aria-pressed',sel);b.style.cssText=style(it,i);$('.dim',b)?.remove();if(dim&&!sel)b.insertAdjacentHTML('beforeend','<span class="dim"></span>');
       const lab=$('.lab',b);if(lab){const lb=PU.getCardLabel(v,it);lab.className='lab '+(PU.isSapuc(it.card.uid)||lb.useless?'lb-x':it.deck==='offense'?'lb-o':'lb-d');lab.innerHTML=(lb.die?ic('dices'):'')+esc(lb.text)}});
@@ -769,6 +800,7 @@ function rField(c){
   const d=$('#disc');
   if(!T.flying)$$('.pullfly,.shadowpull',f).forEach(e=>e.remove());
   if(T.flying){
+    T.discSkip=true;
     d.style.visibility='hidden';
     if(T.flyNew){T.flyNew=false;const from=T.flyFrom,s=laneX(from),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,dur=FLIGHT-250;
       const sh=document.createElement('span');sh.className='shadowpull';const fl=document.createElement('div');fl.className='pullfly';fl.innerHTML=`<div>${discHTML(dteam)}</div>`;
@@ -779,9 +811,20 @@ function rField(c){
       done('roll');}
   }else{
     d.style.visibility='';
-    d.style.left=x+'%';d.style.top=y+'%';
-    d.innerHTML=`<div class="p">${discHTML(dteam)}${(trapped||v.freeThrowActive||v.isFreeThrowClash)&&!pulling?`<span class="tag ${trapped?'tr':'ft'}">${trapped?t('Trap: solo Buco','Trap: Break only'):'Free Throw'}</span>`:''}</div>`;
+    /* il disco viaggia da un punto all'altro (transform, partendo da dove si trova adesso) */
+    const pos=x+'|'+y, from=T.discPos!==undefined&&T.discPos!==pos&&!T.discSkip&&!calm()?d.getBoundingClientRect():null;
+    T.discAnim?.cancel();
+    d.style.left=x+'%';d.style.top=y+'%';T.discSkip=false;T.discPos=pos;
+    if(from){const to=d.getBoundingClientRect(),dx=from.left-to.left,dy=from.top-to.top;
+      if(Math.abs(dx)+Math.abs(dy)>3)T.discAnim=d.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],{duration:620,easing:EASE_IO})}
+    const dh=`<div class="p">${discHTML(dteam)}${(trapped||v.freeThrowActive||v.isFreeThrowClash)&&!pulling?`<span class="tag ${trapped?'tr':'ft'}">${trapped?t('Trap: solo Buco','Trap: Break only'):'Free Throw'}</span>`:''}</div>`;
+    if(setHtml(d,dh)&&T.discTeam!==undefined&&T.discTeam!==dteam.id&&!calm())d.firstElementChild.animate([{scale:1},{scale:1.35},{scale:1}],{duration:380,easing:EASE});
+    T.discTeam=dteam.id;
   }
+  /* meta: l'End Zone dove entra il disco si accende */
+  let zf=$('#zflash',f);
+  if(G.approach==='fly'&&!calm()){if(!zf){zf=document.createElement('div');zf.id='zflash';zf.className='zflash';zf.style.cssText=goal===3?'top:0;height:16%':'top:80%;height:20%';f.insertBefore(zf,$('#disc'))}}
+  else if(zf)zf.remove();
 }
 
 /* il dado in basso (o in alto quando tira l'avversario) */
@@ -801,6 +844,7 @@ function rDice(c){
   const hk=roll?(landed?null:roll.event.kind):PU.waitingRollKind(v.phase), hintP=hk?`<p class="dhint">${esc(PU.rollHint(hk))}</p>`:'';
   if(!key){clearTimeout(T.nudgeT);el.innerHTML='';T.dkey='';return}
   if(key===T.dkey)return; T.dkey=key; clearTimeout(T.nudgeT);
+  const ek=roll?`r${roll.event.seq}`:`w${wk}`, enter=T.dEnter!==ek; T.dEnter=ek;
   if(roll){
     const ev=roll.event, s=ev.success, hl=!landed||s===undefined?'neutral':s?'success':'fail', mine=roll.mine;
     el.innerHTML=`<div class="dspot ${mine?'mine':'opp'}">${mine?hintP:''}<div class="dbox ${hl==='success'?'ok':hl==='fail'?'ko':''}" data-roll="${mine?'mine':'opponent'}"><div ${landed?'':`class="dbounce" style="--ms:${roll.ms}ms"`}>${dieSVG(ev.value,72,hl,landed?0:roll.ms)}</div><span class="tx"><span class="t1">${esc(G.teams[ev.roller].name)}</span><span class="t2">${landed?ev.value:ev.needed&&ev.needed<=6?(ev.needed===6?t('Serve 6','Needs a 6'):t(`Serve ${ev.needed} o più`,`Needs ${ev.needed} or more`)):ev.kind==='pull'?'Pull':t('Il dado rotola','Rolling')}</span></span></div>${mine?'':hintP}</div>`;
@@ -810,6 +854,7 @@ function rDice(c){
     if(!T.late&&!T.touched)T.nudgeT=setTimeout(()=>{if(!G)return;T.late=true;T.dkey='';rDice(tableCtx())},4000);
   }
   startDice(el);
+  if(enter&&!calm())el.firstElementChild?.animate([{opacity:0,transform:'translateY(14px) scale(.96)'},{opacity:1,transform:'none'}],{duration:240,easing:EASE});
 }
 
 /* ======================= FINESTRE ======================= */

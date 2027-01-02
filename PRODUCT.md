@@ -37,6 +37,7 @@ Regolamento completo (it/en) nel gioco; 9 squadre in `public/teams/manifest.json
 - Una sola cosa importante per schermata; tutto il resto in un passo successivo o in una scheda.
 - Il dado e le carte sono il cuore: si vedono e si toccano, senza testo da leggere prima.
 - Le regole del gioco originale non si cambiano per comodità di interfaccia.
+- Le animazioni non sono mai istantanee: ogni cambiamento (carta giocata, carta che esce, disco, punto, dado) deve restare visibile il tempo di capire cosa è successo. Con «riduci movimento» restano i cambi di stato, senza spostamenti.
 
 ## Accessibility & Inclusion
 Telefono come dispositivo principale: aree da toccare di almeno 44 px, testo leggibile, rispetto di «riduci animazioni». Lingua italiana e inglese.
