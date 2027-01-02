@@ -637,14 +637,3 @@ describe('Sapuc, the rare card', () => {
     expect(getPlayableOffenseCardUids({ ...state, trapped: true })).not.toContain(sapuc.uid);
   });
 });
-
-describe('a match to try one card', () => {
-  it.each([['huck', 'offense', 0], ['layout_d', 'defense', 1]] as const)('%s is in the opening %s hand, with the turn to play it', (id, deck, attacker) => {
-    const state = createInitialGameState({ startWith: id, rng: () => 0.95 });
-    expect(state.hands[0][deck][0].typeId).toBe(id);
-    expect(state.attacker).toBe(attacker);
-    expect([...state.offenseDeck, ...state.hands[0].offense, ...state.hands[1].offense].some((card) => isSapuc(card.uid))).toBe(false);
-    expect(state.offenseDeck.length + state.hands[0].offense.length + state.hands[1].offense.length).toBe(32);
-    expect(state.defenseDeck.length + state.hands[0].defense.length + state.hands[1].defense.length).toBe(31);
-  });
-});

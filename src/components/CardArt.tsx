@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { CardTypeId } from '../engine/types';
 import { isSapuc } from '../engine/cards';
-import { useMyCard } from '../mycard/store';
 import { PaintedCard } from './PaintedCard';
 import { SapucArt } from './SapucArt';
 import { resolveCardArt, useTeams, type TeamConfig } from '../teams';
@@ -29,8 +28,6 @@ export const CardArt: React.FC<CardArtProps> = ({
   const { teams: allTeams } = useTeams();
   const resolved = resolveCardArt(team, cardId, cardUid, allTeams);
 
-  const mine = useMyCard(cardId, team.id);
-
   const [stage, setStage] = useState<ArtStage>(
     resolved.isCustom ? 'custom' : 'painted',
   );
@@ -43,15 +40,13 @@ export const CardArt: React.FC<CardArtProps> = ({
   if (isSapuc(cardUid)) return <SapucArt className={className} showName={showBadges} />;
 
   const activeSrc =
-    mine
-      ? null
-      : stage === 'custom'
+    stage === 'custom'
       ? resolved.src
       : stage === 'default'
         ? resolved.defaultSrc
         : null;
 
-  if (activeSrc || stage === 'painted' || mine) {
+  if (activeSrc || stage === 'painted') {
     return (
       <div
         className={`relative overflow-hidden bg-slate-200 ${className}`}

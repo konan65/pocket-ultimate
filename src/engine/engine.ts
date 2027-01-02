@@ -177,16 +177,13 @@ export interface CreateGameOptions {
   rng?: Rng;
   /** To try the rare card: the first player finds it in the opening hand */
   startWithSapuc?: boolean;
-  /** To try a card: the first player has it in the opening hand, and the turn to play it */
-  startWith?: CardTypeId;
 }
 
 export function createInitialGameState(options: CreateGameOptions = {}): GameState {
   const rng = options.rng ?? Math.random;
   const scoreLimit = options.scoreLimit ?? 7;
   const startingAttacker: PlayerIndex =
-    options.startingAttacker ??
-    (options.startWith ? (options.startWith in OFFENSE_CARDS ? 0 : 1) : rng() < 0.5 ? 0 : 1);
+    options.startingAttacker ?? (rng() < 0.5 ? 0 : 1);
   const startingDefender = otherPlayer(startingAttacker);
 
   let offenseDeck = dealSapuc(shuffle(buildOffenseDeck(), rng), rng);
@@ -196,16 +193,6 @@ export function createInitialGameState(options: CreateGameOptions = {}): GameSta
     const at = offenseDeck.findIndex((card) => card.typeId === 'huck');
     const sapuc = dealSapuc([offenseDeck[at]], () => 1);
     offenseDeck = [...sapuc, ...offenseDeck.filter((_, i) => i !== at)];
-  }
-
-  const { startWith } = options;
-  if (startWith) {
-    const first = <T extends { typeId: CardTypeId }>(deck: T[]) => {
-      const at = deck.findIndex((card) => card.typeId === startWith);
-      return at < 0 ? deck : [deck[at], ...deck.filter((_, i) => i !== at)];
-    };
-    offenseDeck = first(dealSapuc(offenseDeck, () => 0));
-    defenseDeck = first(defenseDeck);
   }
 
   const p0Off = offenseDeck.slice(0, 5);
