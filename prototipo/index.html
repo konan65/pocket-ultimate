@@ -425,7 +425,7 @@ let G=null;                         // partita
 let T={};                           // interfaccia del tavolo
 let focusBack=null;
 const toast=m=>{const e=$('#toast');e.textContent=m;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.style.opacity=0},2800)};
-const clearTT=()=>[T.nudgeT,T.momT,T.pullT,T.flyT,T.touchT].forEach(clearTimeout);
+const clearTT=()=>[T.holdT,T.nudgeT,T.momT,T.pullT,T.flyT,T.touchT].forEach(clearTimeout);
 
 /* ======================= LOBBY ======================= */
 const avatar=tm=>tm.logo?`<span class="av img"><img src="${tm.logo}" alt=""></span>`:`<span class="av" aria-hidden="true" style="background:linear-gradient(135deg,${tm.colors.primary},${tm.colors.secondary})">${esc(tm.shortName)}</span>`;
@@ -567,7 +567,7 @@ function startDice(root=document){
 }
 
 /* ======================= PARTITA ======================= */
-const ROLL_MS=1900, GOAL_MS=3000, FLIGHT=1600, VERDICT=1000, APPROACH=1700, LANDED=800, SHOW_MOMENT=2200;
+const ROLL_MS=1900, GOAL_MS=3000, FLIGHT=1600, VERDICT=1000, APPROACH=1700, CLASH_HOLD=1150, LANDED=800, SHOW_MOMENT=2200;
 const isGoalAttempt=b=>b.phase==='OFFENSE_ROLL'&&!!b.pendingOffenseCard&&(b.pendingNeededRoll??7)<=6&&PU.getTargetRelZone(b.pendingOffenseCard.typeId,PU.toRelZone(b.discZone,b.attacker))===3;
 const rollMs=b=>isGoalAttempt(b)?GOAL_MS:ROLL_MS;
 const viewOf=(st,me)=>PU.sanitizeStateForPlayer(st,me);
@@ -662,6 +662,14 @@ function shownChanged(){
     if(m){T.moment={...m,id};clearTimeout(T.momT);T.momT=setTimeout(()=>{T.moment=null;T.momKey='';rMoment()},SHOW_MOMENT)}
     else if(v.phase==='DEFENSE_PLAY'&&v.attacker===v.myIndex)T.moment=null;
     T.momKey=''}
+  /* COMPORTAMENTO CORRETTO (confermato): se l'avversario annulla il mio lancio con una difesa speciale
+     (Travel, Reset, Layout D, Stall out), le due carte restano sul tavolo, la mia in grigio, per lo stesso
+     istante che si vede quando sono io a difendere; poi spariscono e tocca a me. Mai sparire subito. */
+  const lc=v.lastClash?.seq;
+  if(v.phase==='OFFENSE_PLAY'&&PU.getActingPlayer(v)===v.myIndex&&lc!==undefined&&lc!==T.clashSeen){
+    T.holdSeq=lc;clearTimeout(T.holdT);done('clash');
+    T.holdT=setTimeout(()=>{T.holdSeq=null;if(G&&scr==='table')renderTable()},CLASH_HOLD)}
+  T.clashSeen=lc;
   if(v.phase==='GAME_OVER'&&v.winner!==null){countGame();done('win')}
   goalCheck();
   renderAll();
@@ -709,7 +717,7 @@ function tableCtx(){
   const hand=T.manual??(attacking?'offense':'defense');
   const cards=v.myHand[hand].map(card=>({deck:hand,card}));
   const selected=G.approach?null:cards.find(x=>x.card.uid===T.sel)||null;
-  const pending=v.pendingOffenseCard, myAttack=v.phase==='OFFENSE_PLAY'&&acting===me, resolved=pending||myAttack||v.phase.startsWith('PULL')?null:v.lastClash, thrower=resolved?.attacker??v.attacker;
+  const pending=v.pendingOffenseCard, myAttack=v.phase==='OFFENSE_PLAY'&&acting===me&&!(T.holdSeq!=null&&T.holdSeq===v.lastClash?.seq), resolved=pending||myAttack||v.phase.startsWith('PULL')?null:v.lastClash, thrower=resolved?.attacker??v.attacker;
   const offenseCard=pending?{deck:'offense',card:pending}:resolved?{deck:'offense',card:{uid:resolved.offenseUid??'',typeId:resolved.offenseCard}}:null;
   const defenseCard=pending?(v.pendingDefenseCard&&{deck:'defense',card:v.pendingDefenseCard}):resolved?.defenseCard?{deck:'defense',card:{uid:resolved.defenseUid??'',typeId:resolved.defenseCard}}:null;
   const stopped=resolved?.outcome==='turnover'||resolved?.outcome==='cancelled';
@@ -1019,7 +1027,7 @@ document.addEventListener('keydown',ev=>{
 });
 
 /* ======================= PANNELLO DI PROVA ======================= */
-const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['nav','Cambia scheda in basso (Impara, Altro)'],['lang','Passa all’inglese (scheda Altro)']];
+const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['clash','Gioca un lancio e fatti annullare da una difesa speciale: le carte restano un attimo (la tua in grigio), poi spariscono'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['nav','Cambia scheda in basso (Impara, Altro)'],['lang','Passa all’inglese (scheda Altro)']];
 function tests(){
   if(!$('#tests'))return;
   const n=TESTS.filter(([k])=>S.done[k]).length;
