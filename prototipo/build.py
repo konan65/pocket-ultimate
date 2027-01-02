@@ -1,64 +1,84 @@
-"""Costruisce prototipo/index.html: un solo file, CSS e JS inline, immagini in data URI.
-Uso: python3 prototipo/build.py   (dalla radice della repo)"""
-import base64, io, json, os
+"""Costruisce prototipo/index.html: un solo file, CSS e JS inline, immagini e font in data URI.
+Uso (dalla radice della repo):  python3 prototipo/build.py
+Il motore (regole, bot, testi, disegno delle carte) è il codice vero di src/, impacchettato con rolldown."""
+import base64, io, json, os, subprocess
 from PIL import Image
 
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 P = os.path.join(R, 'prototipo')
 SRC = os.path.join(P, 'sorgente')
+GEN = os.path.join(SRC, '.gen')
 
 
-def uri(im, fmt, mime, **kw):
-    b = io.BytesIO(); im.save(b, fmt, **kw)
-    return f'data:{mime};base64,' + base64.b64encode(b.getvalue()).decode()
+def run(*a):
+    subprocess.run(a, cwd=R, check=True)
 
 
-# carte vere del gioco, ridotte (le foto originali sono 600x450)
-IMG = {}
-for f in sorted(os.listdir(f'{R}/public/cards/default')):
-    im = Image.open(f'{R}/public/cards/default/{f}').convert('RGB'); im.thumbnail((240, 180))
-    IMG[f[:-4]] = uri(im, 'JPEG', 'image/jpeg', quality=62, optimize=True)
+os.makedirs(GEN, exist_ok=True)
+run('npx', 'rolldown', '-c', 'prototipo/rolldown.motore.mjs')
+run('npx', 'rolldown', '-c', 'prototipo/rolldown.regole.mjs')
+run('node', 'prototipo/sorgente/.gen/regole.mjs', 'prototipo/sorgente/.gen/regole.json')
+run('node', 'prototipo/icone.mjs', 'prototipo/sorgente/.gen/icone.json')
 
-# stemmi delle squadre che ne hanno uno
-LOGOS = {}
-for t in sorted(os.listdir(f'{R}/public/teams')):
-    d = f'{R}/public/teams/{t}'
-    if not os.path.isdir(d): continue
-    for g in os.listdir(d):
-        if g.startswith('logo') and g.endswith('.png'):
-            im = Image.open(f'{d}/{g}').convert('RGBA'); im.thumbnail((96, 96))
-            LOGOS[t] = uri(im, 'PNG', 'image/png', optimize=True)
 
-css = open(f'{SRC}/style.base.css').read() + '\n' + open(f'{SRC}/style.pu.css').read()
+def b64(path):
+    return base64.b64encode(open(path, 'rb').read()).decode()
+
+
+def thumb(path, size):
+    im = Image.open(path).convert('RGBA'); im.thumbnail((size, size))
+    b = io.BytesIO(); im.save(b, 'PNG', optimize=True)
+    return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+
+
+man = json.load(open(f'{R}/public/teams/manifest.json'))
+teams = []
+for t in man['teams']:
+    logo = t.get('logo')
+    teams.append({
+        'id': t['id'], 'name': t['name'], 'shortName': t['shortName'], 'divisions': t['divisions'],
+        'colors': t['colors'], 'isMixTeam': bool(t.get('isMixTeam')),
+        'cards': sum(len(v) for v in (t.get('cardArt') or {}).values()),
+        'logo': thumb(f'{R}/public/teams/{logo[len("./teams/"):]}', 96) if logo else None,
+    })
+
+data = {
+    'teams': teams,
+    'icons': json.load(open(f'{GEN}/icone.json')),
+    'rules': json.load(open(f'{GEN}/regole.json')),
+    'giorgio': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio-head.webp'),
+    'scene': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio.webp'),
+}
+font = 'data:font/woff2;base64,' + b64(f'{R}/src/table/barlow-condensed-latin-700-normal.woff2')
+css = (f"@font-face{{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url({font}) format('woff2')}}\n"
+       + open(f'{SRC}/style.css').read() + '\n' + open(f'{SRC}/panel.css').read())
+engine = open(f'{GEN}/motore.js').read()
 js = open(f'{SRC}/app.js').read()
-data = 'const IMG=' + json.dumps(IMG) + ',LOGOS=' + json.dumps(LOGOS) + ';'
 
-seg = lambda label: f'<div class="seg" role="group" aria-label="{label}"><button type="button" data-a="role" data-v="u">Utente</button><button type="button" data-a="role" data-v="a">Admin</button></div>'
-sw = lambda i, t, d, a: f'<section><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>{t}</h2><p class="s20 t2">{d}</p></div><button type="button" role="switch" class="sw" id="{i}" aria-label="{t}" data-a="{a}"><i></i></button></div></section>'
-sc = lambda a, v, l: f'<button type="button" class="btn outline M" data-a="{a}" data-v="{v}">{l}</button>'
-
+sc = lambda v, l: f'<button type="button" class="pb" data-a="start" data-v="{v}">{l}</button>'
 html = f'''<!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>Pocket Ultimate, prototipo</title>
-<meta name="claude:search" content="Prototipo cliccabile dell'app mobile di Pocket Ultimate, il gioco di carte sull'Ultimate Frisbee. Si prova come utente o come admin: scelta della squadra, partita contro la CPU, online con codice stanza, in due sullo stesso telefono, proposta di foto per le carte; area admin con approvazione delle foto, squadre e admin autorizzati. Telefono a sinistra, pannello di prova con attività e note a destra.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<meta name="claude:search" content="Prototipo cliccabile dell'app mobile di Pocket Ultimate, il gioco di carte sull'Ultimate Frisbee, nella grafica «tavolo» del gioco vero. Solo ruolo utente: scelta squadra, partita contro il computer, online con codice stanza, in due sullo stesso telefono, regole e tutorial. Telefono a sinistra, pannello di prova con attività e note a destra.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>{css}</style></head><body>
 <div id="stage">
-<div id="bar">{seg('Prova come')}<button type="button" class="btn M" data-a="panel">Prova</button></div>
+<div id="bar"><button type="button" class="pb solid" data-a="panel">Prova</button></div>
 <div id="phone" data-figma="Mobile / 390x844"><div id="app"></div><div id="ov"></div><div id="toast" role="status" aria-live="polite"></div></div>
 <aside id="panel" aria-label="Pannello di prova">
-<div style="display:flex;justify-content:space-between;align-items:center"><div><h1>Prova Pocket Ultimate</h1><p class="t2">Schermata: <b class="m" style="color:var(--text)" id="where"></b></p></div><button type="button" class="btn M only-m" data-a="panel">Chiudi</button></div>
-<section><h2>Usa l’app come</h2>{seg('Usa l’app come')}<p class="s20 t2">I ruoli condividono i dati: una foto proposta dall’utente arriva all’admin, e la risposta dell’admin torna all’utente. Le squadre nuove compaiono a tutti.</p></section>
-<details class="pd"><summary><span>Cose da provare</span><span class="t2" id="tn"></span><i aria-hidden="true"></i></summary><div class="pdb"><ul class="tests" id="tests"></ul></div></details>
-<details class="pd"><summary><span>Parti da</span><i aria-hidden="true"></i></summary><div class="pdb"><h2 class="s20 t2">Utente</h2><div class="codes">{sc('start','first','Primo accesso')}{sc('start','home','Home')}{sc('start','cpu','Partita contro la CPU')}{sc('start','match','Punto decisivo, 2–2')}{sc('start','hot','Partita in due')}{sc('start','room','Stanza online in attesa')}{sc('start','online','Stanza online pronta')}{sc('start','win','Fine partita, vittoria')}{sc('start','lose','Fine partita, sconfitta')}{sc('start','photos','Le mie foto')}</div><h2 class="s20 t2">Admin</h2><div class="codes">{sc('start','alogin','Accesso')}{sc('start','adm','Dashboard con foto da guardare')}{sc('start','admEmpty','Dashboard, niente da fare')}</div><p class="s20 t2">Partita ai 3 punti, regole semplificate. Giocatori, squadre, foto e indirizzi sono di esempio.</p></div></details>
-<details class="pd"><summary><span>Simula il telefono</span><i aria-hidden="true"></i></summary><div class="pdb"><section><h2>Telefono</h2><div class="seg" role="group" aria-label="Telefono"><button type="button" data-a="os" data-v="ios">iPhone</button><button type="button" data-a="os" data-v="and">Android</button></div></section>{sw('web','Aperta dal browser','Spento: aperta dalla schermata Home, come app','web')}{sw('offl','Senza connessione','Prova gli invii falliti, la partita online e il «Riprova»','offl')}{sw('deny','Account non autorizzato','Prova l’accesso admin con un account che non è nell’elenco','deny')}</div></details>
-<details class="pd"><summary><span>Dati di esempio</span><i aria-hidden="true"></i></summary><div class="pdb"><section><h2>Partita online</h2><div class="codes">{sc('simOpp','','Un avversario entra nella stanza')}</div><p class="s20 t2">Se hai creato una stanza, fa entrare un avversario. Per entrare tu in una stanza usa il codice PU-4821 (PU-9999 è piena).</p></section><section><h2>Foto</h2><div class="codes">{sc('simPhoto','','Arriva una foto da un giocatore')}</div><p class="s20 t2">Passa ad Admin per guardarla. Puoi anche caricare foto tue: restano nel browser e non vengono inviate.</p></section></div></details>
-<details class="pd"><summary><span>Note</span><span class="t2" id="ncount"></span><i aria-hidden="true"></i></summary><div class="pdb"><label for="note" class="s20 t2">Nota su questa schermata</label><textarea id="note" rows="2" placeholder="Cosa cambieresti qui?"></textarea><div class="codes"><button type="button" class="btn M" data-a="note">Aggiungi nota</button><span id="cn" hidden><button type="button" class="btn outline M" data-a="copyNotes">Copia tutte</button></span></div><ul id="notes"></ul></div></details>
-<section><button type="button" class="btn ghost M" style="align-self:flex-start;margin-left:-12px" data-a="reset">Ricomincia da capo</button></section>
+<div style="display:flex;justify-content:space-between;align-items:center"><div><h1>Prova Pocket Ultimate</h1><p class="t2" style="margin:0">Schermata: <b class="mono" style="color:var(--tx)" id="where"></b></p></div><button type="button" class="pb only-m" data-a="panel">Chiudi</button></div>
+<details class="pd" open><summary><span>Cose da provare</span><span class="t2" id="tn"></span><i aria-hidden="true"></i></summary><div class="pdb"><ul class="tests" id="tests"></ul></div></details>
+<details class="pd"><summary><span>Parti da</span><i aria-hidden="true"></i></summary><div class="pdb"><div class="codes">{sc('L01','Lobby')}{sc('L02','Menu squadre')}{sc('L03','Online')}{sc('L04','In due')}{sc('L05','Partita in sospeso')}{sc('L07','Impara con Giorgio')}</div>
+<h2 class="s20 t2">Tavolo</h2><div class="codes">{sc('M01','Tira il pull')}{sc('M02','Attacchi')}{sc('M03','Carta scelta')}{sc('M04','Difendi')}{sc('M05','Lancio per la meta')}{sc('M06','Pull perfetto (6)')}{sc('G01','Meta segnata')}{sc('F01','Vittoria')}{sc('F02','Sconfitta')}{sc('H01','Passa il telefono')}</div>
+<h2 class="s20 t2">Online</h2><div class="codes">{sc('R01','Stanza creata')}{sc('R02','Avversario arrivato')}{sc('R03','Server non raggiungibile')}{sc('J01','Entro con PU-4821')}{sc('J02','Stanza piena')}{sc('J03','Stanza non trovata')}{sc('D02','Connessione persa')}</div>
+<p class="s20 t2">Partite ai 7 punti (ai 3 negli scenari di fine partita). Regole, bot e carte sono quelli del gioco vero; giocatori, stanze e connessione sono simulati.</p></div></details>
+<details class="pd"><summary><span>Simula</span><i aria-hidden="true"></i></summary><div class="pdb"><section><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>Senza connessione</h2><p class="s20 t2" style="margin:0">Prova la stanza online e la partita online quando la rete cade</p></div><button type="button" role="switch" class="sw" id="offl" aria-label="Senza connessione" aria-checked="false" data-a="offl"><i></i></button></div></section></div></details>
+<details class="pd"><summary><span>Dati di esempio</span><i aria-hidden="true"></i></summary><div class="pdb"><section><h2>Partita online</h2><div class="codes"><button type="button" class="pb" data-a="simOpp">Un avversario entra nella stanza</button></div><p class="s20 t2">Se hai creato una stanza, fa entrare un avversario. Per entrare tu in una stanza usa il codice PU-4821 (PU-9999 è piena, gli altri non esistono).</p></section></div></details>
+<details class="pd"><summary><span>Note</span><span class="t2" id="ncount"></span><i aria-hidden="true"></i></summary><div class="pdb"><label for="note" class="s20 t2">Nota su questa schermata</label><textarea id="note" rows="2" placeholder="Cosa cambieresti qui?"></textarea><div class="codes"><button type="button" class="pb solid" data-a="note">Aggiungi nota</button><span id="cn" hidden><button type="button" class="pb" data-a="copyNotes">Copia tutte</button></span></div><ul id="notes"></ul></div></details>
+<section><button type="button" class="pb ghost" style="align-self:flex-start" data-a="reset">Ricomincia da capo</button></section>
 </aside></div>
-<input type="file" id="file" accept="image/*" hidden>
+<script>window.DATA={json.dumps(data, ensure_ascii=False)};</script>
+<script>{engine}</script>
 <script>
-{data}
 {js}</script></body></html>'''
 
 out = f'{P}/index.html'
