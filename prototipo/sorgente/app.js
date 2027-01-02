@@ -611,13 +611,14 @@ document.addEventListener('keydown',ev=>{
 /* ======================= PANNELLO DI PROVA ======================= */
 const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['nav','Cambia scheda in basso (Impara, Altro)'],['lang','Passa all’inglese (scheda Altro)']];
 function tests(){
+  if(!$('#tests'))return;
   const n=TESTS.filter(([k])=>S.done[k]).length;
   $('#tests').innerHTML=TESTS.map(([k,l])=>`<li class="${S.done[k]?'ok':''}"><span class="bx">${S.done[k]?'✓':''}</span><span>${l}</span></li>`).join('');
   $('#tn').textContent=n+'/'+TESTS.length;
 }
 const NAMES={L00:'Caricamento',L01:'Home',L02:'Squadre, menu aperto',L03:'Online, crea stanza',J00:'Online, entra con codice',L04:'In due, squadre e formato',L10:'Da solo, squadre e formato',L08:'Scheda Impara',L09:'Scheda Altro',L05:'Home, partita in sospeso',L06:'Regole',L07:'Impara con Giorgio',R01:'Stanza creata',R02:'Avversario arrivato',R03:'Server non raggiungibile',J01:'Entri in una stanza',J02:'Stanza piena',J03:'Stanza non trovata',M01:'Tavolo, tira il pull',M02:'Tavolo, attacchi',M03:'Carta scelta',M04:'Tavolo, difendi',M05:'Lancio per la meta',M06:'Pull perfetto',M07:'Menu della partita',M08:'Carte già giocate',M09:'Cronologia',M10:'Carta ingrandita',G01:'Meta',F01:'Fine partita, vittoria',F02:'Fine partita, sconfitta',B01:'Serie, partita vinta',B02:'Serie, partita 2 di 3',B03:'Serie vinta',B04:'Serie persa',H01:'Passa il telefono',D01:'Vuoi uscire?',D02:'Connessione persa'};
 let curCode='L01';
-function panelText(){$('#where').textContent=curCode+' '+(NAMES[curCode]||'')}
+function panelText(){if(!$('#where'))return;$('#where').textContent=curCode+' '+(NAMES[curCode]||'')}
 function whereNow(){
   if(SPL)return 'L00';
   if($('#ov-t'))return 'L07';
@@ -642,6 +643,7 @@ function whereNow(){
 }
 setInterval(()=>{const c=whereNow();if(c!==curCode){curCode=c;panelText()}},300);
 function notes(){
+  if(!$('#notes'))return;
   $('#notes').innerHTML=S.notes.map(n=>`<li><small class="mono">${esc(n.c)} · ${esc(n.at)}</small>${esc(n.t)}</li>`).join('');
   $('#ncount').textContent=S.notes.length?String(S.notes.length):'';$('#cn').hidden=!S.notes.length;
 }
@@ -733,12 +735,12 @@ async function go(k){
   save();show();syncOffline();
 }
 window.__go=go;window.__A=A;window.__G=()=>G;window.__T=()=>T;window.__S=()=>S;window.__scr=()=>scr;window.__O=()=>O;window.__where=whereNow;
-const deep=async()=>{const k=decodeURIComponent(location.hash.slice(1));if(!k)return;try{await go(k)}catch(e){console.error(e)}};
+const deep=async()=>{if(window.SITO)return;const k=decodeURIComponent(location.hash.slice(1));if(!k)return;try{await go(k)}catch(e){console.error(e)}};
 addEventListener('hashchange',deep);
 
 /* adatta il telefono a finestre basse */
-const fit=()=>{const p=$('#phone');p.style.zoom=innerWidth<=480?'':Math.min(1,(innerHeight-($('#bar').offsetHeight||0)-40)/844)};
+const fit=()=>{const p=$('#phone');p.style.zoom=innerWidth<=480?'':Math.min(1,(innerHeight-($('#bar')?.offsetHeight||0)-40)/844)};
 addEventListener('resize',fit);fit();
 tests();notes();show();syncOffline();
-if(location.hash.length>1)deep();else splash();
+if(location.hash.length>1&&!window.SITO)deep();else splash();
 })();

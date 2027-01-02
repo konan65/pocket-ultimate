@@ -1,9 +1,11 @@
 """Costruisce prototipo/index.html: un solo file, CSS e JS inline, immagini e font in data URI.
-Uso (dalla radice della repo):  python3 prototipo/build.py
+Uso (dalla radice della repo):  python3 prototipo/build.py         -> prototipo/index.html (con il pannello di prova)
+                                python3 prototipo/build.py --sito  -> prototipo/sito/index.html (solo l'app, senza pannello, note e scenari)
 Il motore (regole, bot, testi, disegno delle carte) è il codice vero di src/, impacchettato con rolldown."""
-import base64, io, json, os, subprocess
+import base64, io, json, os, subprocess, sys
 from PIL import Image
 
+SITO = '--sito' in sys.argv
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 P = os.path.join(R, 'prototipo')
 SRC = os.path.join(P, 'sorgente')
@@ -50,7 +52,12 @@ data = {
     'giorgio': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio-head.webp'),
     'scene': 'data:image/webp;base64,' + b64(f'{R}/public/tutorial/giorgio.webp'),
 }
-css = open(f'{SRC}/style.css').read() + '\n' + open(f'{SRC}/panel.css').read()
+SITO_CSS = '''*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#efedf4}button,input,textarea{font:inherit;color:inherit}
+#stage{height:100%;display:flex;align-items:center;justify-content:center}
+#phone{position:relative;flex:none;width:390px;height:844px;border-radius:40px;overflow:hidden;container-type:size;background:#efedf4;box-shadow:0 0 0 1px #d9d2ea,0 24px 60px rgba(76,34,168,.25)}
+@media(max-width:480px){#phone{flex:1;width:100%;height:100%;border-radius:0;box-shadow:none}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}'''
+css = open(f'{SRC}/style.css').read() + '\n' + (SITO_CSS if SITO else open(f'{SRC}/panel.css').read())
 engine = open(f'{GEN}/motore.js').read()
 js = open(f'{SRC}/app.js').read()
 
@@ -82,6 +89,17 @@ html = f'''<!DOCTYPE html>
 <script>
 {js}</script></body></html>'''
 
-out = f'{P}/index.html'
+if SITO:
+    import re
+    html = re.sub(r'<div id="bar">.*?</div>\n', '', html, count=1, flags=re.S)
+    html = re.sub(r'<aside id="panel".*?</aside>', '', html, count=1, flags=re.S)
+    html = re.sub(r'<meta name="claude:search"[^>]*>\n', '', html, count=1)
+    html = html.replace('<title>Pocket Ultimate, prototipo</title>', '<title>Pocket Ultimate</title>')
+    html = html.replace('<script>window.DATA=', '<script>window.SITO=true;window.DATA=', 1)
+    assert 'id="panel"' not in html and 'Pannello di prova' not in html and 'id="notes"' not in html
+    os.makedirs(f'{P}/sito', exist_ok=True)
+    out = f'{P}/sito/index.html'
+else:
+    out = f'{P}/index.html'
 open(out, 'w').write(html)
 print(len(html) // 1024, 'KB')
