@@ -51,6 +51,11 @@ export const GoalRollCloseUp: React.FC<GoalRollCloseUpProps> = ({
               : tr('Niente meta!', 'No goal!')
             : tr('Si gioca la meta!', 'Going for the goal!')}
         </p>
+        {landed && !success && event.value === 1 && (
+          <p className="mt-1 text-base font-bold text-slate-200 desk:text-xl">
+            {tr('Handblock: il disco passa alla difesa dove sei', 'Handblock: the defense gets the disc where you stand')}
+          </p>
+        )}
       </div>
 
       <div>
@@ -69,6 +74,11 @@ export const GoalRollCloseUp: React.FC<GoalRollCloseUpProps> = ({
             </span>
           ))}
         </div>
+        {!landed && (
+          <p className="mx-auto mt-3 max-w-xs text-sm font-semibold text-slate-300 desk:text-base">
+            {tr('Con 1 il lancio è sempre bloccato: niente meta, il disco passa alla difesa dove sei', 'A 1 always blocks the throw: no goal, the defense gets the disc where you stand')}
+          </p>
+        )}
       </div>
 
       <motion.div

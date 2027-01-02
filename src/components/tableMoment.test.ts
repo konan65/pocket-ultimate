@@ -53,3 +53,16 @@ it('tells what a throw can lead to, for both players', () => {
   });
   expect(describeThrow({ ...huck, discZone: 2 }, 'blade').title).toBe('Lama: puoi segnare!');
 });
+
+it('announces the free throw after a Break gets through', () => {
+  const broke = { outcome: 'complete', offenseCard: 'break_backhand' };
+  expect(describeMoment(view(broke, { freeThrowActive: true }), teams)).toMatchObject({
+    title: 'Buco riuscito!',
+    effect: 'Free Throw: il prossimo lancio è gratis',
+    good: true,
+  });
+  expect(describeMoment(view(broke, { freeThrowActive: true, myIndex: 1 }), teams)).toMatchObject({
+    effect: 'Free Throw per Rimini: rispondi solo con Layout D o Travel',
+    good: false,
+  });
+});

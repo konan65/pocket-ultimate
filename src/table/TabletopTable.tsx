@@ -18,6 +18,7 @@ import { soundEffects } from '../utils/sound';
 import { CardFace } from './CardFace';
 import { TableField } from './TableField';
 import type { SeriesInfo } from '../network/series';
+import type { GoalApproach } from '../diceReveal';
 import './tabletop.css';
 
 const DOUBLE_TAP_MS = 350;
@@ -46,6 +47,8 @@ interface TabletopTableProps {
   guide?: TableGuide;
   /** Al meglio delle 3: partita in corso e vittorie */
   series?: SeriesInfo | null;
+  /** Goal just scored: the table still shows the throw while the disc goes into the end zone */
+  approach?: GoalApproach;
 }
 
 const BUTTON = 'rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(9*var(--u))] text-[max(14px,calc(18*var(--u)))] leading-none transition active:scale-95';
@@ -71,6 +74,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   onUseClassic,
   guide,
   series = null,
+  approach = null,
 }) => {
   const me = view.myIndex;
   const rival: PlayerIndex = me === 0 ? 1 : 0;
@@ -105,10 +109,11 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
     hand === 'offense'
       ? view.myHand.offense.map((card) => ({ deck: 'offense', card }))
       : view.myHand.defense.map((card) => ({ deck: 'defense', card }));
-  const selected = cards.find((item) => item.card.uid === selectedUid) ?? null;
+  // While the disc goes into the end zone nothing must cover it
+  const selected = approach ? null : (cards.find((item) => item.card.uid === selectedUid) ?? null);
 
   const play = (item: SelectedCard): boolean => {
-    const action = rolling ? null : getPlayAction(view, item);
+    const action = rolling || approach ? null : getPlayAction(view, item);
     if (!action) return false;
     soundEffects.cardPlay();
     onAction(action);
@@ -130,7 +135,10 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
 
   // Cards already resolved stay on the table until the next throw, each on its owner's side
   const pending = view.pendingOffenseCard;
-  const resolved = pending ? null : view.lastClash;
+  // My turn to attack: the empty places are the sign that a card is due
+  const myAttack = view.phase === 'OFFENSE_PLAY' && acting === me;
+  const newPoint = view.phase.startsWith('PULL');
+  const resolved = pending || myAttack || newPoint ? null : view.lastClash;
   const thrower = resolved?.attacker ?? view.attacker;
   const offenseCard: SelectedCard | null = pending
     ? { deck: 'offense', card: pending }
@@ -155,7 +163,8 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   const threat = pending && view.phase === 'DEFENSE_PLAY' ? describeThrow(view, pending.typeId, pending.uid) : null;
   const headline = threat ? threat.title : last ? withTeamNames(last.title, teams) : null;
   let prompt: string;
-  if (rolling) prompt = tr('Il dado rotola...', 'Rolling...');
+  if (approach) prompt = tr('Il disco entra in meta...', 'The disc goes into the end zone...');
+  else if (rolling) prompt = tr('Il dado rotola...', 'Rolling...');
   else if (acting !== me) prompt = acting === null ? '' : tr(`Tocca a ${teams[acting].name}`, `${teams[acting].name}’s turn`);
   else if (view.phase === 'OFFENSE_PLAY') {
     prompt = view.trapped ? tr('Sei in Trap: gioca un Buco', 'Trapped: play a Break') : tr('Attacca: scegli una carta', 'Attack: pick a card');
@@ -169,7 +178,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
   const myTurnToPlay =
     acting === me && ((view.phase === 'OFFENSE_PLAY' && hand === 'offense') || (view.phase === 'DEFENSE_PLAY' && hand === 'defense'));
   const myThrow = selected?.deck === 'offense' && myTurnToPlay ? describeThrow(view, selected.card.typeId, selected.card.uid) : null;
-  const canPlay = selected !== null && !rolling && getPlayAction(view, selected) !== null;
+  const canPlay = selected !== null && !rolling && !approach && getPlayAction(view, selected) !== null;
 
   const rivalCards = attacking ? view.opponentDefenseCount : view.opponentOffenseCount;
   const menu = [
@@ -202,7 +211,11 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
             <CardFace view={view} item={item} team={teams[owner]} showLabel={false} />
           </motion.button>
         ) : (
-          <div className="grid h-full w-full place-items-center rounded-[calc(11*var(--u))] border-[calc(3*var(--u))] border-white/70 bg-white/15 text-center text-[max(11px,calc(15*var(--u)))] leading-tight text-white">
+          <div
+            className={`grid h-full w-full place-items-center rounded-[calc(11*var(--u))] border-[calc(3*var(--u))] text-center text-[max(11px,calc(15*var(--u)))] leading-tight ${
+              myAttack && side === 'mine' ? 'animate-pulse border-dashed border-[#ffc53d] bg-[#ffc53d]/20 text-[#ffc53d]' : 'border-white/70 bg-white/15 text-white'
+            }`}
+          >
             {deck === 'offense' ? tr('Carta attacco', 'Offense card') : tr('Carta difesa', 'Defense card')}
           </div>
         )}
@@ -295,7 +308,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
 
         <div className="relative min-h-0 flex-1 px-[calc(9*var(--u))]">
           <div className="relative h-full">
-            <TableField view={view} teams={teams} target={target} />
+            <TableField view={approach === 'fly' ? { ...view, discZone: fromRelZone(3, view.attacker), trapped: false, freeThrowActive: false, isFreeThrowClash: false } : view} teams={teams} target={approach ? null : target} />
             {slot('rival')}
             {slot('mine')}
             {pile('offense', '11%')}
@@ -313,7 +326,7 @@ export const TabletopTable: React.FC<TabletopTableProps> = ({
                   {threat && <p className="text-[max(11px,calc(12.5*var(--u)))] text-slate-600">{threat.needs}</p>}
                   {prompt && <p className="text-[max(13px,calc(17*var(--u)))]">{prompt}</p>}
                 </div>
-                {acting === me && view.phase === 'DEFENSE_PLAY' && view.isFreeThrowClash && !rolling && (
+                {acting === me && view.phase === 'DEFENSE_PLAY' && view.isFreeThrowClash && !rolling && !approach && (
                   <button type="button" className={`${BUTTON} bg-[#ffc53d] shadow-lg`} onClick={() => onAction({ type: 'PASS_FREE_THROW', player: me })}>
                     {tr('Passa', 'Pass')}
                   </button>

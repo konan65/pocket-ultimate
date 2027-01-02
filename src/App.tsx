@@ -4,7 +4,7 @@ import { tr } from './i18n';
 import { useLang } from './i18n/useLang';
 import { useTrapSong } from './audio/useTrapSong';
 import { useWakeLock } from './useWakeLock';
-import { useDiceReveal } from './diceReveal';
+import { GOAL_APPROACH_MS, useDiceReveal } from './diceReveal';
 import { isSapuc } from './engine/cards';
 import { getActingPlayer } from './engine/engine';
 import { ActionLog } from './components/ActionLog';
@@ -124,7 +124,11 @@ export const App: React.FC = () => {
   // Text, sounds and table wait for the die to stop
   const latest = useMemo(() => latestView && { view: latestView }, [latestView]);
   const [goal, setGoal] = useState<Goal | null>(null);
-  const { shown, roll, verdict, finishRoll } = useDiceReveal(latest, goal !== null);
+  const [tabletop, setTabletop] = useState(startsOnTabletop);
+  // Made for upright screens: a phone on its side keeps the usual table
+  const tallEnough = useMediaQuery('(min-height: 501px)');
+  // On the new table a goal first shows the disc entering the end zone
+  const { shown, roll, verdict, approach, finishRoll } = useDiceReveal(latest, goal !== null, tabletop && tallEnough ? GOAL_APPROACH_MS : 0);
   const view = shown?.view ?? null;
 
   // Il caricamento con il logo si vede una volta sola, all'apertura (non con un invito a una stanza)
@@ -136,9 +140,6 @@ export const App: React.FC = () => {
   const [tutorialSeen, setTutorialSeen] = useState(isTutorialSeen);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [tabletop, setTabletop] = useState(startsOnTabletop);
-  // Made for upright screens: a phone on its side keeps the usual table
-  const tallEnough = useMediaQuery('(min-height: 501px)');
 
   const lastClashSeqRef = useRef<number>(0);
   const lastPendingUidRef = useRef<string | null>(null);
@@ -329,7 +330,7 @@ export const App: React.FC = () => {
     view,
     teams,
     rolling: roll,
-    covered: verdict !== null || goal !== null || (match.mode === 'local' && hotseatLocked),
+    covered: verdict !== null || goal !== null || approach !== null || (match.mode === 'local' && hotseatLocked),
     offline,
     error: offline ? null : connError,
     muted,
@@ -348,7 +349,7 @@ export const App: React.FC = () => {
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950/35 via-slate-950 to-slate-950 text-slate-100">
       {tabletop && tallEnough ? (
-        <TabletopTable {...table} onUseClassic={() => setTabletop(false)} />
+        <TabletopTable {...table} approach={approach} onUseClassic={() => setTabletop(false)} />
       ) : (
         <GameTable {...table} />
       )}
