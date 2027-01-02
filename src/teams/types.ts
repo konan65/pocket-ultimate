@@ -6,6 +6,8 @@ export interface CardPhotoEntry {
   src: string;
   /** Nome o soprannome del giocatore nella foto (es. "Fanto", "Giò #14") */
   playerName?: string;
+  /** Solo il volto ritagliato: la carta si disegna e il volto va sulla testa */
+  face?: true;
 }
 
 export type CardArtSpec = string | CardPhotoEntry | Array<string | CardPhotoEntry>;

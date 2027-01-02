@@ -45,7 +45,11 @@ export function normalizeCardArtEntries(spec: CardArtSpec | undefined): CardPhot
         typeof item.playerName === 'string' && item.playerName.trim()
           ? item.playerName.trim()
           : undefined;
-      entries.push(playerName ? { src, playerName } : { src });
+      entries.push({
+        src,
+        ...(playerName ? { playerName } : {}),
+        ...(item.face === true ? { face: true as const } : {}),
+      });
     }
   }
   return entries;

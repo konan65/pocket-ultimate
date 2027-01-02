@@ -22,6 +22,8 @@ Grazie per l'interesse nello sviluppo di **Pocket Ultimate**!
 - Il gioco unisce le due fonti: dal database le squadre salvate, da `public/teams/manifest.json` solo quelle che il database non conosce. **Dopo il primo salvataggio dall’admin, modificare nel manifest una squadra esistente non ha più effetto**: si fa dalla pagina admin. Le squadre nuove si possono ancora aggiungere dal manifest.
 - Le foto arrivate dal link di invito entrano nel gioco solo dopo l’ok di un admin. Quelle caricate da un admin compaiono appena salva. La regola è nel Worker, non solo nell’interfaccia.
 - Togliere una foto da una squadra e salvare cancella il file.
+- **Volti sulle carte** (`src/faces/`): i volti si cercano nel browser con MediaPipe, la foto di squadra non viene caricata. Si salva solo il volto ritagliato (`face: true` nella carta) e il gioco lo mette sul disegno, che segue i colori della squadra.
+- `@mediapipe/tasks-vision` è fermo alla 0.10.35: dalla 1.0 manda metriche d’uso a Google. Un test blocca l’aggiornamento.
 - Non mettere foto di persone nel repository: è pubblico e la cronologia non si cancella.
 
 ### Worker in locale

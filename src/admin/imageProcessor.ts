@@ -327,6 +327,31 @@ function renderImageToCardCanvas(
   };
 }
 
+/** La foto intera su un canvas, per cercarci i volti. Oltre 4096 pixel i telefoni non reggono. */
+export async function loadPhotoCanvas(file: File): Promise<HTMLCanvasElement> {
+  validateImageFile(file);
+  const { img, cleanup } = await loadImageFromFile(file);
+  try {
+    const k = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * k);
+    canvas.height = Math.round(img.naturalHeight * k);
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !canvas.width || !canvas.height) throw new Error('Impossibile leggere la foto.');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    cleanup();
+  }
+}
+
+export function canvasToPng(canvas: HTMLCanvasElement): ProcessedImage {
+  const dataUrl = canvas.toDataURL('image/png');
+  const base64 = dataUrl.split(',')[1] ?? '';
+  return { dataUrl, base64, sizeBytes: estimateBase64Bytes(base64), width: canvas.width, height: canvas.height };
+}
+
 /**
  * Ritaglia in 4:3 centrato in orizzontale e orientato in alto (20%) per non
  * tagliare i volti dei giocatori, applica opzionalmente lo stile cartoon Giorgio

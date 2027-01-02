@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Loader2, PlusCircle, Upload, X } from 'lucide-react';
+import { Loader2, PlusCircle, ScanFace, Upload, X } from 'lucide-react';
 import { slugifyId } from '../../admin/slug';
 import { formatBytes, processTeamLogo, type ProcessedImage } from '../../admin/imageProcessor';
 import { deriveTeamColors, type TeamColors, type TeamConfig, type TeamDivision } from '../../teams';
@@ -8,7 +8,7 @@ import { TeamColorFields } from './TeamColorFields';
 interface NewTeamModalProps {
   existingIds: string[];
   initialName?: string;
-  onCreate: (team: TeamConfig, logoUpload?: ProcessedImage) => void;
+  onCreate: (team: TeamConfig, logoUpload?: ProcessedImage, teamPhoto?: File) => void;
   onClose: () => void;
 }
 
@@ -29,6 +29,8 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
   onClose,
 }) => {
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [teamPhoto, setTeamPhoto] = useState<File | null>(null);
   const [name, setName] = useState(initialName);
   const [idTouched, setIdTouched] = useState(false);
   const [customId, setCustomId] = useState('');
@@ -100,7 +102,7 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
       colors: { ...colors },
     };
 
-    onCreate(team, logo ?? undefined);
+    onCreate(team, logo ?? undefined, teamPhoto ?? undefined);
   };
 
   return (
@@ -311,6 +313,36 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
             <TeamColorFields colors={colors} onChange={setColors} />
           </div>
 
+          <div>
+            <span className="mb-1 block text-xs font-bold text-slate-300">Foto di squadra (opzionale)</span>
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="flex w-full items-center gap-3 rounded-xl border border-dashed border-slate-700 bg-slate-950 px-3 py-2.5 text-left hover:border-amber-400/60"
+            >
+              <ScanFace className="h-5 w-5 shrink-0 text-amber-400" />
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-bold text-white">
+                  {teamPhoto ? teamPhoto.name : 'Scegli la foto'}
+                </span>
+                <span className="block text-[11px] text-slate-400">
+                  Nel prossimo passo trovi i volti da mettere sulle carte.
+                </span>
+              </span>
+            </button>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setTeamPhoto(file);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
           {error && (
             <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200">
               {error}
@@ -330,7 +362,7 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
               disabled={!name.trim() || !effectiveId || idTaken}
               className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40"
             >
-              Crea Squadra
+              {teamPhoto ? 'Crea e scegli i volti' : 'Crea Squadra'}
             </button>
           </div>
         </form>

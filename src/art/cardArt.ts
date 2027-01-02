@@ -73,10 +73,13 @@ const RIVAL: Look = { main: '#44546f', shorts: '#2a3650', accent: '#d9dde8', ski
 /** What must stay in the picture whatever its shape: extra room around the player, or a box */
 const PAD: Partial<Record<CardTypeId, number[]>> = { hammer: [40, 10, 200, 0], scoober: [230, 60, 40, 0], backhand: [150, 20, 30, 0], forehand: [30, 20, 130, 0], blade: [30, 20, 60, 0], huck: [20, 40, 250, 0], break_huck: [0, 60, 90, 0], break_backhand: [0, 30, 50, 0], break_forehand: [50, 30, 0, 0], reset: [40, 40, 110, 0], travel: [110, 10, 110, 0], stall_out: [0, 30, 0, 40], hammer_d: [60, 130, 0, 0], scoober_d: [0, 120, 90, 0], blade_d: [90, 10, 90, 0], backhand_d: [0, 20, 110, 0], forehand_d: [110, 20, 0, 0], lockdown_backhand_d: [40, 20, 120, 0], lockdown_forehand_d: [120, 20, 40, 0], layout_d: [0, 60, 80, 40] };
 const BOX: Partial<Record<CardTypeId, number[]>> = { break_backhand: [300, 200, 950, 800], break_forehand: [50, 200, 700, 800], break_huck: [60, 40, 960, 700], break_backhand_d: [250, 320, 850, 900], break_forehand_d: [150, 320, 750, 900], travel: [270, 130, 730, 680], reset: [270, 95, 840, 640] };
+/** A real face stuck over the drawn head: its height, and how much the head leans on some cards */
+const FACE_H = 236;
+const LEAN: Partial<Record<CardTypeId, number>> = { break_backhand: .16, break_forehand: -.16, break_backhand_d: .22, break_forehand_d: -.22, hammer_d: -.12, scoober_d: .08, layout_d: .18 };
 /** Paints a card for the exact shape it is shown in. */
-export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, cast?: Cast): void {
+export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, cast?: Cast, face?: HTMLImageElement): void {
   const D = cast ? (cast.entries as Record<CardTypeId, Entry>)[n] : atlas[n], L: Look = { ...kit, skin: LOOK[n][0], hair: LOOK[n][1] }, [R, Lf, Dc, Hd] = D.a, def = n in DEFENSE_CARDS, hue = HUE[family(n)], p = PAD[n] || [0, 0, 0, 0];
-  const [x0, y0, x1, y1] = BOX[n] || [D.f[0] - p[0] - 14, D.f[1] - p[1] - 14, D.f[2] + p[2] + 14, D.f[3] + p[3]], tilt = n === 'layout_d' && w / h < 1 ? .72 : 0, len = x1 - x0, hgt = y1 - y0, s = Math.min(w / (len * Math.cos(tilt) + hgt * Math.sin(tilt) * .6), h / (len * Math.sin(tilt) + hgt * Math.cos(tilt))), cx = (x0 + x1) / 2, cy = tilt ? (y0 + y1) / 2 : w / h < (x1 - x0) / (y1 - y0) ? (y0 + y1) / 2 + Math.min(120, (h / s - (y1 - y0)) * .22) : (y0 + y1) / 2;
+  const [x0, top, x1, y1] = BOX[n] || [D.f[0] - p[0] - 14, D.f[1] - p[1] - 14, D.f[2] + p[2] + 14, D.f[3] + p[3]], y0 = face ? Math.min(top, Hd[1] - FACE_H * .56 - 14) : top, tilt = n === 'layout_d' && w / h < 1 ? .72 : 0, len = x1 - x0, hgt = y1 - y0, s = Math.min(w / (len * Math.cos(tilt) + hgt * Math.sin(tilt) * .6), h / (len * Math.sin(tilt) + hgt * Math.cos(tilt))), cx = (x0 + x1) / 2, cy = tilt ? (y0 + y1) / 2 : w / h < (x1 - x0) / (y1 - y0) ? (y0 + y1) / 2 + Math.min(120, (h / s - (y1 - y0)) * .22) : (y0 + y1) / 2;
   g.save(); g.scale(s, s); g.translate(w / s / 2 - cx, h / s / 2 - cy); const X0 = cx - w / s / 2, X1 = cx + w / s / 2, Y0 = cy - h / s / 2, Y1 = cy + h / s / 2, hx = Hd[0], hy = Hd[1] + 130;
   // backdrop: sunny for throws, deep for defense
   const base = def ? shade(hue, -.5) : hue; g.fillStyle = base; g.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
@@ -111,14 +114,15 @@ export function drawCard(g: G, w: number, h: number, n: CardTypeId, kit: Kit, ca
     case 'sideline_trap': { me(); const cone = (x: number, y: number, k: number) => { g.fillStyle = '#c94f16'; g.beginPath(); g.moveTo(x - 34 * k, y); g.lineTo(x - 9 * k, y - 92 * k); g.lineTo(x + 9 * k, y - 92 * k); g.lineTo(x + 34 * k, y); g.fill(); g.fillStyle = '#f0812d'; g.beginPath(); g.moveTo(x - 34 * k, y); g.lineTo(x - 9 * k, y - 92 * k); g.lineTo(x + 2 * k, y - 92 * k); g.lineTo(x + 6 * k, y); g.fill(); g.fillStyle = '#fff'; g.fillRect(x - 20 * k, y - 58 * k, 40 * k, 17 * k); }; const yy = Math.min(Y1 - 26, 800); g.fillStyle = '#1d1030'; g.fillRect(X0, yy - 30, X1 - X0, 44); g.fillStyle = '#fff'; g.fillRect(X0, yy - 22, X1 - X0, 28); cone(D.f[0] + 60, yy + 4, 1.5); cone(D.f[2] - 60, yy + 4, 1.5); break; }
     case 'layout_d': { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? shade(hue, .3) : O; const y = D.f[1] + 40 + i * 34, x = D.f[0] - 260 + rnd(i) * 200; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 330, y - 60); g.lineTo(x + 334, y - 50); g.fill(); } const e = [Math.max(R[0], Lf[0]), R[1]]; burst(g, D.f[2] - 14, e[1], 120, 3); disc(g, 1, D.f[2] + 4, e[1] - 36, .56, L, .3); me(); break; }
   }
+  if (face) { const fw = FACE_H * face.naturalWidth / face.naturalHeight; g.translate(Hd[0], Hd[1] - 6); g.rotate(tilt + (LEAN[n] ?? 0)); g.imageSmoothingQuality = 'high'; g.drawImage(face, -fw / 2, -FACE_H * .54, fw, FACE_H); }
   g.restore();
 }
 
 /** For the few places that need a plain picture. Only after `loadCardArt`. */
-export function cardPictureUrl(n: CardTypeId, kit: Kit, cast?: Cast): string {
+export function cardPictureUrl(n: CardTypeId, kit: Kit, cast?: Cast, face?: HTMLImageElement): string {
   const c = document.createElement('canvas');
   c.width = 960;
   c.height = 720;
-  drawCard(c.getContext('2d')!, c.width, c.height, n, kit, cast);
+  drawCard(c.getContext('2d')!, c.width, c.height, n, kit, cast, face);
   return c.toDataURL('image/jpeg', 0.9);
 }

@@ -11,6 +11,8 @@ export interface ResolvedCardArt {
   badgeLabel: string;
   badgeColor: string;
   playerName?: string;
+  /** `src` è un volto da mettere sul disegno, non una foto intera */
+  face?: true;
 }
 
 const ALL_CARD_IDS: CardTypeId[] = [
@@ -47,6 +49,7 @@ export function resolveCardArt(
     const candidates: Array<{
       src: string;
       playerName?: string;
+      face?: true;
       badgeLabel: string;
       badgeColor: string;
     }> = [];
@@ -58,6 +61,7 @@ export function resolveCardArt(
         candidates.push({
           src: entry.src,
           playerName: entry.playerName,
+          face: entry.face,
           badgeLabel: sourceTeam.shortName,
           badgeColor: sourceTeam.colors.primary,
         });
@@ -73,6 +77,7 @@ export function resolveCardArt(
         badgeLabel: picked.badgeLabel,
         badgeColor: picked.badgeColor,
         playerName: picked.playerName,
+        face: picked.face,
       };
     }
 
@@ -95,6 +100,7 @@ export function resolveCardArt(
       badgeLabel: team.shortName,
       badgeColor: team.colors.primary,
       playerName: picked.playerName,
+      face: picked.face,
     };
   }
 
