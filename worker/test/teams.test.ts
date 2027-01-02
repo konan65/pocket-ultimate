@@ -87,37 +87,14 @@ const save = (who: string, version: number, teams: unknown[], removedIds: string
   call('PUT', '/admin/teams', who, JSON.stringify({ version, teams, removedIds }));
 const upload = async (who: string) => (await call('POST', '/admin/images', who, JPEG)).body.src as string;
 
-describe('squadre e approvazione delle immagini', () => {
-  it('shows an admin upload to players only after another admin approves it', async () => {
+describe('squadre e immagini', () => {
+  it('shows to players what an admin saves', async () => {
     const src = await upload(ANNA);
-    const id = src.split('/').pop()!;
     expect((await save(ANNA, 0, [team(src, src)])).status).toBe(200);
-
-    let seen = (await call('GET', '/teams')).body;
-    expect(seen.teams[0].logo).toBeUndefined();
-    expect(JSON.stringify(seen)).not.toContain(id);
-    expect(JSON.stringify(seen)).not.toContain('Giò');
-    expect((await call('GET', src)).status).toBe(404);
-    expect((await call('GET', `/admin/images/${id}`)).status).toBe(401);
-
-    expect((await call('POST', `/admin/images/${id}/approve`, ANNA)).status).toBe(403);
-    expect((await call('GET', src)).status).toBe(404);
-    expect((await call('GET', '/admin/teams', BRUNO)).body.pending).toMatchObject([{ id, uploadedBy: ANNA }]);
-    expect((await call('GET', `/admin/images/${id}`, BRUNO)).status).toBe(200);
-    expect((await call('POST', `/admin/images/${id}/approve`, BRUNO)).status).toBe(200);
-
-    seen = (await call('GET', '/teams')).body;
-    expect(seen.teams[0]).toMatchObject({ logo: src, cardArt: { huck: [{ src, playerName: 'Giò' }] } });
+    expect((await call('GET', '/teams')).body.teams[0]).toMatchObject({
+      logo: src, cardArt: { huck: [{ src, playerName: 'Giò' }] },
+    });
     expect(await call('GET', src)).toMatchObject({ status: 200, type: 'image/jpeg' });
-  });
-
-  it('deletes a rejected image at once', async () => {
-    const src = await upload(ANNA);
-    const id = src.split('/').pop()!;
-    await save(ANNA, 0, [team(src)]);
-    expect((await call('POST', `/admin/images/${id}/reject`, BRUNO)).status).toBe(200);
-    expect(r2.files.has(`images/${id}`)).toBe(false);
-    expect((await call('GET', '/admin/teams', ANNA)).body.teams[0].logo).toBeUndefined();
   });
 
   it('deletes the file and the player name when a photo is taken out of a team', async () => {
@@ -146,6 +123,8 @@ describe('squadre e approvazione delle immagini', () => {
 
   it('publishes a player submission with one approval, also when asked twice', async () => {
     await r2.put('submissions/123-ab.jpg', JPEG);
+    expect((await call('GET', '/images/123-ab')).status).toBe(404);
+    expect((await call('POST', '/admin/submissions/123-ab/approve')).status).toBe(401);
     const first = await call('POST', '/admin/submissions/123-ab/approve', ANNA);
     expect(first.status).toBe(200);
     expect(r2.files.has('submissions/123-ab.jpg')).toBe(false);

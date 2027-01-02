@@ -554,12 +554,6 @@ export const InboxPanel: React.FC<InboxPanelProps> = ({
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                 />
 
-                {img?.edited && (
-                  <p className="text-[11px] font-semibold text-amber-200">
-                    Ritoccata da te: dopo il salvataggio dovrà approvarla un altro admin.
-                  </p>
-                )}
-
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"

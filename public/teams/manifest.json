@@ -39,15 +39,7 @@
         "discBg": "#ae00ff",
         "discText": "#fff700"
       },
-      "logo": "./teams/gremlins/logo-1798651831742.png",
-      "cardArt": {
-        "travel": [
-          {
-            "src": "./teams/gremlins/cards/travel-gianca-1798715886706.jpg",
-            "playerName": "Gianca"
-          }
-        ]
-      }
+      "logo": "./teams/gremlins/logo-1798651831742.png"
     },
     {
       "id": "tequila-boom-boom",

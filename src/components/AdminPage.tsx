@@ -46,11 +46,8 @@ import {
   approveSubmission,
   fetchAdminIdentity,
   fetchAdminTeams,
-  fetchPendingImage,
-  reviewImage,
   saveAdminTeams,
   uploadAdminImage,
-  type PendingImage,
 } from '../admin/teamsApi';
 import { cartoonizeImageUrl, formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
 import { cardPictureUrl, isCardArtReady } from '../art/cardArt';
@@ -71,7 +68,6 @@ import { AllowedAdminsPanel } from './admin/AllowedAdminsPanel';
 import { GoogleSignInButton } from './admin/GoogleSignInButton';
 import { InboxPanel, type ApprovedSubmissionPayload } from './admin/InboxPanel';
 import { NewTeamModal } from './admin/NewTeamModal';
-import { PendingImagesPanel } from './admin/PendingImagesPanel';
 import { PhotoUploadModal } from './admin/PhotoUploadModal';
 import { TeamColorFields } from './admin/TeamColorFields';
 import { PaintedCard } from './PaintedCard';
@@ -189,9 +185,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [version, setVersion] = useState(0);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [staged, setStaged] = useState<Record<string, StagedImage>>({});
-  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
-  const [pendingPreviews, setPendingPreviews] = useState<Record<string, string>>({});
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   // UI state
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
@@ -233,7 +226,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       setBaseSnapshot(JSON.stringify(cloned));
       setVersion(loaded.version);
       setRemovedIds(loaded.removedIds);
-      setPendingImages(loaded.pending);
       setStaged({});
       setApprovedSubmissionIds([]);
       setDeleteConfirmId(null);
@@ -246,25 +238,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       setLoadingTeams(false);
     }
   }, []);
-
-  // Le immagini in attesa si vedono solo con la sessione admin
-  useEffect(() => {
-    if (!activeToken) return;
-    let cancelled = false;
-    void (async () => {
-      for (const image of pendingImages) {
-        if (pendingPreviews[image.src]) continue;
-        const dataUrl = await fetchPendingImage(activeToken, image.id).catch(() => null);
-        if (cancelled) return;
-        if (dataUrl) setPendingPreviews((prev) => ({ ...prev, [image.src]: dataUrl }));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // Le anteprime già scaricate non devono far ripartire il giro
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeToken, pendingImages]);
 
   const enterSession = useCallback(
     async (
@@ -415,8 +388,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     setNeeds2faStep(false);
     setWorkingTeams([]);
     setStaged({});
-    setPendingImages([]);
-    setPendingPreviews({});
     setApprovedSubmissionIds([]);
     setSavedNote(null);
     setStatusError(null);
@@ -443,7 +414,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     () => workingTeams.length > 0 && JSON.stringify(workingTeams) !== baseSnapshot,
     [workingTeams, baseSnapshot],
   );
-  const pendingSrcs = useMemo(() => new Set(pendingImages.map((i) => i.src)), [pendingImages]);
 
   const selectedTeam = useMemo(
     () => workingTeams.find((t) => t.id === selectedTeamId) ?? workingTeams[0] ?? null,
@@ -456,8 +426,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   );
 
   const resolvePreviewUrl = useCallback(
-    (src: string): string => staged[src]?.dataUrl ?? pendingPreviews[src] ?? src,
-    [staged, pendingPreviews],
+    (src: string): string => staged[src]?.dataUrl ?? src,
+    [staged],
   );
 
   const handleDiscardChanges = () => {
@@ -489,7 +459,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         });
       }
       const finalSrc: Record<string, string> = {};
-      let toReview = 0;
       for (const key of used) {
         const image = staged[key];
         const src =
@@ -498,7 +467,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             ? await approveSubmission(activeToken, image.submissionId)
             : await uploadAdminImage(activeToken, image.base64));
         finalSrc[key] = src;
-        if (!image.submissionId) toReview += 1;
         // Se il salvataggio poi non riesce, riprovando non si carica due volte
         setStaged((prev) => (prev[key] ? { ...prev, [key]: { ...prev[key], uploadedSrc: src } } : prev));
       }
@@ -521,37 +489,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       }
       await loadTeams(activeToken);
       void refreshTeams();
-      setSavedNote(
-        toReview > 0
-          ? `Salvato. ${toReview === 1 ? 'Un’immagine aspetta' : `${toReview} immagini aspettano`} l’approvazione di un altro admin.`
-          : 'Salvato: le modifiche sono già nel gioco.',
-      );
+      setSavedNote('Salvato: le modifiche sono già nel gioco.');
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Errore durante il salvataggio.');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleReview = async (image: PendingImage, approve: boolean) => {
-    if (!activeToken) return;
-    if (!approve && !window.confirm('Cancellare definitivamente questa immagine?')) return;
-    setReviewingId(image.id);
-    setStatusError(null);
-    try {
-      await reviewImage(activeToken, image.id, approve);
-      setPendingImages((prev) => prev.filter((i) => i.id !== image.id));
-      if (!approve) {
-        const without = (teams: TeamConfig[]) =>
-          teams.map((team) => mapTeamImages(team, (src) => (src === image.src ? null : src)));
-        setWorkingTeams(without);
-        setBaseSnapshot((prev) => JSON.stringify(without(JSON.parse(prev) as TeamConfig[])));
-      }
-      void refreshTeams();
-    } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Errore durante l’approvazione.');
-    } finally {
-      setReviewingId(null);
     }
   };
 
@@ -1109,9 +1051,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             >
               <Inbox className="h-3.5 w-3.5" />
               Da approvare
-              {inboxPendingCount + pendingImages.length > 0 && (
+              {inboxPendingCount > 0 && (
                 <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] leading-none font-black text-white">
-                  {inboxPendingCount + pendingImages.length}
+                  {inboxPendingCount}
                 </span>
               )}
             </button>
@@ -1234,16 +1176,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
       {adminSection === 'admins' ? (
         <AllowedAdminsPanel token={activeToken} currentEmail={sessionEmail} />
       ) : adminSection === 'inbox' ? (
-        <div className="space-y-4">
-        <PendingImagesPanel
-          pending={pendingImages}
-          teams={workingTeams}
-          previews={pendingPreviews}
-          identity={identity}
-          busyId={reviewingId}
-          onReview={(image, approve) => void handleReview(image, approve)}
-          onZoom={(payload) => setLightbox(payload)}
-        />
         <InboxPanel
           githubToken={activeToken}
           teams={workingTeams}
@@ -1256,7 +1188,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
           onZoom={(payload) => setLightbox(payload)}
           onCountChange={setInboxPendingCount}
         />
-        </div>
       ) : loadingTeams ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 py-16 text-sm text-slate-300">
           <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
@@ -1674,7 +1605,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                 <div className="space-y-2">
                                   {entries.map((entry, idx) => {
                                     const fresh = staged[entry.src];
-                                    const waiting = pendingSrcs.has(entry.src);
                                     const previewSrc = resolvePreviewUrl(entry.src);
                                     return (
                                       <div
@@ -1688,7 +1618,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                               src: previewSrc,
                                               fallbackSrc: fresh ? undefined : entry.src,
                                               title: getCardName(card.id),
-                                              subtitle: `${selectedTeam.name}${fresh ? ' · Da salvare' : waiting ? ' · Da approvare' : ''}`,
+                                              subtitle: `${selectedTeam.name}${fresh ? ' · Da salvare' : ''}`,
                                               playerName: entry.playerName,
                                             })
                                           }
@@ -1708,9 +1638,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                           <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
                                             <ZoomIn className="h-5 w-5 text-white drop-shadow" />
                                           </span>
-                                          {(fresh || waiting) && (
-                                            <span className={`absolute left-1 top-1 rounded px-1 py-0.5 text-[8px] font-black text-slate-950 uppercase ${fresh ? 'bg-emerald-500' : 'bg-amber-400'}`}>
-                                              {fresh ? 'Nuova' : 'Da approvare'}
+                                          {fresh && (
+                                            <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 py-0.5 text-[8px] font-black text-slate-950 uppercase">
+                                              Nuova
                                             </span>
                                           )}
                                         </button>
@@ -1733,9 +1663,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                           <div className="truncate text-[10px] text-slate-500">
                                             {fresh
                                               ? `Da salvare · ${formatBytes(fresh.sizeBytes)}`
-                                              : waiting
-                                                ? 'Non ancora visibile nel gioco'
-                                                : 'Nel gioco'}
+                                              : 'Nel gioco'}
                                           </div>
                                         </div>
 
@@ -1793,7 +1721,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                   {/* Logo editor */}
                   {(() => {
                     const stagedLogo = selectedTeam.logo ? staged[selectedTeam.logo] : undefined;
-                    const waitingLogo = pendingSrcs.has(selectedTeam.logo ?? '');
                     return (
                   <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                     {selectedTeam.logo ? (
@@ -1840,9 +1767,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-extrabold text-white">Logo Squadra</span>
-                        {(stagedLogo || waitingLogo) && (
+                        {stagedLogo && (
                           <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-300 ring-1 ring-amber-400/40">
-                            {stagedLogo ? 'Da salvare' : 'Da approvare da un altro admin'}
+                            Da salvare
                           </span>
                         )}
                       </div>

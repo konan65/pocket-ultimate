@@ -2,18 +2,10 @@ import { buildManifestObject, parseTeamsManifest, type TeamConfig } from '../tea
 import { fetchSiteTeams, mergeTeams, readRemovedIds } from '../teams/published';
 import { INBOX_API_URL } from './inboxApi';
 
-export interface PendingImage {
-  id: string;
-  src: string;
-  uploadedBy: string;
-  createdAt: string;
-}
-
 export interface AdminTeams {
   version: number;
   teams: TeamConfig[];
   removedIds: string[];
-  pending: PendingImage[];
 }
 
 async function call(token: string, path: string, init: RequestInit = {}): Promise<Response> {
@@ -35,13 +27,13 @@ export async function fetchAdminIdentity(token: string): Promise<string> {
 }
 
 export async function fetchAdminTeams(token: string): Promise<AdminTeams> {
-  const [res, site] = await Promise.all([call(token, '/admin/teams'), fetchSiteTeams()]);
-  const raw = (await res.json()) as { version: number; pending: PendingImage[] };
+  const [res, site] = await Promise.all([call(token, '/teams'), fetchSiteTeams()]);
+  const raw = (await res.json()) as { version: number };
   const removedIds = readRemovedIds(raw);
   // Vuoto finché nessuno ha salvato la prima volta
   const teams = mergeTeams(parseTeamsManifest(raw) ?? [], site ?? [], removedIds);
   if (teams.length === 0) throw new Error('Impossibile leggere le squadre.');
-  return { version: raw.version, pending: raw.pending, removedIds, teams };
+  return { version: raw.version, removedIds, teams };
 }
 
 export async function saveAdminTeams(
@@ -59,7 +51,6 @@ export async function saveAdminTeams(
   });
 }
 
-/** Resta in attesa finché un altro admin non la approva. */
 export async function uploadAdminImage(token: string, base64: string): Promise<string> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const res = await call(token, '/admin/images', { method: 'POST', body: bytes });
@@ -70,18 +61,4 @@ export async function uploadAdminImage(token: string, base64: string): Promise<s
 export async function approveSubmission(token: string, id: string): Promise<string> {
   const res = await call(token, `/admin/submissions/${encodeURIComponent(id)}/approve`, { method: 'POST' });
   return ((await res.json()) as { src: string }).src;
-}
-
-export async function reviewImage(token: string, id: string, approve: boolean): Promise<void> {
-  await call(token, `/admin/images/${encodeURIComponent(id)}/${approve ? 'approve' : 'reject'}`, { method: 'POST' });
-}
-
-export async function fetchPendingImage(token: string, id: string): Promise<string> {
-  const blob = await (await call(token, `/admin/images/${encodeURIComponent(id)}`)).blob();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Impossibile leggere l’immagine.'));
-    reader.readAsDataURL(blob);
-  });
 }

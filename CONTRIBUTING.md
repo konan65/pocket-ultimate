@@ -20,7 +20,7 @@ Grazie per l'interesse nello sviluppo di **Pocket Ultimate**!
 
 - Le modifiche fatte dalla pagina admin si salvano nel database (Cloudflare D1, tabella `teams_state`), non più con un commit. I file delle immagini stanno in R2, in `images/`. Il codice è in `worker/src/teamStore.ts`.
 - Il gioco unisce le due fonti: dal database le squadre salvate, da `public/teams/manifest.json` solo quelle che il database non conosce. **Dopo il primo salvataggio dall’admin, modificare nel manifest una squadra esistente non ha più effetto**: si fa dalla pagina admin. Le squadre nuove si possono ancora aggiungere dal manifest.
-- Un’immagine caricata da un admin è visibile solo dopo l’approvazione di un **altro** admin. Per le foto arrivate dal link di invito basta un admin. La regola è nel Worker, non solo nell’interfaccia.
+- Le foto arrivate dal link di invito entrano nel gioco solo dopo l’ok di un admin. Quelle caricate da un admin compaiono appena salva. La regola è nel Worker, non solo nell’interfaccia.
 - Togliere una foto da una squadra e salvare cancella il file.
 - Non mettere foto di persone nel repository: è pubblico e la cronologia non si cancella.
 

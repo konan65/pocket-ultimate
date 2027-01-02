@@ -1,8 +1,8 @@
 import { mapTeamImages, parseTeamsManifest } from '../../src/teams/manifest';
 import type { TeamConfig } from '../../src/teams/types';
 
-/** Chi carica dal link di invito: non è un admin, quindi ne basta uno per approvare */
-export const INVITE_UPLOADER = 'invito';
+/** Chi carica dal link di invito: non è un admin, serve l’ok di uno di loro */
+const INVITE_UPLOADER = 'invito';
 const MAX_IMAGE_BYTES = 600 * 1024;
 const MAX_STATE_BYTES = 500_000;
 /** Immagini caricate ma mai salvate in una squadra */
@@ -14,7 +14,7 @@ const IMAGE_ID = /^[0-9a-zA-Z_-]{1,64}$/;
 
 interface Store { DB: D1Database; INBOX_BUCKET: R2Bucket }
 interface TeamsState { teams: TeamConfig[]; removedIds: string[] }
-interface ImageRow { id: string; mime: string; status: 'pending' | 'approved'; uploaded_by: string; created_at: string }
+interface ImageRow { id: string; mime: string; created_at: string }
 
 /** Errore da mostrare all’admin */
 export class StoreError extends Error {
@@ -45,40 +45,16 @@ function imageIds(teams: TeamConfig[]): Set<string> {
   return ids;
 }
 
-/** Con gli indirizzi completi, senza le immagini che `visible` esclude. */
-function withUrls(teams: TeamConfig[], origin: string, visible: (id: string) => boolean): TeamConfig[] {
-  return teams.map((team) =>
-    mapTeamImages(team, (src) => {
-      if (!src.startsWith(DB_SRC)) return src;
-      const id = src.slice(DB_SRC.length);
-      return visible(id) ? `${origin}/images/${id}` : null;
-    }),
-  );
-}
-
-export async function getPublicTeams({ DB }: Store, origin: string) {
-  const [state, approved] = await Promise.all([
-    readState(DB),
-    DB.prepare("SELECT id FROM images WHERE status = 'approved'").all<{ id: string }>(),
-  ]);
-  const ids = new Set(approved.results.map((r) => r.id));
-  return { ...state, teams: withUrls(state.teams, origin, (id) => ids.has(id)) };
-}
-
-export async function getAdminTeams({ DB }: Store, origin: string) {
-  const [state, all] = await Promise.all([
-    readState(DB),
-    DB.prepare('SELECT * FROM images').all<ImageRow>(),
-  ]);
-  const used = imageIds(state.teams);
-  const rows = all.results.filter((r) => used.has(r.id));
-  const ids = new Set(rows.map((r) => r.id));
+/** Le squadre con gli indirizzi completi delle immagini. */
+export async function getTeams({ DB }: Store, origin: string) {
+  const state = await readState(DB);
   return {
     ...state,
-    teams: withUrls(state.teams, origin, (id) => ids.has(id)),
-    pending: rows
-      .filter((r) => r.status === 'pending')
-      .map((r) => ({ src: `${origin}/images/${r.id}`, id: r.id, uploadedBy: r.uploaded_by, createdAt: r.created_at })),
+    teams: state.teams.map((team) =>
+      mapTeamImages(team, (src) =>
+        src.startsWith(DB_SRC) ? `${origin}/images/${src.slice(DB_SRC.length)}` : src,
+      ),
+    ),
   };
 }
 
@@ -101,7 +77,7 @@ export async function saveTeams(store: Store, actor: string, origin: string, bod
     .results.map((r) => [r.id, r.created_at]));
   const used = imageIds(teams);
   for (const id of used) {
-    if (!existing.has(id)) throw new StoreError(409, 'Una foto è stata rifiutata o cancellata nel frattempo. Ricarica le squadre.');
+    if (!existing.has(id)) throw new StoreError(409, 'Una foto è stata cancellata nel frattempo. Ricarica le squadre.');
   }
 
   const teamIds = new Set(teams.map((t) => t.id));
@@ -140,14 +116,13 @@ function sniffMime(b: Uint8Array): string | null {
   return null;
 }
 
-/** Ogni immagine caricata da un admin parte in attesa. */
 export async function uploadImage({ DB, INBOX_BUCKET }: Store, actor: string, origin: string, id: string, body: ArrayBuffer) {
   if (body.byteLength > MAX_IMAGE_BYTES) throw new StoreError(413, 'Immagine troppo grande (massimo 600 KB).');
   const mime = sniffMime(new Uint8Array(body, 0, Math.min(8, body.byteLength)));
   if (!mime) throw new StoreError(415, 'Sono accettate solo immagini JPEG o PNG.');
   await INBOX_BUCKET.put(imageKey(id), body, { httpMetadata: { contentType: mime } });
   await DB.batch([
-    DB.prepare("INSERT INTO images (id, mime, status, uploaded_by, created_at) VALUES (?, ?, 'pending', ?, ?)")
+    DB.prepare("INSERT INTO images (id, mime, uploaded_by, created_at) VALUES (?, ?, ?, ?)")
       .bind(id, mime, actor, new Date().toISOString()),
     audit(DB, actor, 'carica immagine', id),
   ]);
@@ -160,41 +135,19 @@ export async function approveSubmission({ DB, INBOX_BUCKET }: Store, actor: stri
   if (await DB.prepare('SELECT id FROM images WHERE id = ?').bind(id).first()) return { src };
   const sent = await INBOX_BUCKET.get(submissionKey);
   if (!sent) throw new StoreError(404, 'Foto non trovata: forse un altro admin l’ha già gestita.');
-  const now = new Date().toISOString();
   await INBOX_BUCKET.put(imageKey(id), await sent.arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } });
   await DB.batch([
-    DB.prepare("INSERT INTO images VALUES (?, 'image/jpeg', 'approved', ?, ?, ?, ?)").bind(id, INVITE_UPLOADER, now, actor, now),
+    DB.prepare("INSERT INTO images VALUES (?, 'image/jpeg', ?, ?)").bind(id, INVITE_UPLOADER, new Date().toISOString()),
     audit(DB, actor, 'approva immagine', id),
   ]);
   await INBOX_BUCKET.delete(submissionKey);
   return { src };
 }
 
-export async function reviewImage({ DB, INBOX_BUCKET }: Store, actor: string, id: string, approve: boolean) {
+/** Null se non c’è. */
+export async function readImage({ DB, INBOX_BUCKET }: Store, id: string) {
   const row = await DB.prepare('SELECT * FROM images WHERE id = ?').bind(id).first<ImageRow>();
-  if (!row) throw new StoreError(404, 'Immagine non trovata: forse un altro admin l’ha già gestita.');
-  if (row.status !== 'pending') throw new StoreError(409, 'Immagine già approvata.');
-  if (approve) {
-    if (row.uploaded_by === actor) throw new StoreError(403, 'L’hai caricata tu: deve approvarla un altro admin.');
-    await DB.batch([
-      DB.prepare("UPDATE images SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE id = ?")
-        .bind(actor, new Date().toISOString(), id),
-      audit(DB, actor, 'approva immagine', id),
-    ]);
-  } else {
-    await INBOX_BUCKET.delete(imageKey(id));
-    await DB.batch([
-      DB.prepare('DELETE FROM images WHERE id = ?').bind(id),
-      audit(DB, actor, 'rifiuta immagine', id),
-    ]);
-  }
-  return { ok: true };
-}
-
-/** Il file, solo se approvato oppure se lo chiede un admin. Null se non c’è. */
-export async function readImage({ DB, INBOX_BUCKET }: Store, id: string, isAdmin: boolean) {
-  const row = await DB.prepare('SELECT * FROM images WHERE id = ?').bind(id).first<ImageRow>();
-  if (!row || (row.status !== 'approved' && !isAdmin)) return null;
+  if (!row) return null;
   const file = await INBOX_BUCKET.get(imageKey(id));
   return file && { body: file.body, mime: row.mime };
 }

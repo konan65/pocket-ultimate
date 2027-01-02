@@ -8,10 +8,8 @@ import {
 import {
   StoreError,
   approveSubmission,
-  getAdminTeams,
-  getPublicTeams,
+  getTeams,
   readImage,
-  reviewImage,
   saveTeams,
   uploadImage,
 } from './teamStore';
@@ -489,14 +487,14 @@ export default {
         return jsonResponse({ ok: true }, 200, cors);
       }
 
-      // ── Squadre e immagini approvate, per il gioco ──────────────────────────
+      // ── Squadre e immagini, per il gioco ──────────────────────────
       if (request.method === 'GET' && path === '/teams') {
-        return jsonResponse(await getPublicTeams(env, url.origin), 200, cors);
+        return jsonResponse(await getTeams(env, url.origin), 200, cors);
       }
 
       const publicImage = /^\/images\/([^/]+)$/.exec(path);
       if (request.method === 'GET' && publicImage) {
-        const image = await readImage(env, publicImage[1], false);
+        const image = await readImage(env, publicImage[1]);
         if (!image) return jsonResponse({ error: 'Immagine non trovata.' }, 404, cors);
         // Un’ora al massimo: una foto cancellata deve sparire anche dai telefoni
         return imageResponse(image, 'public, max-age=3600', cors);
@@ -934,10 +932,6 @@ export default {
         }
 
         // Squadre e immagini
-        if (request.method === 'GET' && path === '/admin/teams') {
-          return jsonResponse(await getAdminTeams(env, url.origin), 200, cors);
-        }
-
         if (request.method === 'PUT' && path === '/admin/teams') {
           let body: unknown;
           try {
@@ -955,19 +949,6 @@ export default {
             201,
             cors,
           );
-        }
-
-        const adminImage = /^\/admin\/images\/([^/]+)$/.exec(path);
-        if (request.method === 'GET' && adminImage) {
-          const image = await readImage(env, adminImage[1], true);
-          if (!image) return jsonResponse({ error: 'Immagine non trovata.' }, 404, cors);
-          return imageResponse(image, 'no-store', cors);
-        }
-
-        const review = /^\/admin\/images\/([^/]+)\/(approve|reject)$/.exec(path);
-        if (request.method === 'POST' && review) {
-          const result = await reviewImage(env, auth.identity, review[1], review[2] === 'approve');
-          return jsonResponse(result, 200, cors);
         }
 
         const acceptMatch = /^\/admin\/submissions\/([^/]+)\/approve$/.exec(path);

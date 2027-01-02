@@ -118,7 +118,7 @@ export const NewTeamModal: React.FC<NewTeamModalProps> = ({
             <div>
               <h2 className="text-base font-black text-white">Nuova Squadra</h2>
               <p className="text-xs text-slate-400">
-                Comparirà nel gioco dopo il salvataggio; il logo dopo l’approvazione di un altro admin.
+                Comparirà nel gioco dopo il salvataggio.
               </p>
             </div>
           </div>

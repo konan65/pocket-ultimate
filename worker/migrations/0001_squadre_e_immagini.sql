@@ -8,15 +8,12 @@ CREATE TABLE teams_state (
 );
 INSERT INTO teams_state VALUES (1, 0, '{"teams":[],"removedIds":[]}', '', '');
 
--- I file stanno in R2 sotto images/<id>; in attesa finché un altro admin non approva.
+-- I file stanno in R2 sotto images/<id>; qui arrivano solo da un admin o con il suo ok.
 CREATE TABLE images (
   id TEXT PRIMARY KEY,
   mime TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending', 'approved')),
   uploaded_by TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  reviewed_by TEXT,
-  reviewed_at TEXT
+  created_at TEXT NOT NULL
 );
 
 -- Chi ha fatto cosa. Niente nomi dei giocatori: resta anche quando una foto si cancella.
