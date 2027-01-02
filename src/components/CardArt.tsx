@@ -29,13 +29,12 @@ export const CardArt: React.FC<CardArtProps> = ({
   const { teams: allTeams } = useTeams();
   const resolved = resolveCardArt(team, cardId, cardUid, allTeams);
 
-  const [stage, setStage] = useState<ArtStage>(
-    resolved.isCustom ? 'custom' : 'painted',
-  );
+  const firstStage: ArtStage = resolved.isCustom && !resolved.face ? 'custom' : 'painted';
+  const [stage, setStage] = useState<ArtStage>(firstStage);
 
   useEffect(() => {
-    setStage(resolved.isCustom ? 'custom' : 'painted');
-  }, [cardId, cardUid, team.id, resolved.isCustom]);
+    setStage(firstStage);
+  }, [cardId, cardUid, team.id, firstStage]);
 
   // The same for every team, photos or not
   if (isSapuc(cardUid)) return <SapucArt className={className} showName={showBadges} />;
@@ -61,7 +60,12 @@ export const CardArt: React.FC<CardArtProps> = ({
             onError={() => setStage(stage === 'custom' ? 'painted' : 'svg')}
           />
         ) : (
-          <PaintedCard cardId={cardId} team={team} onError={() => setStage('default')} />
+          <PaintedCard
+            cardId={cardId}
+            team={team}
+            face={resolved.face && resolved.src}
+            onError={() => setStage('default')}
+          />
         )}
         {showBadges && (
           <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1">

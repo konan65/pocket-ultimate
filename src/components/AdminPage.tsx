@@ -16,6 +16,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  ScanFace,
   Search,
   Settings2,
   Shield,
@@ -52,6 +53,7 @@ import {
 import { cartoonizeImageUrl, formatBytes, processTeamLogo, type ProcessedImage } from '../admin/imageProcessor';
 import { cardPictureUrl, isCardArtReady } from '../art/cardArt';
 import { getCast } from '../art/casts';
+import { getFaceImage } from '../art/faceImages';
 import { toKit } from '../art/paint';
 import { deleteInboxSubmissionsBatch } from '../admin/inboxApi';
 import {
@@ -70,6 +72,7 @@ import { InboxPanel, type ApprovedSubmissionPayload } from './admin/InboxPanel';
 import { NewTeamModal } from './admin/NewTeamModal';
 import { PhotoUploadModal } from './admin/PhotoUploadModal';
 import { TeamColorFields } from './admin/TeamColorFields';
+import { TeamFacesModal, type TeamFace } from './admin/TeamFacesModal';
 import { PaintedCard } from './PaintedCard';
 
 const ALL_DIVISIONS: TeamDivision[] = ['Open', 'Women', 'Mixed'];
@@ -109,8 +112,10 @@ interface LightboxState {
 }
 
 /** The drawing used when a team has no photo, as a picture for the enlarged view */
-function getDrawingUrl(cardId: CardTypeId, team: TeamConfig): string {
-  return isCardArtReady(getCast(team.id)) ? cardPictureUrl(cardId, toKit(team), getCast(team.id)) : `./cards/default/${cardId}.jpg`;
+function getDrawingUrl(cardId: CardTypeId, team: TeamConfig, face?: string): string {
+  return isCardArtReady(getCast(team.id))
+    ? cardPictureUrl(cardId, toKit(team), getCast(team.id), face ? getFaceImage(face) : undefined)
+    : `./cards/default/${cardId}.jpg`;
 }
 
 const ALL_CARDS = [
@@ -193,6 +198,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [photoFilter, setPhotoFilter] = useState<'all' | 'with' | 'without'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [uploadTarget, setUploadTarget] = useState<UploadModalTarget | null>(null);
+  const [facesTarget, setFacesTarget] = useState<{ teamId: string; photo?: File } | null>(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [newTeamOpen, setNewTeamOpen] = useState(false);
   const [newTeamInitialName, setNewTeamInitialName] = useState('');
@@ -527,6 +533,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     setUploadTarget(null);
   };
 
+  const handleConfirmFaces = (teamId: string, faces: TeamFace[]) => {
+    const images: Record<string, StagedImage> = {};
+    const added: Array<[CardTypeId, CardPhotoEntry]> = [];
+    for (const { image, playerName, cards } of faces) {
+      const src = newStagedSrc();
+      images[src] = image;
+      for (const cardId of cards) {
+        added.push([cardId, { src, ...(playerName ? { playerName } : {}), face: true }]);
+      }
+    }
+    setStaged((prev) => ({ ...prev, ...images }));
+    updateTeam(teamId, (team) => {
+      const cardArt = { ...(team.cardArt ?? {}) };
+      for (const [cardId, entry] of added) {
+        cardArt[cardId] = [...normalizeCardArtEntries(cardArt[cardId]), entry];
+      }
+      return { ...team, cardArt };
+    });
+    setFacesTarget(null);
+  };
+
   const handleApproveInboxSubmission = (payload: ApprovedSubmissionPayload) => {
     const { playerName, base64, dataUrl, sizeBytes, submissionId, edited } = payload;
     const src = newStagedSrc();
@@ -631,7 +658,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     });
   };
 
-  const handleCreateTeam = (team: TeamConfig, logoImage?: ProcessedImage) => {
+  const handleCreateTeam = (team: TeamConfig, logoImage?: ProcessedImage, photo?: File) => {
     let created = team;
     if (logoImage) {
       const src = newStagedSrc();
@@ -653,6 +680,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     setSelectedTeamId(created.id);
     setActiveTab('cards');
     setNewTeamOpen(false);
+    if (photo) setFacesTarget({ teamId: created.id, photo });
   };
 
   const handleUploadTeamLogo = async (teamId: string, file: File | undefined) => {
@@ -1417,9 +1445,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                 type="button"
                                 onClick={() =>
                                   setLightbox({
-                                    src: resolved.isCustom
+                                    src: resolved.isCustom && !resolved.face
                                       ? resolvePreviewUrl(resolved.src)
-                                      : getDrawingUrl(card.id, selectedTeam),
+                                      : getDrawingUrl(
+                                          card.id,
+                                          selectedTeam,
+                                          resolved.face && resolvePreviewUrl(resolved.src),
+                                        ),
                                     fallbackSrc: resolved.defaultSrc,
                                     title: getCardName(card.id),
                                     subtitle: resolved.isCustom
@@ -1431,7 +1463,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                 title="Clicca per ingrandire"
                                 className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden bg-slate-900"
                               >
-                                {resolved.isCustom ? (
+                                {resolved.isCustom && !resolved.face ? (
                                   <img
                                     src={resolvePreviewUrl(resolved.src)}
                                     alt={getCardName(card.id)}
@@ -1441,7 +1473,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                     className="h-full w-full object-cover object-[50%_20%] transition group-hover:scale-105"
                                   />
                                 ) : (
-                                  <PaintedCard cardId={card.id} team={selectedTeam} />
+                                  <PaintedCard
+                                    cardId={card.id}
+                                    team={selectedTeam}
+                                    face={resolved.face && resolvePreviewUrl(resolved.src)}
+                                  />
                                 )}
                                 <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-950/75 text-white opacity-0 transition group-hover:opacity-100">
                                   <ZoomIn className="h-3.5 w-3.5" />
@@ -1503,6 +1539,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                             <option value="without">Senza foto custom</option>
                           </select>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setFacesTarget({ teamId: selectedTeam.id })}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-amber-300 sm:ml-auto"
+                        >
+                          <ScanFace className="h-3.5 w-3.5" />
+                          Volti dalla foto di squadra
+                        </button>
 
                         <div className="relative">
                           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
@@ -1615,8 +1660,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                           type="button"
                                           onClick={() =>
                                             setLightbox({
-                                              src: previewSrc,
-                                              fallbackSrc: fresh ? undefined : entry.src,
+                                              src: entry.face
+                                                ? getDrawingUrl(card.id, selectedTeam, previewSrc)
+                                                : previewSrc,
+                                              fallbackSrc: fresh || entry.face ? undefined : entry.src,
                                               title: getCardName(card.id),
                                               subtitle: `${selectedTeam.name}${fresh ? ' · Da salvare' : ''}`,
                                               playerName: entry.playerName,
@@ -1625,16 +1672,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                           title="Clicca per ingrandire"
                                           className="group relative h-20 w-[106px] shrink-0 cursor-zoom-in overflow-hidden rounded-lg bg-slate-950 ring-1 ring-slate-700 transition hover:ring-amber-400"
                                         >
-                                          <img
-                                            src={previewSrc}
-                                            alt={entry.playerName ?? getCardName(card.id)}
-                                            onError={(e) => {
-                                              if (!fresh && e.currentTarget.src !== entry.src) {
-                                                e.currentTarget.src = entry.src;
-                                              }
-                                            }}
-                                            className="h-full w-full object-cover object-[50%_20%] transition group-hover:scale-105"
-                                          />
+                                          {entry.face ? (
+                                            <PaintedCard cardId={card.id} team={selectedTeam} face={previewSrc} />
+                                          ) : (
+                                            <img
+                                              src={previewSrc}
+                                              alt={entry.playerName ?? getCardName(card.id)}
+                                              onError={(e) => {
+                                                if (!fresh && e.currentTarget.src !== entry.src) {
+                                                  e.currentTarget.src = entry.src;
+                                                }
+                                              }}
+                                              className="h-full w-full object-cover object-[50%_20%] transition group-hover:scale-105"
+                                            />
+                                          )}
                                           <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
                                             <ZoomIn className="h-5 w-5 text-white drop-shadow" />
                                           </span>
@@ -1668,6 +1719,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                         </div>
 
                                         <div className="flex shrink-0 flex-col gap-1.5">
+                                          {!entry.face && (
                                           <button
                                             type="button"
                                             disabled={cartoonizingKey === `${selectedTeam.id}:${card.id}:${idx}`}
@@ -1689,6 +1741,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                                               <Sparkles className="h-3.5 w-3.5" />
                                             )}
                                           </button>
+                                          )}
                                           <button
                                             type="button"
                                             onClick={() =>
@@ -1998,6 +2051,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
             setNewTeamOpen(false);
             setNewTeamInitialName('');
           }}
+        />
+      )}
+
+      {facesTarget && workingTeams.some((t) => t.id === facesTarget.teamId) && (
+        <TeamFacesModal
+          team={workingTeams.find((t) => t.id === facesTarget.teamId)!}
+          initialPhoto={facesTarget.photo}
+          onConfirm={(faces) => handleConfirmFaces(facesTarget.teamId, faces)}
+          onClose={() => setFacesTarget(null)}
         />
       )}
 
