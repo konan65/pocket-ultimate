@@ -36,7 +36,7 @@ let G=null;                         // partita
 let T={};                           // interfaccia del tavolo
 let focusBack=null;
 const toast=m=>{const e=$('#toast');e.textContent=m;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.style.opacity=0},2800)};
-const clearTT=()=>[T.holdT,T.nudgeT,T.momT,T.pullT,T.flyT,T.touchT].forEach(clearTimeout);
+const clearTT=()=>[T.dpT,T.holdT,T.nudgeT,T.momT,T.pullT,T.flyT,T.touchT].forEach(clearTimeout);
 
 /* ======================= LOBBY ======================= */
 const avatar=tm=>tm.logo?`<span class="av img"><img src="${tm.logo}" alt=""></span>`:`<span class="av" aria-hidden="true" style="background:linear-gradient(135deg,${tm.colors.primary},${tm.colors.secondary})">${esc(tm.shortName)}</span>`;
@@ -178,7 +178,7 @@ function startDice(root=document){
 }
 
 /* ======================= PARTITA ======================= */
-const ROLL_MS=1900, GOAL_MS=3000, FLIGHT=1600, VERDICT=1000, APPROACH=1700, CLASH_HOLD=1150, LANDED=800, SHOW_MOMENT=2200;
+const ROLL_MS=1900, GOAL_MS=3000, FLIGHT=1600, VERDICT=1000, APPROACH=1700, CLASH_HOLD=1150, DRAW_DELAY=1300, LANDED=800, SHOW_MOMENT=2200;
 const isGoalAttempt=b=>b.phase==='OFFENSE_ROLL'&&!!b.pendingOffenseCard&&(b.pendingNeededRoll??7)<=6&&PU.getTargetRelZone(b.pendingOffenseCard.typeId,PU.toRelZone(b.discZone,b.attacker))===3;
 const rollMs=b=>isGoalAttempt(b)?GOAL_MS:ROLL_MS;
 const viewOf=(st,me)=>PU.sanitizeStateForPlayer(st,me);
@@ -283,6 +283,7 @@ function shownChanged(){
   T.clashSeen=lc;
   if(v.phase==='GAME_OVER'&&v.winner!==null){countGame();done('win')}
   goalCheck();
+  drawSync(v);
   renderAll();
 }
 function renderAll(){ if(scr==='table'){renderTable();renderOv()}else render() }
@@ -317,16 +318,71 @@ function mountCv(root){
   });
 }
 new ResizeObserver(()=>{$$('canvas[data-ck]').forEach(c=>{c.dataset.pw='';paintCv(c)})}).observe($('#phone'));
-function face(v,item,tm,label=true){
+function face(v,item,tm,label=true,ctx='c'){
   const lb=PU.getCardLabel(v,item), band=PU.isSapuc(item.card.uid)||lb.useless?'lb-x':item.deck==='offense'?'lb-o':'lb-d';
-  return `<span class="nmc"><span>${esc(PU.getCardName(item.card.typeId,item.card.uid))}</span></span>${cv('c',item,tm)}${label?`<span class="lab ${band}">${lb.die?ic('dices'):''}${esc(lb.text)}</span>`:''}`;
+  return `<span class="nmc"><span>${esc(PU.getCardName(item.card.typeId,item.card.uid))}</span></span>${cv(ctx,item,tm)}${label?`<span class="lab ${band}">${lb.die?ic('dices'):''}${esc(lb.text)}</span>`:''}`;
+}
+/* pescate: la carta non compare appena si gioca, ma dopo che l'azione si è risolta, volando dal mazzo alla mano */
+const DR=v=>{T.dr=T.dr||{};return T.dr[v.myIndex]||(T.dr[v.myIndex]={seen:new Set([...v.myHand.offense,...v.myHand.defense].map(c=>c.uid)),hold:[]})};
+function drawSync(v){
+  const d=DR(v), now=Date.now(), mine=[['offense',v.myHand.offense],['defense',v.myHand.defense]];
+  const held=new Set(d.hold.map(h=>h.uid));
+  mine.forEach(([deck,list])=>list.forEach(card=>{
+    if(d.seen.has(card.uid)||held.has(card.uid))return;
+    d.hold.push({uid:card.uid,deck,item:{deck,card},readyAt:v.pendingOffenseCard?null:now+DRAW_DELAY})}));
+  d.hold.forEach(h=>{if(h.readyAt===null&&!v.pendingOffenseCard)h.readyAt=now+DRAW_DELAY});
+  const all=new Set(mine.flatMap(([,l])=>l.map(c=>c.uid)));d.hold=d.hold.filter(h=>all.has(h.uid));
+  drawPump();
+}
+function drawPump(){
+  clearTimeout(T.dpT);
+  if(!G||scr!=='table'||!$('#tt')||(T.fl|0)>0)return;
+  const d=DR(G.shown), times=d.hold.filter(h=>h.readyAt!==null).map(h=>h.readyAt);
+  if(!times.length)return;
+  const wait=Math.min(...times)-Date.now();
+  if(wait>0){T.dpT=setTimeout(drawPump,wait);return}
+  if(coveredNow()||O.length){T.dpT=setTimeout(drawPump,250);return}
+  launchDraws(d.hold.filter(h=>h.readyAt!==null&&h.readyAt<=Date.now()));
+}
+function launchDraws(items){
+  const v=G.shown, d=DR(v), c=tableCtx(), ids=new Set(items.map(i=>i.uid));
+  d.hold=d.hold.filter(x=>!ids.has(x.uid));items.forEach(i=>d.seen.add(i.uid));
+  const fly=!calm()&&v.phase!=='GAME_OVER'?items.filter(i=>i.deck===c.hand):[];
+  T.arr=new Set(fly.map(i=>i.uid));
+  renderTable();
+  if(fly.length)done('draw');
+  if(!fly.length)return;
+  const big=fly.length===1, tt=$('#tt'), tr=tt.getBoundingClientRect(), sc=tr.width/tt.offsetWidth||1;
+  const loc=r=>({x:(r.left+r.width/2-tr.left)/sc,y:(r.top+r.height/2-tr.top)/sc});
+  fly.forEach((it,k)=>{
+    const b=$(`[data-u="${it.uid}"]`,$('#hand')), pile=$(`.pile[data-deck="${it.deck}"]`);
+    if(!b||!pile){T.arr.delete(it.uid);if(b)b.style.visibility='';return}
+    const W=b.offsetWidth, H=b.offsetHeight, pr=pile.getBoundingClientRect(), br=b.getBoundingClientRect();
+    const a=loc(pr), z=loc(br), m={x:tr.width/sc/2,y:tr.height/sc*.42};
+    const rot=parseFloat((b.style.transform.match(/rotate\((-?[\d.]+)deg\)/)||[])[1]||0);
+    const k0=(pr.width/sc)/W, kc=Math.min(1.55,(tr.width/sc*.5)/W);
+    const el=document.createElement('div');el.className='drawfly';el.style.cssText=`width:${W}px;height:${H}px`;
+    el.innerHTML=`<div class="tcard">${face(v,it.item,G.teams[G.me],true,'f')}</div>`;
+    tt.append(el);mountCv(el);
+    const P=(p,k,r=0)=>`translate(${p.x-W/2}px,${p.y-H/2}px) scale(${k}) rotate(${r}deg)`;
+    T.fl=(T.fl|0)+1;
+    /* una sola carta: esce dal mazzo, si ferma al centro a faccia in su (si capisce cosa è), poi va in mano */
+    const kf=big
+      ?[{transform:P(a,k0),offset:0,easing:EASE},{transform:P(m,kc),offset:.3,easing:'linear'},{transform:P(m,kc),offset:.72,easing:EASE_IO},{transform:P(z,1,rot),offset:1}]
+      :[{transform:P(a,k0),offset:0},{transform:P(z,1,rot),offset:1}];
+    const an=el.animate(kf,{duration:big?1500:520,delay:big?0:k*140,easing:EASE_IO,fill:'both'});
+    let over=false;
+    const end=()=>{if(over)return;over=true;el.remove();T.arr?.delete(it.uid);const hh=$('#hand'),bb=hh&&$(`[data-u="${it.uid}"]`,hh);if(bb)bb.style.visibility='';T.fl=Math.max(0,(T.fl|0)-1);if(!T.fl)drawPump()};
+    an.onfinish=end;setTimeout(end,3200);
+  });
 }
 function tableCtx(){
   const v=G.shown, me=v.myIndex, rival=1-me, attacking=v.attacker===me, acting=PU.getActingPlayer(v);
   const step=`${v.phase}|${me}|${v.log[0]?.id??0}`;
   if(step!==T.step){T.step=step;T.sel=null;T.manual=null}
   const hand=T.manual??(attacking?'offense':'defense');
-  const cards=v.myHand[hand].map(card=>({deck:hand,card}));
+  const held=new Set(DR(v).hold.map(h=>h.uid));
+  const cards=v.myHand[hand].filter(card=>!held.has(card.uid)).map(card=>({deck:hand,card}));
   const selected=G.approach?null:cards.find(x=>x.card.uid===T.sel)||null;
   const pending=v.pendingOffenseCard, myAttack=v.phase==='OFFENSE_PLAY'&&acting===me&&!(T.holdSeq!=null&&T.holdSeq===v.lastClash?.seq), resolved=pending||myAttack||v.phase.startsWith('PULL')?null:v.lastClash, thrower=resolved?.attacker??v.attacker;
   const offenseCard=pending?{deck:'offense',card:pending}:resolved?{deck:'offense',card:{uid:resolved.offenseUid??'',typeId:resolved.offenseCard}}:null;
@@ -372,7 +428,7 @@ function renderTable(){
       $('.sco',el)?.animate([{transform:'scale(1)',color:'inherit'},{transform:'scale(1.7)',color:'#ffc53d',offset:.35},{transform:'scale(1)',color:'inherit'}],{duration:700,easing:EASE});
       $$('.pips i.on',el).pop()?.animate([{transform:'scale(0)'},{transform:'scale(1.6)',offset:.5},{transform:'scale(1)'}],{duration:600,easing:EASE})});
     T.bump=null}
-  $('#chd').innerHTML=['offense','defense'].map(id=>`<button type="button" class="${id==='offense'?'o':'d'}" aria-pressed="${c.hand===id}" data-a="hand" data-v="${id}" data-k="h-${id}">${id==='offense'?t('Attacco','Offense'):t('Difesa','Defense')} (${v.myHand[id].length})</button>`).join('');
+  $('#chd').innerHTML=['offense','defense'].map(id=>`<button type="button" class="${id==='offense'?'o':'d'}" aria-pressed="${c.hand===id}" data-a="hand" data-v="${id}" data-k="h-${id}">${id==='offense'?t('Attacco','Offense'):t('Difesa','Defense')} (${v.myHand[id].length-DR(v).hold.filter(h=>h.deck===id).length})</button>`).join('');
   rField(c);
   const slot=side=>{
     const owner=side==='mine'?me:rival, deck=owner===(c.offenseCard?c.thrower:v.attacker)?'offense':'defense', item=deck==='offense'?c.offenseCard:c.defenseCard;
@@ -382,7 +438,7 @@ function renderTable(){
     const nm=PU.getCardName(item.card.typeId,item.card.uid);
     return `<div class="slot ${fr?'enter':''}" data-side="${side}" data-key="${esc(key)}" style="top:${top};--from:${side==='mine'?120:-120}px"><button type="button" class="tcard ${beaten?'beaten':''}" data-a="zoom" data-side="${side}" data-k="z-${side}" aria-label="${esc(t(`Ingrandisci ${nm}`,`Enlarge ${nm}`))}">${face(v,item,tm[owner],false)}</button></div>`;
   };
-  const pile=(deck,top)=>{const n=deck==='offense'?v.offenseDeckCount:v.defenseDeckCount,nm=deck==='offense'?t('Attacco','Offense'):t('Difesa','Defense');return `<button type="button" class="pile" style="top:${top}" data-a="discards" data-k="p-${deck}" aria-label="${esc(t(`Mazzo ${nm}: ${n} carte. Vedi le carte giocate`,`${nm} deck: ${n} cards. See the cards played`))}"><span class="a"></span><span class="b"></span><span class="tback" style="position:absolute;inset:0"></span><span class="n">${nm} ${n}</span></button>`};
+  const pile=(deck,top)=>{const n=deck==='offense'?v.offenseDeckCount:v.defenseDeckCount,nm=deck==='offense'?t('Attacco','Offense'):t('Difesa','Defense');return `<button type="button" class="pile" data-deck="${deck}" style="top:${top}" data-a="discards" data-k="p-${deck}" aria-label="${esc(t(`Mazzo ${nm}: ${n} carte. Vedi le carte giocate`,`${nm} deck: ${n} cards. See the cards played`))}"><span class="a"></span><span class="b"></span><span class="tback" style="position:absolute;inset:0"></span><span class="n">${nm} ${n}</span></button>`};
   const oldSlots=$$('#slots .slot[data-key]');
   $('#slots').innerHTML=slot('rival')+slot('mine')+pile('offense','11%')+pile('defense','66%')+(v.lastRollEvent&&!c.rolling&&!over?`<span class="fdie" role="img" aria-label="${t(`Ultimo dado: ${v.lastRollEvent.value}`,`Last roll: ${v.lastRollEvent.value}`)}">${Array.from({length:9},(_,i)=>`<i class="${PIPS[v.lastRollEvent.value]?.includes(i)?'on':''}"></i>`).join('')}</span>`:'');
   mountCv($('#slots'));
@@ -418,7 +474,7 @@ function rMoment(){
 }
 function rHand(c,ok,myTurn){
   const h=$('#hand'), v=c.v, key=c.cards.map(x=>x.card.uid).join()+'|'+c.hand+'|'+G.me+PU.getLang();
-  const style=(it,i)=>{const at=i-(c.cards.length-1)/2,sel=it.card.uid===T.sel,spread=Math.min(1,4/Math.max(1,c.cards.length-1));return `z-index:${sel?9:i};transform:translateX(calc(-50% + ${at*spread}*(var(--wide) - 114*var(--u))/4)) translateY(calc(${sel?-16:Math.abs(at)**2*1.5}*var(--u))) rotate(${sel?0:at*4}deg)`};
+  const style=(it,i)=>{const at=i-(c.cards.length-1)/2,sel=it.card.uid===T.sel,spread=Math.min(1,4/Math.max(1,c.cards.length-1));return `z-index:${sel?9:i};transform:translateX(calc(-50% + ${at*spread}*(var(--wide) - 114*var(--u))/4)) translateY(calc(${sel?-16:Math.abs(at)**2*1.5}*var(--u))) rotate(${sel?0:at*4}deg)${T.arr?.has(it.card.uid)?';visibility:hidden':''}`};
   if(T.handKey!==key){
     T.handKey=key;
     const before={};$$('.tcard',h).forEach(b=>{before[b.dataset.u]=getComputedStyle(b).transform});
@@ -427,7 +483,7 @@ function rHand(c,ok,myTurn){
     /* chi resta nella mano scivola al nuovo posto, chi arriva (pescata, mano nuova) entra dal basso */
     if(!calm())$$('.tcard',h).forEach((b,i)=>{const o=before[b.dataset.u];
       if(o&&o!=='none'){const n=getComputedStyle(b).transform;if(n!==o)b.animate([{transform:o},{transform:n}],{duration:280,easing:EASE})}
-      else b.animate([{opacity:0,translate:'0 40px',scale:.9},{opacity:1,translate:'0 0',scale:1}],{duration:340,delay:i*35,easing:EASE,fill:'backwards'})});
+      else if(!T.arr?.has(b.dataset.u))b.animate([{opacity:0,translate:'0 40px',scale:.9},{opacity:1,translate:'0 0',scale:1}],{duration:340,delay:i*35,easing:EASE,fill:'backwards'})});
   }else{
     c.cards.forEach((it,i)=>{const b=$(`[data-u="${it.card.uid}"]`,h);if(!b)return;const sel=it.card.uid===T.sel,dim=myTurn&&!ok(it);b.setAttribute('aria-pressed',sel);b.style.cssText=style(it,i);$('.dim',b)?.remove();if(dim&&!sel)b.insertAdjacentHTML('beforeend','<span class="dim"></span>');
       const lab=$('.lab',b);if(lab){const lb=PU.getCardLabel(v,it);lab.className='lab '+(PU.isSapuc(it.card.uid)||lb.useless?'lb-x':it.deck==='offense'?'lb-o':'lb-d');lab.innerHTML=(lb.die?ic('dices'):'')+esc(lb.text)}});
@@ -675,7 +731,7 @@ document.addEventListener('keydown',ev=>{
 });
 
 /* ======================= PANNELLO DI PROVA ======================= */
-const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['clash','Gioca un lancio e fatti annullare da una difesa speciale: le carte restano un attimo (la tua in grigio), poi spariscono'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['nav','Cambia scheda in basso (Impara, Altro)'],['lang','Passa all’inglese (scheda Altro)']];
+const TESTS=[['team','Scegli una squadra dal menu a tendina'],['cpu','Avvia una partita contro il computer'],['roll','Tocca il dado per il Pull'],['pick','Scegli una carta, poi giocala (doppio tocco o «Gioca»)'],['defend','Difenditi da un lancio del computer'],['look','Tocca una carta sul tavolo per ingrandirla'],['menu','Apri il menu, gli scarti o la cronologia'],['clash','Gioca un lancio e fatti annullare da una difesa speciale: le carte restano un attimo (la tua in grigio), poi spariscono'],['draw','Resta con due carte in mano: la pescata arriva dopo che l\'azione si è risolta, volando dal mazzo alla mano'],['goal','Segna una meta (o subiscila)'],['win','Finisci una partita'],['rematch','Gioca la rivincita'],['fmt','Scegli «Al meglio delle 3»'],['series','Gioca la seconda partita di una serie'],['create','Crea una stanza online e copia il link'],['join','Entra in una stanza con il codice PU-4821'],['hot','Gioca in due sullo stesso telefono'],['leave','Esci da una partita con la conferma'],['offline','Gioca online senza connessione'],['rules','Leggi le regole'],['tut','Guarda «Impara con Giorgio»'],['nav','Cambia scheda in basso (Impara, Altro)'],['lang','Passa all’inglese (scheda Altro)']];
 function tests(){
   if(!$('#tests'))return;
   const n=TESTS.filter(([k])=>S.done[k]).length;

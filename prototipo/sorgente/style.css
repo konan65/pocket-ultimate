@@ -329,3 +329,6 @@ button.dbox{pointer-events:auto}button.dbox:active{transform:scale(.95)}
 #ghosts{pointer-events:none}
 .zflash{position:absolute;left:0;right:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgb(255 197 61/.85),rgb(255 197 61/0) 70%);animation:zflash 1.4s cubic-bezier(.23,1,.32,1) both}
 @keyframes zflash{0%{opacity:0}30%{opacity:1}100%{opacity:.25}}
+
+.drawfly{position:absolute;left:0;top:0;z-index:40;pointer-events:none;transform-origin:center;will-change:transform}
+.drawfly .tcard{width:100%;height:100%;box-shadow:0 calc(10*var(--u)) calc(24*var(--u)) rgb(44 33 64/.45)}
